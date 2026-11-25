@@ -1,0 +1,238 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { DelegateGate } from '@/components/delegate/DelegateGate';
+import { useDelegateAuth } from '@/context/DelegateAuthProvider';
+import { DelegateService } from '@/services/delegate.service';
+import { PaymentService } from '@/services/payment.service';
+import { User, CheckCircle2, ArrowLeft, Save, AlertCircle, Lock } from 'lucide-react';
+
+export default function DelegateProfilePage() {
+  return (
+    <DelegateGate>
+      <DelegateProfileEditor />
+    </DelegateGate>
+  );
+}
+
+function DelegateProfileEditor() {
+  const { session, profile, refreshProfile } = useDelegateAuth();
+  const userReg = session ? PaymentService.getByDelegateId(session.delegateId) : null;
+  const isPaid = userReg?.paymentStatus === 'paid';
+
+  const [fullName, setFullName] = useState(profile?.fullName || '');
+  const [institution, setInstitution] = useState(profile?.institution || '');
+  const [city, setCity] = useState(profile?.city || '');
+  const [stateName, setStateName] = useState(profile?.state || '');
+  const [country, setCountry] = useState(profile?.country || 'India');
+  const [mealPreference, setMealPreference] = useState(profile?.mealPreference || 'veg');
+  const [accommodationNeeded, setAccommodationNeeded] = useState(profile?.accommodationNeeded || false);
+  const [savedSuccess, setSavedSuccess] = useState(false);
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile) return;
+
+    const updatedProfile = {
+      ...profile,
+      fullName: fullName.trim(),
+      institution: institution.trim(),
+      city: city.trim(),
+      state: stateName.trim(),
+      country: country.trim(),
+      mealPreference,
+      accommodationNeeded,
+      updatedAt: new Date().toISOString()
+    };
+
+    DelegateService.saveProfile(updatedProfile);
+    refreshProfile();
+    setSavedSuccess(true);
+    setTimeout(() => setSavedSuccess(false), 3000);
+  };
+
+  return (
+    <div style={{ padding: '3.5rem 1rem 5rem 1rem', backgroundColor: 'var(--bg)' }}>
+      <div className="container-custom" style={{ maxWidth: '780px' }}>
+        
+        <div style={{ marginBottom: '2rem' }}>
+          <Link
+            href="/delegate"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--blue-600)', fontWeight: 600, fontSize: '0.875rem', textDecoration: 'none' }}
+          >
+            <ArrowLeft size={16} />
+            <span>Back to Dashboard</span>
+          </Link>
+        </div>
+
+        <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
+          <div className="badge-pill">Account Settings</div>
+          <h1 style={{ color: 'var(--navy-900)', fontSize: 'clamp(1.75rem, 3.5vw, 2.25rem)', marginBottom: '0.35rem' }}>
+            Delegate Profile & Preferences
+          </h1>
+          <p style={{ color: 'var(--muted)', fontSize: '0.875rem', margin: 0 }}>
+            Update institutional affiliation, travel logistics, and contact details.
+          </p>
+        </div>
+
+        {savedSuccess && (
+          <div style={{ backgroundColor: 'var(--green-50)', border: '1px solid var(--green-200)', borderRadius: 'var(--radius-md)', padding: '0.85rem 1rem', color: 'var(--green-700)', fontSize: '0.875rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <CheckCircle2 size={18} />
+            <span>Profile details updated successfully!</span>
+          </div>
+        )}
+
+        <div className="card-academic" style={{ padding: '2.5rem' }}>
+          <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            
+            {/* Delegate Type Status (Locked after payment per Section 9.1) */}
+            <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1.25rem', borderRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+              <div>
+                <span style={{ fontSize: '0.75rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  Delegate Category
+                </span>
+                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--navy-900)', textTransform: 'capitalize' }}>
+                  {profile?.delegateType} ({profile?.feeCategoryCode})
+                </div>
+              </div>
+
+              {isPaid ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--amber-700)', fontSize: '0.75rem', fontWeight: 600 }}>
+                  <Lock size={14} />
+                  <span>Category locked after payment</span>
+                </div>
+              ) : (
+                <span className="badge-pill badge-green" style={{ margin: 0, fontSize: '0.75rem' }}>
+                  Active Profile
+                </span>
+              )}
+            </div>
+
+            {/* Basic Information */}
+            <div className="row g-3">
+              <div className="col-12">
+                <label className="form-label" htmlFor="prof-name">
+                  Full Name (on certificate) <span style={{ color: 'var(--red-600)' }}>*</span>
+                </label>
+                <input
+                  id="prof-name"
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={e => setFullName(e.target.value)}
+                  className="form-control-custom"
+                />
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label">Registered Email</label>
+                <input
+                  type="email"
+                  disabled
+                  value={session?.email}
+                  className="form-control-custom"
+                  style={{ backgroundColor: 'var(--surface-alt)' }}
+                />
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label">Verified Mobile (+91)</label>
+                <input
+                  type="text"
+                  disabled
+                  value={`+91 ${session?.mobile}`}
+                  className="form-control-custom"
+                  style={{ backgroundColor: 'var(--surface-alt)' }}
+                />
+              </div>
+
+              <div className="col-12">
+                <label className="form-label" htmlFor="prof-inst">
+                  Institution / Organisation <span style={{ color: 'var(--red-600)' }}>*</span>
+                </label>
+                <input
+                  id="prof-inst"
+                  type="text"
+                  required
+                  value={institution}
+                  onChange={e => setInstitution(e.target.value)}
+                  className="form-control-custom"
+                />
+              </div>
+
+              <div className="col-md-4">
+                <label className="form-label" htmlFor="prof-city">City</label>
+                <input
+                  id="prof-city"
+                  type="text"
+                  value={city}
+                  onChange={e => setCity(e.target.value)}
+                  className="form-control-custom"
+                />
+              </div>
+
+              <div className="col-md-4">
+                <label className="form-label" htmlFor="prof-state">State</label>
+                <input
+                  id="prof-state"
+                  type="text"
+                  value={stateName}
+                  onChange={e => setStateName(e.target.value)}
+                  className="form-control-custom"
+                />
+              </div>
+
+              <div className="col-md-4">
+                <label className="form-label" htmlFor="prof-country">Country</label>
+                <input
+                  id="prof-country"
+                  type="text"
+                  value={country}
+                  onChange={e => setCountry(e.target.value)}
+                  className="form-control-custom"
+                />
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label">Meal Preference</label>
+                <select
+                  value={mealPreference}
+                  onChange={e => setMealPreference(e.target.value as any)}
+                  className="form-control-custom"
+                >
+                  <option value="veg">Vegetarian</option>
+                  <option value="non_veg">Non-Vegetarian</option>
+                </select>
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label">Accommodation at NSIT Bihta</label>
+                <select
+                  value={accommodationNeeded ? 'yes' : 'no'}
+                  onChange={e => setAccommodationNeeded(e.target.value === 'yes')}
+                  className="form-control-custom"
+                >
+                  <option value="no">Self-Arranged Travel / Stay</option>
+                  <option value="yes">Hostel Stay Requested</option>
+                </select>
+              </div>
+            </div>
+
+            <div style={{ textAlign: 'right', marginTop: '1rem', borderTop: '1px solid var(--border)', paddingTop: '1.25rem' }}>
+              <button
+                type="submit"
+                className="btn-primary"
+                style={{ padding: '0.65rem 2rem' }}
+              >
+                <Save size={16} />
+                <span>Save Changes</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+      </div>
+    </div>
+  );
+}

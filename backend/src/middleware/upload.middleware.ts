@@ -1,0 +1,39 @@
+import multer from 'multer';
+import path from 'path';
+import fs from 'fs';
+import { ENV } from '../config/env';
+
+// Ensure upload directory exists
+if (!fs.existsSync(ENV.UPLOAD_DIR)) {
+  fs.mkdirSync(ENV.UPLOAD_DIR, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    cb(null, ENV.UPLOAD_DIR);
+  },
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+    cb(null, `manuscript-${uniqueSuffix}${ext}`);
+  }
+});
+
+const fileFilter = (_req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+  const ext = path.extname(file.originalname).toLowerCase();
+  const allowed = ['.pdf', '.docx'];
+
+  if (allowed.includes(ext)) {
+    cb(null, true);
+  } else {
+    cb(new Error('Invalid file format. Only PDF or DOCX files are accepted per brochure guidelines.'));
+  }
+};
+
+export const uploadManuscript = multer({
+  storage,
+  fileFilter,
+  limits: {
+    fileSize: ENV.MAX_FILE_SIZE_MB * 1024 * 1024 // 10MB
+  }
+});

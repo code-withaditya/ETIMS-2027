@@ -1,0 +1,33 @@
+export const SITE_CONFIG = {
+  name: "ETIMS 2027",
+  fullName: "1st National Conference on Emerging Technologies, Innovation and Multidisciplinary Studies",
+  institution: "Netaji Subhas Institute of Technology (NSIT)",
+  location: "Amhara, Bihta, Patna – 801106, Bihar, India",
+  dates: "23–24 July 2027 (Tentative)",
+  noticeRef: "NSIT/DO/NOT/128/26",
+  convenor: "Dr. Atif Hussain",
+  email: "etims2027@nsiterp.in",
+  phone: "+91 83402 58426",
+  links: {
+    home: "/",
+    aboutConference: "/about",
+    aboutNsit: "/about-nsit",
+    committees: "/committees",
+    callForPapers: "/call-for-papers",
+    tracks: "/tracks",
+    importantDates: "/important-dates",
+    paperSubmit: "/papers/submit",
+    paperStatus: "/papers/status",
+    registration: "/registration",
+    contact: "/contact",
+    schedule: "/schedule",
+    faq: "/faq",
+    announcements: "/announcements",
+    delegateLogin: "/delegate/login",
+    delegateSignup: "/delegate/signup",
+    delegateRegister: "/delegate/register",
+    delegateDashboard: "/delegate",
+    adminLogin: "/admin/login",
+    adminDashboard: "/admin"
+  }
+};

@@ -1,0 +1,295 @@
+import { Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
+import { db } from '../db/database';
+import { signToken } from '../utils/jwt';
+import { issueOtp, verifyOtp } from '../utils/otp';
+import { AuthRequest } from '../middleware/auth.middleware';
+
+// In-memory lockout tracking for staff
+const failedStaffLogins: Record<string, { count: number; lockedUntil: number }> = {};
+
+export class AuthController {
+  /**
+   * Staff Admin Login
+   */
+  static staffLogin(req: Request, res: Response) {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ success: false, message: 'Email and password are required.' });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+
+    // Check Lockout
+    const lockInfo = failedStaffLogins[cleanEmail];
+    if (lockInfo && lockInfo.lockedUntil > Date.now()) {
+      const waitSeconds = Math.ceil((lockInfo.lockedUntil - Date.now()) / 1000);
+      return res.status(429).json({
+        success: false,
+        message: `Account is locked due to 5 consecutive failed attempts. Please wait ${waitSeconds} seconds.`
+      });
+    }
+
+    const user = db.prepare('SELECT * FROM users WHERE email = ? AND role != ?').get(cleanEmail, 'DELEGATE') as any;
+
+    if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+      if (!failedStaffLogins[cleanEmail]) {
+        failedStaffLogins[cleanEmail] = { count: 1, lockedUntil: 0 };
+      } else {
+        failedStaffLogins[cleanEmail].count += 1;
+      }
+
+      if (failedStaffLogins[cleanEmail].count >= 5) {
+        failedStaffLogins[cleanEmail].lockedUntil = Date.now() + 5 * 60 * 1000;
+        return res.status(429).json({
+          success: false,
+          message: 'Account locked for 5 minutes due to 5 failed login attempts.'
+        });
+      }
+
+      const remaining = 5 - failedStaffLogins[cleanEmail].count;
+      return res.status(401).json({
+        success: false,
+        message: `Invalid credentials. ${remaining} attempt(s) remaining before account lockout.`
+      });
+    }
+
+    // Reset failed counter
+    delete failedStaffLogins[cleanEmail];
+
+    // Log to Audit Log
+    db.prepare(`
+      INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+      VALUES (?, ?, ?, ?, ?, 'STAFF_LOGIN', 'Staff logged into CMS dashboard.', ?)
+    `).run(
+      `audit_${Date.now()}`,
+      new Date().toISOString(),
+      user.id,
+      user.name,
+      user.role,
+      req.ip || '127.0.0.1'
+    );
+
+    const token = signToken({
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      name: user.name
+    });
+
+    res.json({
+      success: true,
+      message: 'Staff authenticated successfully.',
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        name: user.name
+      }
+    });
+  }
+
+  /**
+   * Request OTP
+   */
+  static requestOtp(req: Request, res: Response) {
+    const { identifier } = req.body;
+    if (!identifier) {
+      return res.status(400).json({ success: false, message: 'Email or mobile number is required.' });
+    }
+
+    const demoOtp = issueOtp(identifier);
+
+    res.json({
+      success: true,
+      message: `OTP sent successfully to ${identifier}.`,
+      demoOtp // Exposed for demo & offline inspection banner
+    });
+  }
+
+  /**
+   * Verify OTP
+   */
+  static checkOtp(req: Request, res: Response) {
+    const { identifier, otp } = req.body;
+    if (!identifier || !otp) {
+      return res.status(400).json({ success: false, message: 'Identifier and OTP code are required.' });
+    }
+
+    const result = verifyOtp(identifier, otp);
+    if (!result.success) {
+      return res.status(400).json(result);
+    }
+
+    res.json({ success: true, message: 'OTP verified successfully.' });
+  }
+
+  /**
+   * Delegate Signup
+   */
+  static delegateSignup(req: Request, res: Response) {
+    const { email, mobile, password, name, otp } = req.body;
+
+    if (!email || !mobile || !password || !name) {
+      return res.status(400).json({ success: false, message: 'Full name, email, mobile, and password are required.' });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanMobile = mobile.trim();
+
+    // Verify OTP if provided
+    if (otp) {
+      const otpRes = verifyOtp(cleanEmail, otp);
+      if (!otpRes.success) {
+        return res.status(400).json(otpRes);
+      }
+    }
+
+    // Check existing
+    const existing = db.prepare('SELECT id FROM users WHERE email = ? OR mobile = ?').get(cleanEmail, cleanMobile);
+    if (existing) {
+      return res.status(409).json({ success: false, message: 'An account with this email or mobile already exists.' });
+    }
+
+    const delegateId = `del_${Date.now()}`;
+    const pwdHash = bcrypt.hashSync(password, 10);
+    const now = new Date().toISOString();
+
+    db.prepare(`
+      INSERT INTO users (id, email, mobile, password_hash, role, name, is_verified, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 'DELEGATE', ?, 1, ?, ?)
+    `).run(
+      delegateId,
+      cleanEmail,
+      cleanMobile,
+      pwdHash,
+      name.trim(),
+      now,
+      now
+    );
+
+    const token = signToken({
+      userId: delegateId,
+      email: cleanEmail,
+      role: 'DELEGATE',
+      name: name.trim()
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Delegate account created successfully.',
+      token,
+      user: {
+        id: delegateId,
+        email: cleanEmail,
+        mobile: cleanMobile,
+        role: 'DELEGATE',
+        name: name.trim()
+      }
+    });
+  }
+
+  /**
+   * Delegate Login
+   */
+  static delegateLogin(req: Request, res: Response) {
+    const { identifier, password } = req.body;
+
+    if (!identifier || !password) {
+      return res.status(400).json({ success: false, message: 'Identifier and password are required.' });
+    }
+
+    const cleanId = identifier.trim().toLowerCase();
+
+    const user = db.prepare(`
+      SELECT * FROM users
+      WHERE (LOWER(email) = ? OR mobile = ?) AND role = 'DELEGATE'
+    `).get(cleanId, cleanId) as any;
+
+    if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+      return res.status(401).json({ success: false, message: 'Invalid credentials. Please verify your email/mobile and password.' });
+    }
+
+    // Check if profile exists
+    const profile = db.prepare('SELECT * FROM delegate_profiles WHERE delegate_id = ?').get(user.id);
+
+    const token = signToken({
+      userId: user.id,
+      email: user.email,
+      role: 'DELEGATE',
+      name: user.name
+    });
+
+    res.json({
+      success: true,
+      message: 'Login successful.',
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        mobile: user.mobile,
+        role: 'DELEGATE',
+        name: user.name,
+        hasProfile: !!profile
+      }
+    });
+  }
+
+  /**
+   * Reset Password (Forgot Password)
+   */
+  static resetPassword(req: Request, res: Response) {
+    const { identifier, otp, newPassword } = req.body;
+
+    if (!identifier || !otp || !newPassword) {
+      return res.status(400).json({ success: false, message: 'Identifier, OTP code, and new password are required.' });
+    }
+
+    const cleanId = identifier.trim().toLowerCase();
+    const otpRes = verifyOtp(cleanId, otp);
+    if (!otpRes.success) {
+      return res.status(400).json(otpRes);
+    }
+
+    const user = db.prepare('SELECT * FROM users WHERE LOWER(email) = ? OR mobile = ?').get(cleanId, cleanId) as any;
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Account not found.' });
+    }
+
+    const pwdHash = bcrypt.hashSync(newPassword, 10);
+    db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(
+      pwdHash,
+      new Date().toISOString(),
+      user.id
+    );
+
+    res.json({ success: true, message: 'Password reset successfully. You may now log in.' });
+  }
+
+  /**
+   * Current Authenticated User Info
+   */
+  static me(req: AuthRequest, res: Response) {
+    if (!req.user) {
+      return res.status(401).json({ success: false, message: 'Not authenticated.' });
+    }
+
+    const user = db.prepare('SELECT id, email, mobile, role, name, created_at FROM users WHERE id = ?').get(req.user.userId) as any;
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    let profile = null;
+    if (user.role === 'DELEGATE') {
+      profile = db.prepare('SELECT * FROM delegate_profiles WHERE delegate_id = ?').get(user.id);
+    }
+
+    res.json({
+      success: true,
+      user,
+      profile
+    });
+  }
+}
