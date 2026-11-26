@@ -172,6 +172,14 @@ If you wish to run the development servers manually:
 
 ---
 
+## 🌐 Live Production Deployments
+
+The ETIMS 2027 platform is live and connected in the cloud:
+- **Frontend (Cloudflare Workers/Pages):** [https://etims-2027-frontend.aditya08raj10.workers.dev](https://etims-2027-frontend.aditya08raj10.workers.dev)
+- **Backend API (Vercel):** [https://backend-kappa-steel-60.vercel.app](https://backend-kappa-steel-60.vercel.app)
+
+---
+
 ## 🏛️ College Server Deployment Checklist
 
 1. **Node.js Environment:** Ensure Node.js 18+ is installed on the college server.
@@ -184,8 +192,9 @@ If you wish to run the development servers manually:
 
 ## 📄 Project Documentation Report
 
-The complete formal project report has been compiled and saved to:
-👉 **`docs/ETIMS-2027-Project-Documentation.pdf`**
+The complete formal project reports and documentation have been compiled and saved to:
+- 👉 **`docs/ETIMS-2027-Project-Documentation.pdf`**
+- 👉 **`docs/ETIMS-2027-Project-Report.pdf`**
 
 ---
 *Developed by Anushka Pathak (251043) and Aditya Raj (251050) — 3rd Sem, B.Tech CSE, NSIT Bihta, Patna.*
