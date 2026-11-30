@@ -39,5 +39,13 @@
     "@types/qrcode": "^1.5.5",
     "tsx": "^4.9.0",
     "typescript": "^5.4.5"
+  },
+  "pnpm": {
+    "allowedScripts": {
+      "esbuild": true
+    }
+  },
+  "overrides": {
+    "esbuild": "^0.28.2"
   }
 }
