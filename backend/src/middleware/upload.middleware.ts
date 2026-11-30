@@ -3,14 +3,26 @@ import path from 'path';
 import fs from 'fs';
 import { ENV } from '../config/env';
 
-// Ensure upload directory exists
-if (!fs.existsSync(ENV.UPLOAD_DIR)) {
-  fs.mkdirSync(ENV.UPLOAD_DIR, { recursive: true });
+// Ensure upload directory exists (safely handle Vercel read-only filesystem by falling back to /tmp if needed)
+let uploadDir = ENV.UPLOAD_DIR;
+try {
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+} catch (err) {
+  uploadDir = path.resolve('/tmp', 'uploads/manuscripts');
+  if (!fs.existsSync(uploadDir)) {
+    try {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    } catch (e) {
+      // Ignore if /tmp is also restricted
+    }
+  }
 }
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {
-    cb(null, ENV.UPLOAD_DIR);
+    cb(null, uploadDir);
   },
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();

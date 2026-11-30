@@ -21,7 +21,8 @@ app.use(cors({
   origin: [
     'http://localhost:3000',
     'http://localhost:5173',
-    'https://etims-2027-frontend.aditya08raj10.workers.dev'
+    'https://etims-2027-frontend.aditya08raj10.workers.dev',
+    'https://etims-2027.pages.dev'
   ],
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
@@ -40,7 +41,7 @@ app.get('/api/health', (_req, res) => {
     institution: 'Netaji Subhas Institute of Technology (NSIT), Bihta, Patna',
     noticeRef: 'NSIT/DO/NOT/128/26',
     timestamp: new Date().toISOString(),
-    database: 'Cloudflare D1'
+     database: 'MongoDB Atlas'
   });
 });
 
