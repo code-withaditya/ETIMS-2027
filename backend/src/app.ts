@@ -32,6 +32,18 @@ app.use(cors({
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
+// Root route
+app.get('/', (_req, res) => {
+  res.json({
+    ok: true,
+    platform: 'ETIMS 2027 Conference Enterprise Backend REST API',
+    institution: 'Netaji Subhas Institute of Technology (NSIT), Bihta, Patna',
+    noticeRef: 'NSIT/DO/NOT/128/26',
+    healthCheck: '/api/health',
+    timestamp: new Date().toISOString()
+  });
+});
+
 // Health check
 app.get('/api/health', (_req, res) => {
   res.json({
