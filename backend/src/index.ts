@@ -1,14 +1,25 @@
-import { app } from './app';
+import express from 'express';
+import cors from 'cors';
 
-export default async function handler(req: any, res: any) {
-  try {
-    return app(req, res);
-  } catch (error: any) {
-    console.error('[Vercel Handler Error]:', error);
-    return res.status(500).json({
-      success: false,
-      message: 'Internal Server Error',
-      error: error.message
-    });
-  }
-}
+const app = express();
+
+app.use(cors({ origin: '*' }));
+app.use(express.json());
+
+app.get('/api/health', (req, res) => {
+  res.json({
+    ok: true,
+    status: 'UP',
+    message: 'ETIMS 2027 Minimal Serverless Handler Active',
+    timestamp: new Date().toISOString()
+  });
+});
+
+app.get('/', (req, res) => {
+  res.json({
+    ok: true,
+    message: 'ETIMS 2027 API Root'
+  });
+});
+
+export default app;
