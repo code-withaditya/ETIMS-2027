@@ -5,7 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "npx tsc",
+    "build": "npx tsc --ignoreDeprecations 5.0",
     "start": "node dist/server.js"
   },
   "keywords": [
@@ -39,13 +39,5 @@
     "@types/qrcode": "^1.5.5",
     "tsx": "^4.9.0",
     "typescript": "^5.4.5"
-  },
-  "pnpm": {
-    "allowedScripts": {
-      "esbuild": true
-    }
-  },
-  "overrides": {
-    "esbuild": "^0.28.2"
   }
 }
