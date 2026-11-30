@@ -1,42 +1,47 @@
-import { MongoClient, Db } from 'mongodb';
+import { MongoClient, ServerApiVersion } from 'mongodb';
 import { ENV } from '../config/env';
 import { seedMongoDatabase } from './seedMongo';
 
 let client: MongoClient | null = null;
-let dbInstance: Db | null = null;
+let dbInstance: any = null;
 
-export async function connectDatabase(): Promise<Db> {
+export async function connectDatabase() {
   if (dbInstance) {
     return dbInstance;
   }
 
   const uri = ENV.MONGODB_URI;
-  console.log(`[DB] Connecting to MongoDB Atlas...`);
+  if (!uri) {
+    throw new Error('MONGODB_URI environment variable is not defined.');
+  }
 
-  client = new MongoClient(uri);
+  console.log(`[DB] Connecting to MongoDB Atlas (URI length: ${uri.length})...`);
+
+  client = new MongoClient(uri, {
+    serverApi: {
+      version: ServerApiVersion.v1,
+      strict: true,
+      deprecationErrors: true,
+    }
+  });
+
   await client.connect();
-  dbInstance = client.db(ENV.DB_NAME);
+  dbInstance = client.db(ENV.DB_NAME || 'etims2027');
 
-  console.log(`[DB] Connected successfully to MongoDB Atlas database: ${ENV.DB_NAME}`);
+  console.log(`[DB] Connected successfully to MongoDB Atlas!`);
 
-  // Initialize collections & indexes / seed default data
-  await seedMongoDatabase(dbInstance);
+  try {
+    await seedMongoDatabase(dbInstance);
+  } catch (seedErr) {
+    console.error('[DB] Seeding warning:', seedErr);
+  }
 
   return dbInstance;
 }
 
-export function getDb(): Db {
+export function getDb() {
   if (!dbInstance) {
     throw new Error('Database not initialized. Call connectDatabase() first.');
   }
   return dbInstance;
-}
-
-export async function closeDatabase(): Promise<void> {
-  if (client) {
-    await client.close();
-    client = null;
-    dbInstance = null;
-    console.log('[DB] MongoDB connection closed.');
-  }
 }
