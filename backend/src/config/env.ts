@@ -13,4 +13,7 @@ export const ENV = {
   DB_NAME: process.env.DB_NAME || 'etims2027',
   UPLOAD_DIR: path.resolve(process.cwd(), process.env.UPLOAD_DIR || './uploads/manuscripts'),
   MAX_FILE_SIZE_MB: parseInt(process.env.MAX_FILE_SIZE_MB || '10', 10),
+  BREVO_API_KEY: process.env.BREVO_API_KEY || '',
+  ETIMS_SENDER_EMAIL: process.env.ETIMS_SENDER_EMAIL || 'no-reply@etims2027.org',
+  ETIMS_SENDER_NAME: process.env.ETIMS_SENDER_NAME || 'ETIMS',
 };

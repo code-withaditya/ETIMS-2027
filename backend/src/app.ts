@@ -13,6 +13,7 @@ import announcementsRoutes from './routes/announcements.routes';
 import datesFeesRoutes from './routes/datesFees.routes';
 import auditRoutes from './routes/audit.routes';
 import aiRoutes from './routes/ai.routes';
+import etimsOtpRoutes from './routes/etimsOtp.routes';
 
 export const app = express();
 
@@ -67,6 +68,7 @@ app.use('/api/announcements', announcementsRoutes);
 app.use('/api', datesFeesRoutes);
 app.use('/api/audit-log', auditRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api', etimsOtpRoutes);
 
 // Global Error Handler
 app.use(errorHandler);

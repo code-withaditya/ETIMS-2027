@@ -11,6 +11,7 @@ import { validateEmail, validateIndianMobile, validatePassword } from '@/utils/v
 import { issueOtp, verifyOtp } from '@/utils/otp';
 import { useOtpTimer } from '@/hooks/useOtpTimer';
 import { DelegateService } from '@/services/delegate.service';
+import { EtimsEmailService } from '@/services/etimsEmail.service';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 
 export default function DelegateSignupPage() {
@@ -22,7 +23,8 @@ export default function DelegateSignupPage() {
   const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState('');
   const [otpValue, setOtpValue] = useState('');
-  const [demoOtpDisplay, setDemoOtpDisplay] = useState<string | null>(null);
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -30,8 +32,8 @@ export default function DelegateSignupPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isOtpSent, setIsOtpSent] = useState(false);
 
-  // Send OTP (requires both Email and Mobile)
-  const handleSendOtp = () => {
+  // Send OTP (requires both Email and Mobile via Brevo API)
+  const handleSendOtp = async () => {
     setErrorMsg(null);
     const cleanEmail = email.trim();
     const cleanMobile = mobile.trim();
@@ -54,26 +56,48 @@ export default function DelegateSignupPage() {
       return;
     }
 
-    // Generate OTP for email & mobile combination
-    const identifier = `${cleanEmail}|${cleanMobile}`;
-    const { otp } = issueOtp(identifier);
-    setDemoOtpDisplay(otp);
-    setIsOtpSent(true);
-    startTimer(30);
+    setIsSendingOtp(true);
+    try {
+      const res = await EtimsEmailService.sendOtp(cleanEmail, 'Delegate Signup & Authentication');
+      if (res.success) {
+        setIsOtpSent(true);
+        startTimer(60);
+      } else {
+        setErrorMsg(res.message || 'Failed to send OTP.');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Network error while sending OTP.');
+    } finally {
+      setIsSendingOtp(false);
+    }
   };
 
-  // Verify OTP
-  const handleVerifyOtp = (e: React.FormEvent) => {
+  // Verify OTP via Backend
+  const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    const identifier = `${email.trim()}|${mobile.trim()}`;
+    setIsVerifyingOtp(true);
 
-    const res = verifyOtp(identifier, otpValue);
-    if (res.success) {
-      setStep(2);
-      setErrorMsg(null);
-    } else {
-      setErrorMsg(res.message);
+    try {
+      const res = await EtimsEmailService.verifyOtp(
+        email.trim(),
+        otpValue,
+        `REG-${mobile.trim()}`,
+        'Delegate Signup & Authentication',
+        'Delegate Account Registration',
+        `Account successfully verified for ${email.trim()} (+91 ${mobile.trim()}).`
+      );
+
+      if (res.success) {
+        setStep(2);
+        setErrorMsg(null);
+      } else {
+        setErrorMsg(res.message || 'Invalid OTP code.');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Verification failed.');
+    } finally {
+      setIsVerifyingOtp(false);
     }
   };
 
@@ -189,31 +213,22 @@ export default function DelegateSignupPage() {
                 <button
                   type="button"
                   onClick={handleSendOtp}
+                  disabled={isSendingOtp}
                   className="btn-primary"
                   style={{ width: '100%', padding: '0.75rem', marginTop: '0.5rem' }}
                 >
-                  <span>Send Verification OTP</span>
+                  <span>{isSendingOtp ? 'Sending Brevo OTP...' : 'Send Verification OTP'}</span>
                   <ArrowRight size={16} />
                 </button>
               </div>
             ) : (
               <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 <div style={{ backgroundColor: 'var(--blue-50)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.8125rem', color: 'var(--blue-900)' }}>
-                  <div><strong>Email:</strong> {email}</div>
+                  <div><strong>Email:</strong> {email} <span style={{ color: 'var(--green-700)', fontWeight: 600 }}>(Brevo OTP Sent)</span></div>
                   <div><strong>Mobile:</strong> +91 {mobile}</div>
                 </div>
 
-                {/* Demo OTP Banner */}
-                {demoOtpDisplay && (
-                  <div style={{ backgroundColor: 'var(--amber-50)', border: '1px solid var(--amber-500)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--amber-600)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Demo OTP — sent to email & mobile
-                    </div>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.6rem', fontWeight: 800, color: 'var(--navy-900)', letterSpacing: '0.2em', marginTop: '0.2rem' }}>
-                      {demoOtpDisplay}
-                    </div>
-                  </div>
-                )}
+                {/* Demo OTP Banner Removed in favor of Brevo HTTP API Email Delivery */}
 
                 <div>
                   <label className="form-label" style={{ textAlign: 'center', marginBottom: '0.75rem' }}>
@@ -249,11 +264,11 @@ export default function DelegateSignupPage() {
 
                 <button
                   type="submit"
-                  disabled={otpValue.length !== 6}
+                  disabled={otpValue.length !== 6 || isVerifyingOtp}
                   className="btn-primary"
                   style={{ width: '100%', padding: '0.75rem' }}
                 >
-                  <span>Verify OTP & Continue</span>
+                  <span>{isVerifyingOtp ? 'Verifying & Sending Confirmation...' : 'Verify OTP & Continue'}</span>
                   <ArrowRight size={16} />
                 </button>
               </form>
