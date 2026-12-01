@@ -224,8 +224,11 @@ export default function DelegateSignupPage() {
             ) : (
               <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 <div style={{ backgroundColor: 'var(--blue-50)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.8125rem', color: 'var(--blue-900)' }}>
-                  <div><strong>Email:</strong> {email} <span style={{ color: 'var(--green-700)', fontWeight: 600 }}>(Brevo OTP Sent)</span></div>
+                  <div><strong>Email:</strong> {email} <span style={{ color: 'var(--green-700)', fontWeight: 600 }}>(OTP Dispatched)</span></div>
                   <div><strong>Mobile:</strong> +91 {mobile}</div>
+                  <div style={{ marginTop: '0.35rem', fontSize: '0.75rem', color: 'var(--muted)' }}>
+                    If backend is offline, check browser console for local fallback OTP code.
+                  </div>
                 </div>
 
                 {/* Demo OTP Banner Removed in favor of Brevo HTTP API Email Delivery */}
