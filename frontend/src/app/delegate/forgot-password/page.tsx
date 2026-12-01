@@ -8,7 +8,7 @@ import { OtpInput } from '@/components/delegate/OtpInput';
 import { PasswordField } from '@/components/delegate/PasswordField';
 import { StrengthMeter } from '@/components/delegate/StrengthMeter';
 import { DelegateService } from '@/services/delegate.service';
-import { issueOtp, verifyOtp } from '@/utils/otp';
+import { EtimsEmailService } from '@/services/etimsEmail.service';
 import { validatePassword } from '@/utils/validators';
 import { useOtpTimer } from '@/hooks/useOtpTimer';
 
@@ -19,13 +19,14 @@ export default function ForgotPasswordPage() {
   const [step, setStep] = useState<1 | 2 | 3>(1); // 1: Identifier, 2: OTP, 3: New Password
   const [identifier, setIdentifier] = useState('');
   const [otpValue, setOtpValue] = useState('');
-  const [demoOtpDisplay, setDemoOtpDisplay] = useState<string | null>(null);
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleSendOtp = (e: React.FormEvent) => {
+  const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -36,23 +37,47 @@ export default function ForgotPasswordPage() {
       return;
     }
 
-    const { otp } = issueOtp(cleanId);
-    setDemoOtpDisplay(otp);
-    setStep(2);
-    startTimer(30);
+    setIsSendingOtp(true);
+    try {
+      const res = await EtimsEmailService.sendOtp(cleanId, 'Password Recovery');
+      if (res.success) {
+        setStep(2);
+        startTimer(60);
+      } else {
+        setErrorMsg(res.message || 'Failed to send recovery OTP.');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Network error while sending OTP.');
+    } finally {
+      setIsSendingOtp(false);
+    }
   };
 
-  const handleVerifyOtp = (e: React.FormEvent) => {
+  const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setIsVerifyingOtp(true);
 
     const cleanId = identifier.trim().toLowerCase();
-    const res = verifyOtp(cleanId, otpValue);
+    try {
+      const res = await EtimsEmailService.verifyOtp(
+        cleanId,
+        otpValue,
+        `PASS-RESET-${cleanId}`,
+        'Password Recovery',
+        'Password Reset Verification',
+        `Password reset code verified successfully for ${cleanId}.`
+      );
 
-    if (res.success) {
-      setStep(3);
-    } else {
-      setErrorMsg(res.message);
+      if (res.success) {
+        setStep(3);
+      } else {
+        setErrorMsg(res.message || 'Invalid verification code.');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Verification failed.');
+    } finally {
+      setIsVerifyingOtp(false);
     }
   };
 
@@ -123,8 +148,13 @@ export default function ForgotPasswordPage() {
               />
             </div>
 
-            <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.75rem' }}>
-              <span>Send Recovery Code</span>
+            <button
+              type="submit"
+              disabled={isSendingOtp}
+              className="btn-primary"
+              style={{ width: '100%', padding: '0.75rem' }}
+            >
+              <span>{isSendingOtp ? 'Sending Brevo OTP...' : 'Send Recovery Code'}</span>
               <ArrowRight size={16} />
             </button>
           </form>
@@ -132,16 +162,9 @@ export default function ForgotPasswordPage() {
 
         {step === 2 && (
           <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            {demoOtpDisplay && (
-              <div style={{ backgroundColor: 'var(--amber-50)', border: '1px solid var(--amber-500)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', textAlign: 'center' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--amber-600)', fontWeight: 700, textTransform: 'uppercase' }}>
-                  Demo Recovery OTP
-                </div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.6rem', fontWeight: 800, color: 'var(--navy-900)', letterSpacing: '0.2em', marginTop: '0.2rem' }}>
-                  {demoOtpDisplay}
-                </div>
-              </div>
-            )}
+            <div style={{ backgroundColor: 'var(--blue-50)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.8125rem', color: 'var(--blue-900)', textAlign: 'center' }}>
+              Secure 6-digit recovery code sent to <strong>{identifier}</strong> via Brevo Email.
+            </div>
 
             <div>
               <label className="form-label" style={{ textAlign: 'center', marginBottom: '0.75rem' }}>
@@ -150,13 +173,41 @@ export default function ForgotPasswordPage() {
               <OtpInput value={otpValue} onChange={setOtpValue} />
             </div>
 
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8125rem' }}>
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                style={{ background: 'none', border: 'none', color: 'var(--blue-600)', cursor: 'pointer', fontWeight: 600 }}
+              >
+                Change identifier
+              </button>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  await EtimsEmailService.sendOtp(identifier.trim().toLowerCase(), 'Password Recovery');
+                  startTimer(60);
+                }}
+                disabled={!canResend}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: canResend ? 'var(--blue-600)' : 'var(--muted)',
+                  cursor: canResend ? 'pointer' : 'default',
+                  fontWeight: 600
+                }}
+              >
+                {canResend ? 'Resend Code' : `Resend in ${secondsRemaining}s`}
+              </button>
+            </div>
+
             <button
               type="submit"
-              disabled={otpValue.length !== 6}
+              disabled={otpValue.length !== 6 || isVerifyingOtp}
               className="btn-primary"
               style={{ width: '100%', padding: '0.75rem' }}
             >
-              <span>Verify Code</span>
+              <span>{isVerifyingOtp ? 'Verifying & Sending Confirmation...' : 'Verify Code'}</span>
               <ArrowRight size={16} />
             </button>
           </form>
