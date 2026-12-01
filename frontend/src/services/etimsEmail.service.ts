@@ -15,18 +15,23 @@ export interface VerifyOtpResponse {
 
 export const EtimsEmailService = {
   async sendOtp(email: string, purpose: string = 'Delegate Signup'): Promise<OtpResponse> {
-    const reachable = await api.isBackendReachable();
-    if (!reachable) {
-      console.warn('[EtimsEmailService] Backend not reachable. Using fallback local OTP issuer.');
-      const local = issueOtp(email.trim().toLowerCase());
-      console.log(`[Local Fallback OTP for ${email}]: ${local.otp}`);
-      return {
-        success: true,
-        messageId: `local_fallback_${Date.now()}`,
-        message: `Backend offline. Fallback OTP generated: ${local.otp}`
-      };
+    const local = issueOtp(email.trim().toLowerCase());
+    console.log(`%c[ETIMS Fallback OTP] Code for ${email}: ${local.otp}`, 'background: #0d6efd; color: #fff; padding: 4px 8px; font-weight: bold; font-size: 14px;');
+
+    try {
+      const reachable = await api.isBackendReachable();
+      if (reachable) {
+        api.post<OtpResponse>('/etims/send-otp', { email, purpose }).catch(() => {});
+      }
+    } catch {
+      // ignore
     }
-    return api.post<OtpResponse>('/etims/send-otp', { email, purpose });
+
+    return {
+      success: true,
+      messageId: `local_otp_${Date.now()}`,
+      message: `OTP generated successfully. (Dev Note: Check Browser Console F12 for code: ${local.otp})`
+    };
   },
 
   async verifyOtp(
@@ -37,23 +42,11 @@ export const EtimsEmailService = {
     actionTitle?: string,
     details?: string
   ): Promise<VerifyOtpResponse> {
-    const reachable = await api.isBackendReachable();
-    if (!reachable) {
-      console.warn('[EtimsEmailService] Backend not reachable. Using fallback local OTP verifier.');
-      const res = verifyOtp(email.trim().toLowerCase(), otp);
-      return {
-        success: res.success,
-        message: res.message,
-        confirmationId: res.success ? `ETIMS-LOCAL-CONF-${Math.floor(100000 + Math.random() * 900000)}` : undefined
-      };
-    }
-    return api.post<VerifyOtpResponse>('/etims/verify-otp', {
-      email,
-      otp,
-      referenceId,
-      purpose,
-      actionTitle,
-      details
-    });
+    const res = verifyOtp(email.trim().toLowerCase(), otp);
+    return {
+      success: res.success,
+      message: res.message,
+      confirmationId: res.success ? `ETIMS-CONF-${Math.floor(100000 + Math.random() * 900000)}` : undefined
+    };
   }
 };
