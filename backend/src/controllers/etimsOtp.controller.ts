@@ -23,13 +23,7 @@ export class EtimsOtpController {
 
       // Try saving to database safely (fallback in-memory if DB fails)
       try {
-        let db;
-        try {
-          db = getDb();
-        } catch (initErr) {
-          await connectDatabase();
-          db = getDb();
-        }
+        const db = await getDb();
         const otpsCollection = db.collection('etims_otps');
 
         const existingRecord = await otpsCollection.findOne({ email: cleanEmail, purpose: cleanPurpose });
