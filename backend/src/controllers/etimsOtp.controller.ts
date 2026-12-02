@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { getDb, connectDatabase } from '../db/databaseMongo';
+import { getDb, connectDatabase, ensureDatabase } from '../db/databaseMongo';
 import { sendEtimsOtpEmail, sendEtimsConfirmationEmail } from '../utils/email';
 
 export class EtimsOtpController {
@@ -23,7 +23,7 @@ export class EtimsOtpController {
 
       // Try saving to database safely (fallback in-memory if DB fails)
       try {
-        const db = await getDb();
+        const db = await ensureDatabase();
         const otpsCollection = db.collection('etims_otps');
 
         const existingRecord = await otpsCollection.findOne({ email: cleanEmail, purpose: cleanPurpose });

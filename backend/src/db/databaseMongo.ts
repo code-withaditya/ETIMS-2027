@@ -61,3 +61,10 @@ export function getDb() {
   }
   return dbInstance;
 }
+
+export async function ensureDatabase() {
+  if (!dbInstance) {
+    await connectDatabase();
+  }
+  return getDb();
+}
