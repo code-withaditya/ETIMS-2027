@@ -52,8 +52,8 @@ export class EtimsOtpController {
           },
           { upsert: true }
         );
-      } catch (dbErr) {
-        console.warn('[EtimsOtpController] DB storage warning during OTP generation, proceeding with email send:', dbErr);
+      } catch (dbErr: any) {
+        console.error('[EtimsOtpController] CRITICAL DB storage error during OTP generation:', dbErr?.message || dbErr, dbErr?.stack);
       }
 
       // Send via Brevo with timeout protection
