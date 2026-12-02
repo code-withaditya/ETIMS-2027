@@ -3,7 +3,7 @@
  * Automatically detects backend availability and handles authentication headers.
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://etims-2027-q8ezr6gfj-aditya-9a68.vercel.app/api';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://etims-2027.vercel.app/api';
 
 class ApiClient {
   private baseUrl: string;
