@@ -1,23 +1,18 @@
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import { ENV } from '../config/env';
 
-// Ensure upload directory exists (safely handle Vercel read-only filesystem by falling back to /tmp if needed)
-let uploadDir = ENV.UPLOAD_DIR;
+// Ensure upload directory exists safely in /tmp for serverless (Vercel) environments
+let uploadDir = path.join(os.tmpdir(), 'uploads', 'manuscripts');
 try {
   if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
   }
 } catch (err) {
-  uploadDir = path.resolve('/tmp', 'uploads/manuscripts');
-  if (!fs.existsSync(uploadDir)) {
-    try {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    } catch (e) {
-      // Ignore if /tmp is also restricted
-    }
-  }
+  // Fallback or ignore if filesystem is restricted
+  console.warn('Could not create upload directory in os.tmpdir():', err);
 }
 
 const storage = multer.diskStorage({
