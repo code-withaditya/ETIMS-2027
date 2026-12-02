@@ -16,6 +16,7 @@ import aiRoutes from './routes/ai.routes';
 import etimsOtpRoutes from './routes/etimsOtp.routes';
 
 export const app = express();
+export default app;
 
 // Middlewares
 app.use(cors({
