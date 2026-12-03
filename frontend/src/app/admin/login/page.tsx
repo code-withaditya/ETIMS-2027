@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAdminAuth } from '@/context/AdminAuthProvider';
 import { AuthService } from '@/services/auth.service';
-import { DEMO_ADMIN_ACCOUNTS, DEMO_ADMIN_PASSWORD, ROLES, AdminRole } from '@/config/roles';
+import { DEFAULT_SUPER_ADMIN, DEMO_ADMIN_PASSWORD, ROLES, AdminRole } from '@/config/roles';
 import { Shield, Lock, Eye, EyeOff, AlertTriangle, AlertCircle, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react';
 
 export default function AdminLoginPage() {
@@ -51,9 +51,8 @@ export default function AdminLoginPage() {
     }
   };
 
-  const handleSelectDemoAccount = (acc: typeof DEMO_ADMIN_ACCOUNTS[0]) => {
-    setEmail(acc.email);
-    setSelectedRole(acc.role);
+  const handleSelectDemoAccount = (emailVal: string) => {
+    setEmail(emailVal);
     setPassword(DEMO_ADMIN_PASSWORD);
     setErrorMsg(null);
   };
@@ -67,7 +66,7 @@ export default function AdminLoginPage() {
       return;
     }
 
-    const res = login(email, password, selectedRole);
+    const res = login(email, password);
     if (res.success) {
       router.push('/admin');
     } else {
@@ -86,18 +85,13 @@ export default function AdminLoginPage() {
         
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <div className="badge-pill badge-amber">Restricted Staff Access</div>
+          <div className="badge-pill badge-purple">Restricted Staff Access</div>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '0.35rem' }}>
             Staff Admin Login
           </h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--muted)', margin: 0 }}>
-            Official CMS & Verification Portal
+            Official CMS & Verification Portal (SQLite + Gmail SMTP)
           </p>
-        </div>
-
-        {/* Demo Mode Notice Banner */}
-        <div style={{ backgroundColor: '#FFFBEB', border: '1px solid #FCD34D', borderRadius: 'var(--radius-md)', padding: '0.65rem 0.85rem', fontSize: '0.75rem', color: '#92400E', marginBottom: '1.5rem', lineHeight: 1.4 }}>
-          <strong>Demo mode:</strong> Real server-side authentication, password hashing, and rate limiting arrive in Release 2.
         </div>
 
         {/* Lockout Warning */}
@@ -121,10 +115,10 @@ export default function AdminLoginPage() {
         {/* Login Form */}
         <form onSubmit={handleSubmit} onKeyDown={handleKeyDown} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           
-          {/* Role Selector */}
+          {/* Role / Account Type */}
           <div>
             <label className="form-label" htmlFor="admin-role-select">
-              Staff RBAC Role <span style={{ color: 'var(--red-600)' }}>*</span>
+              Staff Portal Access <span style={{ color: 'var(--red-600)' }}>*</span>
             </label>
             <select
               id="admin-role-select"
@@ -132,16 +126,12 @@ export default function AdminLoginPage() {
               onChange={e => {
                 const r = e.target.value as AdminRole;
                 setSelectedRole(r);
-                const matchAcc = DEMO_ADMIN_ACCOUNTS.find(a => a.role === r);
-                if (matchAcc) setEmail(matchAcc.email);
+                if (r === 'SUPER_ADMIN') setEmail(DEFAULT_SUPER_ADMIN.email);
               }}
               className="form-control-custom"
             >
-              {(Object.keys(ROLES) as AdminRole[]).map(r => (
-                <option key={r} value={r}>
-                  {ROLES[r].label}
-                </option>
-              ))}
+              <option value="SUPER_ADMIN">Super Admin (Full Platform Access)</option>
+              <option value="CUSTOM_ADMIN">Custom Staff Admin (Email ID Login)</option>
             </select>
           </div>
 
@@ -243,28 +233,25 @@ export default function AdminLoginPage() {
                 Demo only — not real security • Common Password: <code>Etims@2027</code>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                {DEMO_ADMIN_ACCOUNTS.map(acc => (
-                  <button
-                    key={acc.email}
-                    type="button"
-                    onClick={() => handleSelectDemoAccount(acc)}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '0.35rem 0.6rem',
-                      borderRadius: 'var(--radius-sm)',
-                      backgroundColor: email === acc.email ? 'var(--blue-50)' : 'var(--surface)',
-                      border: `1px solid ${email === acc.email ? 'var(--blue-200)' : 'var(--border)'}`,
-                      color: email === acc.email ? 'var(--blue-700)' : 'var(--text)',
-                      cursor: 'pointer',
-                      textAlign: 'left'
-                    }}
-                  >
-                    <span><strong>{acc.name}</strong> ({ROLES[acc.role].label})</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem' }}>{acc.email}</span>
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  onClick={() => handleSelectDemoAccount(DEFAULT_SUPER_ADMIN.email)}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '0.35rem 0.6rem',
+                    borderRadius: 'var(--radius-sm)',
+                    backgroundColor: email === DEFAULT_SUPER_ADMIN.email ? 'var(--blue-50)' : 'var(--surface)',
+                    border: `1px solid ${email === DEFAULT_SUPER_ADMIN.email ? 'var(--blue-200)' : 'var(--border)'}`,
+                    color: email === DEFAULT_SUPER_ADMIN.email ? 'var(--blue-700)' : 'var(--text)',
+                    cursor: 'pointer',
+                    textAlign: 'left'
+                  }}
+                >
+                  <span><strong>{DEFAULT_SUPER_ADMIN.name}</strong> (Super Admin)</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem' }}>{DEFAULT_SUPER_ADMIN.email}</span>
+                </button>
               </div>
             </div>
           )}

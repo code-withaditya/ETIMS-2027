@@ -1,14 +1,156 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAdminAuth } from '@/context/AdminAuthProvider';
-import { Shield, Key, Trash2, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Shield, Key, Trash2, AlertTriangle, CheckCircle2, Lock, Unlock, Users, Award, Plus, Edit2, Check, X } from 'lucide-react';
 import { AuthService } from '@/services/auth.service';
+import { SponsorsService, SponsorItem } from '@/components/home/SponsorsSection';
 
 export default function AdminSettingsPage() {
   const { session, logout } = useAdminAuth();
   const [resetConfirm, setResetConfirm] = useState('');
   const [resetDone, setResetDone] = useState(false);
+
+  // Registration control states
+  const [regOpen, setRegOpen] = useState(true);
+  const [maxRegLimit, setMaxRegLimit] = useState(500);
+  const [closedMessage, setClosedMessage] = useState('Registrations for ETIMS 2027 have been temporarily suspended by the Admin.');
+  const [savedSettings, setSavedSettings] = useState(false);
+
+  // Payment Gateway Mode states
+  const [gatewayMode, setGatewayMode] = useState<'phonepe' | 'bank_transfer'>('phonepe');
+  const [bankName, setBankName] = useState('State Bank of India (NSIT Bihta Conference A/C)');
+  const [bankAccNo, setBankAccNo] = useState('39820100012345');
+  const [bankIfsc, setBankIfsc] = useState('SBIN0015123');
+  const [upiId, setUpiId] = useState('nsit.etims2027@sbi');
+  const [savedPaymentSettings, setSavedPaymentSettings] = useState(false);
+
+  // Sponsors Manager states
+  const [sponsors, setSponsors] = useState<SponsorItem[]>([]);
+  const [spName, setSpName] = useState('');
+  const [spTier, setSpTier] = useState<string>('Gold Sponsor');
+  const [spLogo, setSpLogo] = useState('');
+  const [spWebsite, setSpWebsite] = useState('');
+  const [spOrder, setSpOrder] = useState(1);
+  const [spActive, setSpActive] = useState(true);
+  const [showOptionalFields, setShowOptionalFields] = useState(false);
+  const [editingSpId, setEditingSpId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const storedOpen = localStorage.getItem('etims_reg_open');
+    if (storedOpen !== null) setRegOpen(storedOpen === 'true');
+    const storedLimit = localStorage.getItem('etims_reg_limit');
+    if (storedLimit !== null) setMaxRegLimit(parseInt(storedLimit, 10) || 500);
+    const storedMsg = localStorage.getItem('etims_reg_closed_msg');
+    if (storedMsg !== null) setClosedMessage(storedMsg);
+
+    const storedMode = localStorage.getItem('etims_gateway_mode');
+    if (storedMode === 'phonepe' || storedMode === 'bank_transfer') setGatewayMode(storedMode);
+    const storedBName = localStorage.getItem('etims_bank_name');
+    if (storedBName) setBankName(storedBName);
+    const storedBAcc = localStorage.getItem('etims_bank_acc');
+    if (storedBAcc) setBankAccNo(storedBAcc);
+    const storedBIfsc = localStorage.getItem('etims_bank_ifsc');
+    if (storedBIfsc) setBankIfsc(storedBIfsc);
+    const storedUpi = localStorage.getItem('etims_bank_upi');
+    if (storedUpi) setUpiId(storedUpi);
+
+    setSponsors(SponsorsService.getAll());
+  }, []);
+
+  const handleSaveRegistrationSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    localStorage.setItem('etims_reg_open', String(regOpen));
+    localStorage.setItem('etims_reg_limit', String(maxRegLimit));
+    localStorage.setItem('etims_reg_closed_msg', closedMessage);
+    setSavedSettings(true);
+    AuthService.logAudit(
+      session?.role || 'SUPER_ADMIN',
+      session?.name || 'Super Admin',
+      'UPDATE_REGISTRATION_CONTROLS',
+      `Registration Status: ${regOpen ? 'OPEN' : 'CLOSED'}, Limit: ${maxRegLimit}`
+    );
+    setTimeout(() => setSavedSettings(false), 3000);
+  };
+
+  const handleSavePaymentSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    localStorage.setItem('etims_gateway_mode', gatewayMode);
+    localStorage.setItem('etims_bank_name', bankName);
+    localStorage.setItem('etims_bank_acc', bankAccNo);
+    localStorage.setItem('etims_bank_ifsc', bankIfsc);
+    localStorage.setItem('etims_bank_upi', upiId);
+    setSavedPaymentSettings(true);
+    AuthService.logAudit(
+      session?.role || 'SUPER_ADMIN',
+      session?.name || 'Super Admin',
+      'UPDATE_PAYMENT_GATEWAY_MODE',
+      `Active Payment Gateway Mode: ${gatewayMode}`
+    );
+    setTimeout(() => setSavedPaymentSettings(false), 3000);
+  };
+
+  const handleSaveSponsor = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!spName.trim()) return;
+
+    if (editingSpId) {
+      SponsorsService.update(editingSpId, {
+        name: spName.trim(),
+        tier: spTier,
+        logoUrl: spLogo.trim(),
+        websiteUrl: spWebsite.trim() || undefined,
+        displayOrder: Number(spOrder) || 1,
+        isActive: spActive
+      });
+      AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Admin', 'UPDATE_SPONSOR', `Updated sponsor: ${spName}`);
+      setEditingSpId(null);
+    } else {
+      SponsorsService.add({
+        name: spName.trim(),
+        tier: spTier,
+        logoUrl: spLogo.trim(),
+        websiteUrl: spWebsite.trim() || undefined,
+        displayOrder: Number(spOrder) || 1,
+        isActive: spActive
+      });
+      AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Admin', 'ADD_SPONSOR', `Added sponsor: ${spName}`);
+    }
+
+    setSpName('');
+    setSpLogo('');
+    setSpWebsite('');
+    setSpOrder(sponsors.length + 1);
+    setSpActive(true);
+    setSponsors(SponsorsService.getAll());
+  };
+
+  const handleEditSponsor = (sp: SponsorItem) => {
+    setEditingSpId(sp.id);
+    setSpName(sp.name);
+    setSpTier(sp.tier || '');
+    setSpLogo(sp.logoUrl || '');
+    setSpWebsite(sp.websiteUrl || '');
+    setSpOrder(sp.displayOrder);
+    setSpActive(sp.isActive);
+  };
+
+  const handleToggleSponsor = (id: string) => {
+    const sp = sponsors.find(s => s.id === id);
+    if (!sp) return;
+    SponsorsService.update(id, { isActive: !sp.isActive });
+    setSponsors(SponsorsService.getAll());
+    AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Admin', 'TOGGLE_SPONSOR', `Toggled sponsor status: ${sp.name}`);
+  };
+
+  const handleDeleteSponsor = (id: string) => {
+    const sp = sponsors.find(s => s.id === id);
+    if (confirm(`Are you sure you want to remove sponsor "${sp?.name || id}"?`)) {
+      SponsorsService.remove(id);
+      setSponsors(SponsorsService.getAll());
+      AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Admin', 'REMOVE_SPONSOR', `Removed sponsor ID: ${id}`);
+    }
+  };
 
   const handleResetSessionData = (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,6 +177,470 @@ export default function AdminSettingsPage() {
         <span style={{ fontSize: '0.8125rem', color: 'var(--muted)' }}>
           Environment configuration, session policies, and Release 2 roadmap
         </span>
+      </div>
+
+      {/* Registration Portal Controls (Start/Stop & Limit) */}
+      <div className="card-academic mb-4" style={{ padding: '2rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
+          <div className="icon-tile" style={{ backgroundColor: regOpen ? 'var(--green-50)' : 'var(--red-50)', color: regOpen ? 'var(--green-600)' : 'var(--red-600)' }}>
+            {regOpen ? <Unlock size={20} /> : <Lock size={20} />}
+          </div>
+          <div>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+              Delegate Registration Gateway Controls
+            </h3>
+            <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+              Globally open or stop new delegate registrations and set seating/capacity limits
+            </span>
+          </div>
+        </div>
+
+        {savedSettings && (
+          <div style={{ backgroundColor: 'var(--green-50)', color: 'var(--green-700)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', fontWeight: 600, marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <CheckCircle2 size={18} /> Registration portal settings saved successfully!
+          </div>
+        )}
+
+        <form onSubmit={handleSaveRegistrationSettings}>
+          <div style={{ marginBottom: '1.25rem' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: 'var(--navy-900)', marginBottom: '0.5rem' }}>
+              Portal Gateway Status
+            </label>
+            <div style={{ display: 'flex', gap: '1rem' }}>
+              <button
+                type="button"
+                onClick={() => setRegOpen(true)}
+                style={{
+                  flex: 1,
+                  padding: '0.75rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontWeight: 750,
+                  fontSize: '0.875rem',
+                  border: regOpen ? '2px solid var(--green-600)' : '1px solid var(--border)',
+                  backgroundColor: regOpen ? 'var(--green-50)' : 'var(--surface)',
+                  color: regOpen ? 'var(--green-800)' : 'var(--muted)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.5rem'
+                }}
+              >
+                <Unlock size={16} /> OPEN REGISTRATIONS
+              </button>
+              <button
+                type="button"
+                onClick={() => setRegOpen(false)}
+                style={{
+                  flex: 1,
+                  padding: '0.75rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontWeight: 750,
+                  fontSize: '0.875rem',
+                  border: !regOpen ? '2px solid var(--red-600)' : '1px solid var(--border)',
+                  backgroundColor: !regOpen ? 'var(--red-50)' : 'var(--surface)',
+                  color: !regOpen ? 'var(--red-800)' : 'var(--muted)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.5rem'
+                }}
+              >
+                <Lock size={16} /> STOP REGISTRATIONS
+              </button>
+            </div>
+            <span style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: '0.35rem', display: 'block' }}>
+              {regOpen ? '🟢 New delegates can currently sign up and register for ETIMS 2027.' : '🔴 Registration is frozen. Visitors see a notice that registrations are closed.'}
+            </span>
+          </div>
+
+          <div style={{ marginBottom: '1.5rem' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: 'var(--navy-900)', marginBottom: '0.5rem' }}>
+              Maximum Registration Limit (Hall Capacity Seating)
+            </label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+              <input
+                type="number"
+                min="1"
+                max="5000"
+                value={maxRegLimit}
+                onChange={e => setMaxRegLimit(parseInt(e.target.value, 10) || 500)}
+                className="form-control-custom"
+                style={{ width: '180px' }}
+              />
+              <span style={{ fontSize: '0.8125rem', color: 'var(--muted)' }}>
+                Delegates (Automatically closes when this cap is reached)
+              </span>
+            </div>
+          </div>
+
+          <div style={{ marginBottom: '1.5rem' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: 'var(--navy-900)', marginBottom: '0.5rem' }}>
+              Custom Closed / Limit Exceeded Announcement Message
+            </label>
+            <textarea
+              rows={3}
+              value={closedMessage}
+              onChange={e => setClosedMessage(e.target.value)}
+              className="form-control-custom"
+              style={{ width: '100%', resize: 'vertical' }}
+              placeholder="Enter custom message to show when registration is closed or limit is reached..."
+            />
+            <span style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: '0.35rem', display: 'block' }}>
+              This message will be displayed on the delegate signup screen when registrations are stopped or the limit is crossed.
+            </span>
+          </div>
+
+          <button type="submit" className="btn-primary">
+            Save Registration Gateway Settings
+          </button>
+        </form>
+      </div>
+
+      {/* Payment Gateway Mode Management */}
+      <div className="card-academic mb-4" style={{ padding: '2rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
+          <div className="icon-tile" style={{ backgroundColor: 'var(--blue-50)', color: 'var(--blue-600)' }}>
+            <Key size={20} />
+          </div>
+          <div>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+              Payment Gateway Mode & Bank Details Manager
+            </h3>
+            <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+              Choose between automated PhonePe Gateway or Direct Bank Transfer with payment screenshot verification
+            </span>
+          </div>
+        </div>
+
+        {savedPaymentSettings && (
+          <div style={{ backgroundColor: 'var(--green-50)', color: 'var(--green-700)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', fontWeight: 600, marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <CheckCircle2 size={18} /> Payment gateway configuration updated successfully!
+          </div>
+        )}
+
+        <form onSubmit={handleSavePaymentSettings}>
+          <div style={{ marginBottom: '1.5rem' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: 'var(--navy-900)', marginBottom: '0.5rem' }}>
+              Active Payment Integration Mode
+            </label>
+            <div style={{ display: 'flex', gap: '1rem' }}>
+              <button
+                type="button"
+                onClick={() => setGatewayMode('phonepe')}
+                style={{
+                  flex: 1,
+                  padding: '0.75rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontWeight: 750,
+                  fontSize: '0.875rem',
+                  border: gatewayMode === 'phonepe' ? '2px solid var(--blue-600)' : '1px solid var(--border)',
+                  backgroundColor: gatewayMode === 'phonepe' ? 'var(--blue-50)' : 'var(--surface)',
+                  color: gatewayMode === 'phonepe' ? 'var(--blue-800)' : 'var(--muted)',
+                  cursor: 'pointer'
+                }}
+              >
+                📱 PhonePe Payment Gateway (Automated)
+              </button>
+              <button
+                type="button"
+                onClick={() => setGatewayMode('bank_transfer')}
+                style={{
+                  flex: 1,
+                  padding: '0.75rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontWeight: 750,
+                  fontSize: '0.875rem',
+                  border: gatewayMode === 'bank_transfer' ? '2px solid var(--blue-600)' : '1px solid var(--border)',
+                  backgroundColor: gatewayMode === 'bank_transfer' ? 'var(--blue-50)' : 'var(--surface)',
+                  color: gatewayMode === 'bank_transfer' ? 'var(--blue-800)' : 'var(--muted)',
+                  cursor: 'pointer'
+                }}
+              >
+                🏛️ Direct Bank Transfer + Screenshot Verification
+              </button>
+            </div>
+          </div>
+
+          {gatewayMode === 'bank_transfer' && (
+            <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1.25rem', borderRadius: 'var(--radius-md)', marginBottom: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <h4 style={{ fontSize: '0.95rem', fontWeight: 750, color: 'var(--navy-900)', margin: 0 }}>
+                Conference Bank Account & UPI Details (Shown to Delegates)
+              </h4>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div>
+                  <label className="form-label" style={{ fontSize: '0.8125rem' }}>Bank & Account Name</label>
+                  <input
+                    type="text"
+                    value={bankName}
+                    onChange={e => setBankName(e.target.value)}
+                    className="form-control-custom"
+                  />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '0.8125rem' }}>Account Number</label>
+                  <input
+                    type="text"
+                    value={bankAccNo}
+                    onChange={e => setBankAccNo(e.target.value)}
+                    className="form-control-custom"
+                  />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '0.8125rem' }}>IFSC Code</label>
+                  <input
+                    type="text"
+                    value={bankIfsc}
+                    onChange={e => setBankIfsc(e.target.value)}
+                    className="form-control-custom"
+                  />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '0.8125rem' }}>Conference UPI ID</label>
+                  <input
+                    type="text"
+                    value={upiId}
+                    onChange={e => setUpiId(e.target.value)}
+                    className="form-control-custom"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <button type="submit" className="btn-primary">
+            Save Payment Gateway Settings
+          </button>
+        </form>
+      </div>
+
+      {/* Sponsors Manager Section */}
+      <div className="card-academic mb-4" style={{ padding: '2rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
+          <div className="icon-tile" style={{ backgroundColor: 'var(--amber-50)', color: 'var(--amber-600)' }}>
+            <Award size={20} />
+          </div>
+          <div>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+              Dynamic Sponsors Manager
+            </h3>
+            <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+              Add, edit, toggle visibility, and remove sponsors that render dynamically on the public landing page
+            </span>
+          </div>
+        </div>
+
+        {/* Add / Edit Sponsor Form */}
+        <form onSubmit={handleSaveSponsor} style={{ backgroundColor: 'var(--surface-alt)', padding: '1.25rem', borderRadius: 'var(--radius-md)', marginBottom: '1.5rem' }}>
+          <h4 style={{ fontSize: '0.95rem', fontWeight: 750, color: 'var(--navy-900)', marginBottom: '1rem' }}>
+            {editingSpId ? 'Edit Sponsor' : 'Add New Sponsor'}
+          </h4>
+
+          {/* Core Required Inputs */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1.5fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+            <div>
+              <label className="form-label" style={{ fontSize: '0.8125rem' }}>Sponsor Name *</label>
+              <input
+                type="text"
+                required
+                value={spName}
+                onChange={e => setSpName(e.target.value)}
+                placeholder="e.g. IEEE Bihar Subsection"
+                className="form-control-custom"
+              />
+            </div>
+
+            <div>
+              <label className="form-label" style={{ fontSize: '0.8125rem' }}>Direct Image Upload *</label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={e => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (uploadEvent) => {
+                      if (uploadEvent.target?.result) {
+                        setSpLogo(uploadEvent.target.result as string);
+                      }
+                    };
+                    reader.readAsDataURL(file);
+                  }
+                }}
+                className="form-control-custom"
+                style={{ padding: '0.4rem', fontSize: '0.8125rem' }}
+              />
+            </div>
+
+            <div>
+              <label className="form-label" style={{ fontSize: '0.8125rem' }}>Display Order *</label>
+              <input
+                type="number"
+                min="1"
+                required
+                value={spOrder}
+                onChange={e => setSpOrder(parseInt(e.target.value, 10) || 1)}
+                className="form-control-custom"
+              />
+            </div>
+          </div>
+
+          {/* Optional Fields Toggle */}
+          <div style={{ marginBottom: '1rem' }}>
+            <button
+              type="button"
+              onClick={() => setShowOptionalFields(!showOptionalFields)}
+              style={{ background: 'none', border: 'none', color: 'var(--blue-600)', fontWeight: 700, fontSize: '0.8125rem', cursor: 'pointer', padding: 0 }}
+            >
+              {showOptionalFields ? '▾ Hide Optional Fields (Tier, Fallback URL, Website, Status)' : '▸ Show Optional Fields (Tier, Fallback URL, Website, Status)'}
+            </button>
+          </div>
+
+          {showOptionalFields && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem', backgroundColor: 'var(--surface)', padding: '1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
+              <div>
+                <label className="form-label" style={{ fontSize: '0.8125rem' }}>Tier / Category (Optional)</label>
+                <input
+                  type="text"
+                  value={spTier}
+                  onChange={e => setSpTier(e.target.value)}
+                  placeholder="e.g. Title, Gold, Silver, Partner"
+                  className="form-control-custom"
+                />
+              </div>
+
+              <div>
+                <label className="form-label" style={{ fontSize: '0.8125rem' }}>Logo URL / Path Fallback (Optional)</label>
+                <input
+                  type="text"
+                  value={spLogo}
+                  onChange={e => setSpLogo(e.target.value)}
+                  placeholder="https://... or /college-logo.png"
+                  className="form-control-custom"
+                />
+              </div>
+
+              <div>
+                <label className="form-label" style={{ fontSize: '0.8125rem' }}>Website URL (Optional)</label>
+                <input
+                  type="url"
+                  value={spWebsite}
+                  onChange={e => setSpWebsite(e.target.value)}
+                  placeholder="https://example.com"
+                  className="form-control-custom"
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', paddingTop: '1.25rem' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.875rem', fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    checked={spActive}
+                    onChange={e => setSpActive(e.target.checked)}
+                  />
+                  Active & Visible on Landing Page
+                </label>
+              </div>
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: '0.75rem' }}>
+            {editingSpId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingSpId(null);
+                  setSpName('');
+                  setSpLogo('');
+                  setSpWebsite('');
+                }}
+                className="btn-secondary"
+              >
+                Cancel Edit
+              </button>
+            )}
+            <button type="submit" className="btn-primary">
+              {editingSpId ? 'Update Sponsor' : 'Add Sponsor'}
+            </button>
+          </div>
+        </form>
+
+        {/* Existing Sponsors List */}
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+            <thead>
+              <tr style={{ borderBottom: '2px solid var(--border)', textAlign: 'left', color: 'var(--muted)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                <th style={{ padding: '0.75rem' }}>Logo</th>
+                <th style={{ padding: '0.75rem' }}>Name & Tier</th>
+                <th style={{ padding: '0.75rem' }}>Website</th>
+                <th style={{ padding: '0.75rem' }}>Status</th>
+                <th style={{ padding: '0.75rem', textAlign: 'right' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sponsors.map(sp => (
+                <tr key={sp.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                  <td style={{ padding: '0.75rem' }}>
+                    <div style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: 'var(--surface-alt)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border)' }}>
+                      {sp.logoUrl ? (
+                        <img src={sp.logoUrl} alt={sp.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      ) : (
+                        <span style={{ fontSize: '0.7rem', fontWeight: 800 }}>{sp.name.substring(0, 2)}</span>
+                      )}
+                    </div>
+                  </td>
+                  <td style={{ padding: '0.75rem' }}>
+                    <div style={{ fontWeight: 750, color: 'var(--navy-900)' }}>{sp.name}</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--blue-600)', fontWeight: 700 }}>{sp.tier} (Order: {sp.displayOrder})</div>
+                  </td>
+                  <td style={{ padding: '0.75rem', color: 'var(--muted)', fontSize: '0.8125rem' }}>
+                    {sp.websiteUrl ? <a href={sp.websiteUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--blue-600)' }}>Link ↗</a> : '—'}
+                  </td>
+                  <td style={{ padding: '0.75rem' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.2rem 0.6rem', borderRadius: 'var(--radius-pill)', backgroundColor: sp.isActive ? 'var(--green-50)' : 'var(--surface-alt)', color: sp.isActive ? 'var(--green-700)' : 'var(--muted)' }}>
+                      {sp.isActive ? 'Active' : 'Hidden'}
+                    </span>
+                  </td>
+                  <td style={{ padding: '0.75rem', textAlign: 'right' }}>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSponsor(sp.id)}
+                        className="btn-secondary"
+                        style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}
+                      >
+                        {sp.isActive ? 'Hide' : 'Show'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleEditSponsor(sp)}
+                        className="btn-secondary"
+                        style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSponsor(sp.id)}
+                        style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem', backgroundColor: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontWeight: 700 }}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {sponsors.length === 0 && (
+                <tr>
+                  <td colSpan={5} style={{ padding: '2rem', textAlign: 'center', color: 'var(--muted)' }}>
+                    No sponsors configured. Add your first sponsor above!
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* MFA Security Setting */}

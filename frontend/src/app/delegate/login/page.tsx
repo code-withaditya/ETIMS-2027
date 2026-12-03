@@ -7,7 +7,7 @@ import { Mail, Phone, Lock, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-
 import { PasswordField } from '@/components/delegate/PasswordField';
 import { OtpInput } from '@/components/delegate/OtpInput';
 import { DelegateService } from '@/services/delegate.service';
-import { EtimsEmailService } from '@/services/etimsEmail.service';
+import { issueOtp, verifyOtp } from '@/utils/otp';
 import { useOtpTimer } from '@/hooks/useOtpTimer';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 
@@ -34,8 +34,7 @@ function DelegateLoginForm() {
   const [password, setPassword] = useState('');
   const [isOtpStep, setIsOtpStep] = useState(false);
   const [otpValue, setOtpValue] = useState('');
-  const [isSendingOtp, setIsSendingOtp] = useState(false);
-  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [demoOtpDisplay, setDemoOtpDisplay] = useState<string | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isLockedOut, setIsLockedOut] = useState(false);
@@ -81,7 +80,7 @@ function DelegateLoginForm() {
     localStorage.setItem(FAILED_LOGIN_KEY, JSON.stringify(data));
   };
 
-  const handlePasswordLogin = async (e: React.FormEvent) => {
+  const handlePasswordLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -99,60 +98,36 @@ function DelegateLoginForm() {
       return;
     }
 
-    // Step 2: Request 2FA OTP via Brevo API
-    setIsSendingOtp(true);
-    try {
-      const res = await EtimsEmailService.sendOtp(cleanId, 'Delegate Login 2FA');
-      if (res.success) {
-        setIsOtpStep(true);
-        startTimer(60);
-      } else {
-        setErrorMsg(res.message || 'Failed to send OTP.');
-      }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Network error while sending OTP.');
-    } finally {
-      setIsSendingOtp(false);
-    }
+    // Step 2: Issue 2FA OTP for delegate security
+    const { otp } = issueOtp(cleanId);
+    setDemoOtpDisplay(otp);
+    setIsOtpStep(true);
+    startTimer(30);
   };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
+  const handleVerifyOtp = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    setIsVerifyingOtp(true);
 
     const cleanId = identifier.trim().toLowerCase();
-    try {
-      const res = await EtimsEmailService.verifyOtp(
-        cleanId,
-        otpValue,
-        `LOGIN-${cleanId}`,
-        'Delegate Login 2FA',
-        'Delegate Login',
-        `Successful login verified for ${cleanId}.`
-      );
+    const res = verifyOtp(cleanId, otpValue);
 
-      if (res.success) {
-        // Clear failed logins
-        localStorage.removeItem(FAILED_LOGIN_KEY);
+    if (res.success) {
+      // Clear failed logins
+      localStorage.removeItem(FAILED_LOGIN_KEY);
 
-        const account = DelegateService.getAccountByIdentifier(cleanId)!;
-        const profile = DelegateService.getProfileByDelegateId(account.id);
+      const account = DelegateService.getAccountByIdentifier(cleanId)!;
+      const profile = DelegateService.getProfileByDelegateId(account.id);
 
-        login(account, profile?.fullName);
+      login(account, profile?.fullName);
 
-        if (!account.profileCompleted) {
-          router.push('/delegate/register');
-        } else {
-          router.push(redirectUrl);
-        }
+      if (!account.profileCompleted) {
+        router.push('/delegate/register');
       } else {
-        setErrorMsg(res.message || 'Invalid OTP code.');
+        router.push(redirectUrl);
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Verification failed.');
-    } finally {
-      setIsVerifyingOtp(false);
+    } else {
+      setErrorMsg(res.message);
     }
   };
 
@@ -213,20 +188,27 @@ function DelegateLoginForm() {
             </div>
 
             <button
-                  type="submit"
-                  disabled={isLockedOut || !identifier || !password || isSendingOtp}
-                  className="btn-primary"
-                  style={{ width: '100%', padding: '0.75rem', marginTop: '0.5rem' }}
-                >
-                  <span>{isLockedOut ? `Locked (${lockoutRemaining}s)` : isSendingOtp ? 'Sending Brevo OTP...' : 'Verify Credentials'}</span>
-                  <ArrowRight size={16} />
-                </button>
+              type="submit"
+              disabled={isLockedOut || !identifier || !password}
+              className="btn-primary"
+              style={{ width: '100%', padding: '0.75rem', marginTop: '0.5rem' }}
+            >
+              <span>{isLockedOut ? `Locked (${lockoutRemaining}s)` : 'Verify Credentials'}</span>
+              <ArrowRight size={16} />
+            </button>
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <div style={{ backgroundColor: 'var(--blue-50)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.8125rem', color: 'var(--blue-900)', textAlign: 'center' }}>
-              Secure 6-digit OTP sent to <strong>{identifier}</strong> via Brevo Email.
-            </div>
+            {demoOtpDisplay && (
+              <div style={{ backgroundColor: 'var(--amber-50)', border: '1px solid var(--amber-500)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', textAlign: 'center' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--amber-600)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Demo OTP — in the real system this is sent by email/SMS
+                </div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.6rem', fontWeight: 800, color: 'var(--navy-900)', letterSpacing: '0.2em', marginTop: '0.2rem' }}>
+                  {demoOtpDisplay}
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="form-label" style={{ textAlign: 'center', marginBottom: '0.75rem' }}>
@@ -246,9 +228,10 @@ function DelegateLoginForm() {
 
               <button
                 type="button"
-                onClick={async () => {
-                  await EtimsEmailService.sendOtp(identifier.trim().toLowerCase(), 'Delegate Login 2FA');
-                  startTimer(60);
+                onClick={() => {
+                  const { otp } = issueOtp(identifier.trim().toLowerCase());
+                  setDemoOtpDisplay(otp);
+                  startTimer(30);
                 }}
                 disabled={!canResend}
                 style={{
@@ -265,11 +248,11 @@ function DelegateLoginForm() {
 
             <button
               type="submit"
-              disabled={otpValue.length !== 6 || isVerifyingOtp}
+              disabled={otpValue.length !== 6}
               className="btn-primary"
               style={{ width: '100%', padding: '0.75rem' }}
             >
-              <span>{isVerifyingOtp ? 'Verifying & Sending Confirmation...' : 'Verify & Access Portal'}</span>
+              <span>Verify & Access Portal</span>
               <ArrowRight size={16} />
             </button>
           </form>

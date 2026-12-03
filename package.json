@@ -1,12 +1,5 @@
 {
   "dependencies": {
     "pdfkit": "^0.21.0"
-  },
-  "devDependencies": {
-    "wrangler": "^4.170.0"
-  },
-  "scripts": {
-    "deploy": "wrangler deploy",
-    "preview": "wrangler dev"
   }
 }

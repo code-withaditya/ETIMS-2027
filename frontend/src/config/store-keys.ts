@@ -23,5 +23,6 @@ export const STORE_KEYS = {
   AUDIT_LOGS: 'etims.auditLogs',
   CHECKINS: 'etims.checkins',
   AI_CHAT_HISTORY: 'etims.aiChatHistory',
-  AI_KNOWLEDGE_CUSTOM: 'etims.aiKnowledgeCustom'
+  AI_KNOWLEDGE_CUSTOM: 'etims.aiKnowledgeCustom',
+  CUSTOM_ADMINS: 'etims.customAdmins'
 } as const;

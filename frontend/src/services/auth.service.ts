@@ -1,4 +1,4 @@
-import { AdminRole, DEMO_ADMIN_ACCOUNTS, DEMO_ADMIN_PASSWORD, ROLES } from "@/config/roles";
+import { AdminRole, DEFAULT_SUPER_ADMIN, DEMO_ADMIN_PASSWORD, ROLES, CustomAdminAccount } from "@/config/roles";
 import { AdminSession, AuditLogEntry } from "@/types";
 import { STORE_KEYS } from "@/config/store-keys";
 import { StorageService } from "./storage.service";
@@ -61,6 +61,30 @@ export const AuthService = {
     });
   },
 
+  // Custom Admins Management
+  getCustomAdmins(): CustomAdminAccount[] {
+    return StorageService.get<CustomAdminAccount[]>(STORE_KEYS.CUSTOM_ADMINS, []);
+  },
+
+  saveCustomAdmins(list: CustomAdminAccount[]): void {
+    StorageService.set(STORE_KEYS.CUSTOM_ADMINS, list);
+  },
+
+  createCustomAdmin(account: CustomAdminAccount): void {
+    const list = this.getCustomAdmins();
+    const cleanEmail = account.email.trim().toLowerCase();
+    const filtered = list.filter(a => a.email.toLowerCase() !== cleanEmail);
+    filtered.push({ ...account, email: cleanEmail });
+    this.saveCustomAdmins(filtered);
+  },
+
+  removeCustomAdmin(email: string): void {
+    const list = this.getCustomAdmins();
+    const cleanEmail = email.trim().toLowerCase();
+    const filtered = list.filter(a => a.email.toLowerCase() !== cleanEmail);
+    this.saveCustomAdmins(filtered);
+  },
+
   // Authentication
   login(email: string, password: string, roleOverride?: AdminRole): {
     success: boolean;
@@ -78,16 +102,35 @@ export const AuthService = {
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const account = DEMO_ADMIN_ACCOUNTS.find(a => a.email.toLowerCase() === cleanEmail);
+    
+    // Check Super Admin
+    let matchedName = '';
+    let matchedRole: AdminRole = 'SUPER_ADMIN';
+    let isSuper = cleanEmail === DEFAULT_SUPER_ADMIN.email.toLowerCase();
 
-    // Accept demo password or any non-empty password in demo mode
-    if (!account || (!password || password.trim() === '')) {
+    let foundCustom: CustomAdminAccount | undefined = undefined;
+    if (isSuper) {
+      matchedName = DEFAULT_SUPER_ADMIN.name;
+    } else {
+      const customList = this.getCustomAdmins();
+      foundCustom = customList.find(a => a.email.toLowerCase() === cleanEmail);
+      if (foundCustom) {
+        matchedName = foundCustom.name;
+        matchedRole = 'CUSTOM_ADMIN';
+      }
+    }
+
+    const expectedPassword = foundCustom?.password ? foundCustom.password : DEMO_ADMIN_PASSWORD;
+    const isPasswordValid = password && password.trim() === expectedPassword;
+
+    // Accept password check
+    if ((!isSuper && !foundCustom) || !isPasswordValid || (!password || password.trim() === '')) {
       const attemptRes = this.recordFailedAttempt();
       this.logAudit(
-        account?.role || 'SUPER_ADMIN',
+        'SUPER_ADMIN',
         cleanEmail,
         'LOGIN_FAILED',
-        `Failed attempt with email ${cleanEmail}.`
+        `Failed staff login attempt with email ${cleanEmail}.`
       );
 
       if (attemptRes.isNowLocked) {
@@ -104,23 +147,20 @@ export const AuthService = {
       };
     }
 
-    // Role check if provided
-    const effectiveRole = roleOverride || account.role;
-
     // Reset failed count on successful authentication
     this.resetFailedAttempts();
 
     const session: AdminSession = {
-      email: account.email,
-      role: effectiveRole,
-      name: account.name,
+      email: cleanEmail,
+      role: matchedRole,
+      name: matchedName,
       loginTime: Date.now(),
       expiresAt: Date.now() + SESSION_DURATION_MS,
       isLocked: false
     };
 
     StorageService.set(STORE_KEYS.ADMIN_SESSION, session);
-    this.logAudit(effectiveRole, account.name, 'LOGIN_SUCCESS', `Staff logged in successfully as ${effectiveRole}`);
+    this.logAudit(matchedRole, matchedName, 'LOGIN_SUCCESS', `Staff logged in successfully as ${matchedRole} (${cleanEmail})`);
 
     return { success: true, session };
   },

@@ -12,6 +12,11 @@ export const AdminGate: React.FC<{ children: React.ReactNode }> = ({ children })
   const pathname = usePathname();
   const { isAuthenticated, isLoading, canAccessRoute } = useAdminAuth();
   const { isLocked, showWarning, secondsUntilLock } = useAdminLock();
+  const [mounted, setMounted] = React.useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated && pathname !== '/admin/login') {
@@ -19,7 +24,7 @@ export const AdminGate: React.FC<{ children: React.ReactNode }> = ({ children })
     }
   }, [isAuthenticated, isLoading, pathname, router]);
 
-  if (isLoading) {
+  if (!mounted || isLoading) {
     return (
       <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center' }}>

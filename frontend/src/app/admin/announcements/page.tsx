@@ -48,7 +48,7 @@ export default function AdminAnnouncementsPage() {
           isTicker,
           isEmergency
         };
-        AuthService.logAudit('CONFERENCE_ADMIN', session?.name || 'Staff', 'ANNOUNCEMENT_UPDATED', `Updated notice: ${title.trim()}`, editingId);
+        AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Staff', 'ANNOUNCEMENT_UPDATED', `Updated notice: ${title.trim()}`, editingId);
       }
     } else {
       const newAnn: Announcement = {
@@ -61,7 +61,7 @@ export default function AdminAnnouncementsPage() {
         isEmergency
       };
       list.unshift(newAnn);
-      AuthService.logAudit('CONFERENCE_ADMIN', session?.name || 'Staff', 'ANNOUNCEMENT_CREATED', `Published new notice: ${title.trim()}`, newAnn.id);
+      AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Staff', 'ANNOUNCEMENT_CREATED', `Published new notice: ${title.trim()}`, newAnn.id);
     }
 
     StorageService.set(STORE_KEYS.ANNOUNCEMENTS, list);
@@ -84,7 +84,7 @@ export default function AdminAnnouncementsPage() {
       const updated = announcements.filter(a => a.id !== id);
       StorageService.set(STORE_KEYS.ANNOUNCEMENTS, updated);
       setAnnouncements(updated);
-      AuthService.logAudit('CONFERENCE_ADMIN', session?.name || 'Staff', 'ANNOUNCEMENT_DELETED', `Deleted notice: ${annTitle}`, id);
+      AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Staff', 'ANNOUNCEMENT_DELETED', `Deleted notice: ${annTitle}`, id);
     }
   };
 

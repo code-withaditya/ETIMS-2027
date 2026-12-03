@@ -82,8 +82,15 @@ function PaperSubmissionWizard() {
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      if (!isPdf) {
+        alert('Invalid file format. Only PDF (.pdf) research papers are accepted.');
+        e.target.value = '';
+        return;
+      }
       if (file.size > 10 * 1024 * 1024) {
-        alert('File exceeds 10 MB limit. Please upload a smaller document.');
+        alert('File exceeds 10 MB limit. Please upload a smaller PDF document.');
+        e.target.value = '';
         return;
       }
       setSelectedFile({ name: file.name, size: file.size });
@@ -496,7 +503,7 @@ function PaperSubmissionWizard() {
               {/* Dashed File Dropzone */}
               <div>
                 <label className="form-label">
-                  Manuscript Document File (PDF or DOCX, max 10 MB) <span style={{ color: 'var(--red-600)' }}>*</span>
+                  Manuscript Research Paper (PDF Only, max 10 MB) <span style={{ color: 'var(--red-600)' }}>*</span>
                 </label>
 
                 <div
@@ -513,7 +520,7 @@ function PaperSubmissionWizard() {
                   <input
                     id="file-upload-input"
                     type="file"
-                    accept=".pdf,.docx,.doc"
+                    accept=".pdf,application/pdf"
                     onChange={handleFileUpload}
                     style={{ display: 'none' }}
                   />
@@ -528,16 +535,16 @@ function PaperSubmissionWizard() {
                         {selectedFile.name}
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: '0.2rem' }}>
-                        {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • Ready for submission
+                        {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • PDF Verified & Ready
                       </div>
                     </div>
                   ) : (
                     <div>
                       <div style={{ fontWeight: 700, color: 'var(--navy-900)', fontSize: '0.9375rem' }}>
-                        Click to select or drag and drop manuscript file
+                        Click to select or drag and drop PDF research paper
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: '0.2rem' }}>
-                        Supported formats: PDF (.pdf), Microsoft Word (.docx). Strict 10 MB limit.
+                        Strictly PDF format (.pdf only). Maximum file size 10 MB.
                       </div>
                     </div>
                   )}

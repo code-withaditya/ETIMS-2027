@@ -14,36 +14,15 @@ export const AdminHeader: React.FC = () => {
 
   const roleConfig = ROLES[role];
   const accessibleCount = roleConfig?.allowedRoutes.length || 0;
-  const totalModules = 10;
+  const totalModules = 11;
 
   return (
     <div style={{ marginBottom: '2rem' }}>
-      {/* Persistent Demo Mode Banner (Section 9.3) */}
-      <div
-        style={{
-          backgroundColor: '#FFFBEB',
-          border: '1px solid #FCD34D',
-          borderRadius: 'var(--radius-md)',
-          padding: '0.65rem 1rem',
-          fontSize: '0.8125rem',
-          color: '#92400E',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          marginBottom: '1.5rem'
-        }}
-      >
-        <Info size={16} style={{ flexShrink: 0, color: 'var(--amber-600)' }} />
-        <span>
-          <strong>Notice:</strong> Demo mode — real server-side authentication, password hashing, and rate limiting arrive in Release 2.
-        </span>
-      </div>
-
       {/* Main Header Row */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1.25rem' }}>
         <div>
-          <span className="badge-pill badge-amber" style={{ marginBottom: '0.5rem' }}>
-            Role-Based CMS (Demo Mode)
+          <span className="badge-pill badge-purple" style={{ marginBottom: '0.5rem' }}>
+            Enterprise Role-Based CMS (SQLite + Gmail SMTP)
           </span>
           <h1 style={{ color: 'var(--navy-900)', fontSize: 'clamp(1.75rem, 3.5vw, 2.25rem)', margin: 0 }}>
             Staff Admin Dashboard

@@ -1,30 +1,46 @@
 import { app } from './app';
 import { ENV } from './config/env';
-import { connectDatabase } from './db/databaseMongo';
+import { initDatabase } from './db/database';
+import fs from 'fs';
+import path from 'path';
 
-async function startServer() {
-  try {
-    await connectDatabase();
+// Startup Environment & Directory Validation
+console.log('[Startup] Validating environment variables and storage directories...');
+if (!ENV.SMTP_USER || !ENV.SMTP_PASS) {
+  console.warn('[Startup Warning] SMTP_USER or SMTP_PASS is missing in environment variables. Email notifications may fail.');
+} else {
+  console.log(`[Startup] Gmail SMTP configured successfully for user: ${ENV.SMTP_USER}`);
+}
 
-    app.listen(ENV.PORT, () => {
-      console.log('\n================================================================');
-      console.log('   ETIMS 2027 ENTERPRISE BACKEND REST API SERVER');
-      console.log('   1st National Conference on Emerging Technologies, Innovation');
-      console.log('   and Multidisciplinary Studies (23–24 July 2027)');
-      console.log('   Netaji Subhas Institute of Technology (NSIT), Bihta, Patna');
-      console.log('   Notice Reference: NSIT/DO/NOT/128/26');
-      console.log('================================================================');
-      console.log(`\n  * API Base URL:       http://localhost:${ENV.PORT}/api`);
-      console.log(`  * Health Check:       http://localhost:${ENV.PORT}/api/health`);
-      console.log(`  * Database Engine:    MongoDB Atlas`);
-      console.log(`  * Manuscript Storage: ${ENV.UPLOAD_DIR}`);
-      console.log(`  * Environment:        ${ENV.NODE_ENV}`);
-      console.log('================================================================\n');
-    });
-  } catch (error) {
-    console.error('[Server] Failed to start server:', error);
-    process.exit(1);
+const requiredDirs = [
+  path.dirname(ENV.DATABASE_PATH),
+  ENV.UPLOAD_DIR,
+  path.resolve(process.cwd(), './uploads/payments'),
+  path.resolve(process.cwd(), './data')
+];
+
+for (const dir of requiredDirs) {
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+    console.log(`[Startup] Created missing directory: ${dir}`);
   }
 }
 
-startServer();
+// Initialize and seed SQLite database
+initDatabase();
+
+app.listen(ENV.PORT, () => {
+  console.log('\n================================================================');
+  console.log('   ETIMS 2027 ENTERPRISE BACKEND REST API SERVER');
+  console.log('   1st National Conference on Emerging Technologies, Innovation');
+  console.log('   and Multidisciplinary Studies (23–24 July 2027)');
+  console.log('   Netaji Subhas Institute of Technology (NSIT), Bihta, Patna');
+  console.log('   Notice Reference: NSIT/DO/NOT/128/26');
+  console.log('================================================================');
+  console.log(`\n  * API Base URL:       http://localhost:${ENV.PORT}/api`);
+  console.log(`  * Health Check:       http://localhost:${ENV.PORT}/api/health`);
+  console.log(`  * Database Engine:    SQLite (WAL Mode Enabled)`);
+  console.log(`  * Manuscript Storage: ${ENV.UPLOAD_DIR}`);
+  console.log(`  * Environment:        ${ENV.NODE_ENV}`);
+  console.log('================================================================\n');
+});

@@ -19,7 +19,7 @@ export const CheckinService = {
     if (qrOrPassId.includes('|')) {
       const verified = parseAndVerifyQrPayload(qrOrPassId);
       if (!verified.isValidFormat || !verified.registrationId) {
-        AuthService.logAudit('VOLUNTEER_COORDINATOR', scannedBy, 'QR_SCAN_INVALID', `Failed checksum or format: ${qrOrPassId}`);
+        AuthService.logAudit('SUPER_ADMIN', scannedBy, 'QR_SCAN_INVALID', `Failed checksum or format: ${qrOrPassId}`);
         return {
           status: 'RED',
           message: verified.error || 'Invalid QR code. The pass does not match ETIMS 2027 security standards.'
@@ -31,7 +31,7 @@ export const CheckinService = {
     // Lookup registration
     const reg = PaymentService.getById(registrationId);
     if (!reg) {
-      AuthService.logAudit('VOLUNTEER_COORDINATOR', scannedBy, 'SCAN_UNKNOWN_PASS', `Pass ID not found in database: ${registrationId}`);
+      AuthService.logAudit('SUPER_ADMIN', scannedBy, 'SCAN_UNKNOWN_PASS', `Pass ID not found in database: ${registrationId}`);
       return {
         status: 'RED',
         message: `Pass ID "${registrationId}" not found in conference records.`
@@ -39,7 +39,7 @@ export const CheckinService = {
     }
 
     if (reg.paymentStatus !== 'paid') {
-      AuthService.logAudit('VOLUNTEER_COORDINATOR', scannedBy, 'SCAN_UNPAID_PASS', `Attempted check-in on unpaid pass ${registrationId}`);
+      AuthService.logAudit('SUPER_ADMIN', scannedBy, 'SCAN_UNPAID_PASS', `Attempted check-in on unpaid pass ${registrationId}`);
       return {
         status: 'RED',
         registration: reg,
@@ -50,7 +50,7 @@ export const CheckinService = {
     // Check if already checked in
     if (reg.isCheckedIn) {
       const timeStr = reg.checkedInAt ? new Date(reg.checkedInAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'earlier';
-      AuthService.logAudit('VOLUNTEER_COORDINATOR', scannedBy, 'SCAN_DUPLICATE', `Duplicate scan for ${reg.delegateName} (${registrationId})`);
+      AuthService.logAudit('SUPER_ADMIN', scannedBy, 'SCAN_DUPLICATE', `Duplicate scan for ${reg.delegateName} (${registrationId})`);
       return {
         status: 'AMBER',
         registration: reg,
@@ -73,7 +73,7 @@ export const CheckinService = {
     const timeFormatted = new Date(now).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
     AuthService.logAudit(
-      'VOLUNTEER_COORDINATOR',
+      'SUPER_ADMIN',
       scannedBy,
       'CHECK_IN_SUCCESS',
       `Checked in ${reg.delegateName} (${reg.categoryLabel}). Time: ${timeFormatted}`,
@@ -108,7 +108,7 @@ export const CheckinService = {
     localStorage.setItem('etims.payments_list', JSON.stringify(list));
 
     AuthService.logAudit(
-      'VOLUNTEER_COORDINATOR',
+      'SUPER_ADMIN',
       actor,
       'CHECK_IN_UNDO',
       `Undid check-in for ${list[idx].delegateName} (${registrationId}) within 60s window.`,

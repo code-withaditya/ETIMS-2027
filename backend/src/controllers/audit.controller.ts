@@ -1,24 +1,57 @@
 import { Response } from 'express';
-import { getDb } from '../db/databaseMongo';
+import { db } from '../db/database';
 import { AuthRequest } from '../middleware/auth.middleware';
 
 export class AuditController {
-  static async getLogs(req: AuthRequest, res: Response) {
-    try {
-      const db = getDb();
-      const logs = await db.collection('audit_logs').find({}).sort({ timestamp: -1 }).limit(100).toArray();
-      res.json({ success: true, logs });
-    } catch (error: any) {
-      res.status(500).json({ success: false, message: error.message });
+  static getLogs(req: AuthRequest, res: Response) {
+    const { search, role, limit = '50', offset = '0' } = req.query;
+
+    let query = 'SELECT * FROM audit_logs WHERE 1=1';
+    const params: any[] = [];
+
+    if (role) {
+      query += ' AND role = ?';
+      params.push(role);
     }
+
+    if (search) {
+      query += ' AND (action LIKE ? OR details LIKE ? OR user_name LIKE ?)';
+      const term = `%${search}%`;
+      params.push(term, term, term);
+    }
+
+    query += ' ORDER BY timestamp DESC LIMIT ? OFFSET ?';
+    params.push(parseInt(limit as string, 10), parseInt(offset as string, 10));
+
+    const logs = db.prepare(query).all(...params);
+    const countRow = db.prepare('SELECT COUNT(*) as total FROM audit_logs').get() as { total: number };
+
+    res.json({
+      success: true,
+      total: countRow.total,
+      count: logs.length,
+      logs
+    });
   }
 
-  static async getAuditLogs(req: AuthRequest, res: Response) {
-    return AuditController.getLogs(req, res);
-  }
+  static exportCsv(_req: AuthRequest, res: Response) {
+    const logs = db.prepare('SELECT * FROM audit_logs ORDER BY timestamp DESC').all() as any[];
 
-  static async exportCsv(req: AuthRequest, res: Response) {
+    const headers = ['Timestamp', 'User ID', 'User Name', 'Role', 'Action', 'Details', 'IP Address'];
+    const rows = logs.map(l => [
+      l.timestamp,
+      l.user_id,
+      `"${(l.user_name || '').replace(/"/g, '""')}"`,
+      l.role,
+      l.action,
+      `"${(l.details || '').replace(/"/g, '""')}"`,
+      l.ip_address || ''
+    ]);
+
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+
     res.setHeader('Content-Type', 'text/csv');
-    res.send('id,timestamp,user_name,role,action\n');
+    res.setHeader('Content-Disposition', 'attachment; filename="etims-2027-audit-logs.csv"');
+    res.send(csvContent);
   }
 }

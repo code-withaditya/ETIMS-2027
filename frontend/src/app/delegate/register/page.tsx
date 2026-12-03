@@ -11,6 +11,41 @@ import { resolveFeeCategory } from '@/utils/feeCategory';
 import { CheckCircle2, User, GraduationCap, Briefcase, Building, ArrowRight, ArrowLeft, Save, AlertCircle } from 'lucide-react';
 
 export default function DelegateRegisterPage() {
+  const [regOpen, setRegOpen] = useState(true);
+  const [maxLimit, setMaxLimit] = useState(500);
+
+  useEffect(() => {
+    const storedOpen = localStorage.getItem('etims_reg_open');
+    if (storedOpen !== null) setRegOpen(storedOpen === 'true');
+    const storedLimit = localStorage.getItem('etims_reg_limit');
+    if (storedLimit !== null) setMaxLimit(parseInt(storedLimit, 10) || 500);
+  }, []);
+
+  if (!regOpen) {
+    return (
+      <DelegateGate>
+        <div style={{ padding: '6rem 1rem', textAlign: 'center', backgroundColor: 'var(--bg)' }}>
+          <div className="container-custom" style={{ maxWidth: '600px' }}>
+            <div className="card-academic" style={{ padding: '3rem 2rem' }}>
+              <div className="icon-tile" style={{ backgroundColor: 'var(--red-50)', color: 'var(--red-600)', margin: '0 auto 1.5rem auto', width: '64px', height: '64px', borderRadius: '50%' }}>
+                <AlertCircle size={32} />
+              </div>
+              <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '1rem' }}>
+                Registration Currently Closed
+              </h2>
+               <p style={{ fontSize: '0.9375rem', color: 'var(--muted)', lineHeight: 1.6, marginBottom: '2rem' }}>
+                 The Admin has temporarily suspended or closed new delegate registrations. Please check back later or contact the conference secretariat at <strong>support@nsiterp.in</strong> for inquiries.
+               </p>
+              <a href="/delegate/status" className="btn-primary" style={{ display: 'inline-block', textDecoration: 'none' }}>
+                Return to Delegate Dashboard
+              </a>
+            </div>
+          </div>
+        </div>
+      </DelegateGate>
+    );
+  }
+
   return (
     <DelegateGate>
       <DelegateRegisterWizard />

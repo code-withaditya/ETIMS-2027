@@ -8,6 +8,7 @@ import { Navbar } from '@/components/layout/Navbar';
 import { NewsTicker } from '@/components/layout/NewsTicker';
 import { Footer } from '@/components/layout/Footer';
 import { ChatWidget } from '@/components/ai/ChatWidget';
+import { PublicNoticeBanner } from '@/components/home/NoticeBanner';
 
 export const metadata: Metadata = {
   title: 'ETIMS 2027 — 1st National Conference | NSIT Bihta, Patna',
@@ -40,6 +41,7 @@ export default function RootLayout({
                 <TopBar />
                 <Navbar />
                 <NewsTicker />
+                <PublicNoticeBanner />
 
                 {/* Page Content */}
                 <main id="main-content" style={{ flex: '1 0 auto' }}>

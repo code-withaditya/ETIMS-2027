@@ -6,6 +6,12 @@ const nextConfig = {
     unoptimized: true,
   },
   reactStrictMode: true,
+  webpack: (config, { dev }) => {
+    if (dev) {
+      config.cache = false;
+    }
+    return config;
+  },
 };
 
 module.exports = nextConfig;

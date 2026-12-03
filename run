@@ -1,0 +1,11 @@
+cd frontend
+npm run dev
+
+
+
+cd backend
+npm install
+npm run dev
+
+ugxa mage dkwf ibbn
+npm install

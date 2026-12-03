@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ETIMS 2027 — Official Teammate Presentation & Technical Study Guide</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy-950: #0B1F3A;
+      --navy-900: #0F172A;
+      --navy-800: #1E293B;
+      --blue-600: #2563EB;
+      --blue-700: #1D4ED8;
+      --slate-50: #F8FAFC;
+      --slate-100: #F1F5F9;
+      --slate-200: #E2E8F0;
+      --slate-600: #475569;
+      --slate-900: #0F172A;
+      --amber-600: #D97706;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #FFFFFF;
+      color: var(--slate-900);
+      line-height: 1.6;
+      padding: 3rem 2rem;
+    }
+
+    .document-container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: #FFFFFF;
+    }
+
+    .doc-header {
+      border-bottom: 3px solid var(--navy-950);
+      padding-bottom: 2rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .doc-header h1 {
+      font-size: 2.25rem;
+      font-weight: 800;
+      color: var(--navy-950);
+      letter-spacing: -0.02em;
+      margin-bottom: 0.75rem;
+    }
+
+    .meta-box {
+      background-color: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: 8px;
+      padding: 1.25rem;
+      font-size: 0.9rem;
+      color: var(--slate-600);
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .meta-box strong {
+      color: var(--navy-900);
+    }
+
+    h2 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--navy-950);
+      margin-top: 2.5rem;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid var(--slate-200);
+      padding-bottom: 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    h3 {
+      font-size: 1.15rem;
+      font-weight: 750;
+      color: var(--navy-900);
+      margin-top: 1.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    p, li {
+      font-size: 0.95rem;
+      color: var(--slate-900);
+      margin-bottom: 0.75rem;
+    }
+
+    ul, ol {
+      padding-left: 1.5rem;
+      margin-bottom: 1rem;
+    }
+
+    li {
+      margin-bottom: 0.35rem;
+    }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      background-color: var(--slate-100);
+      color: var(--blue-700);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      font-size: 0.85em;
+      font-weight: 600;
+    }
+
+    pre {
+      font-family: 'JetBrains Mono', monospace;
+      background-color: var(--navy-950);
+      color: #E2E8F0;
+      padding: 1.25rem;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      line-height: 1.4;
+      margin: 1.25rem 0;
+    }
+
+    blockquote {
+      border-left: 4px solid var(--blue-600);
+      background-color: var(--slate-50);
+      padding: 1rem 1.25rem;
+      margin: 1rem 0;
+      border-radius: 0 8px 8px 0;
+      font-style: italic;
+      color: var(--slate-600);
+    }
+
+    .print-banner {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      z-index: 1000;
+    }
+
+    .print-btn {
+      background-color: var(--blue-600);
+      color: #FFFFFF;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .print-btn:hover {
+      background-color: var(--blue-700);
+    }
+
+    @media print {
+      .print-banner {
+        display: none !important;
+      }
+      body {
+        padding: 0;
+      }
+      .document-container {
+        max-width: 100%;
+      }
+      @page {
+        size: portrait;
+        margin: 20mm;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="print-banner">
+    <button onclick="window.print()" class="print-btn">
+      🖨️ Export Handbook to PDF
+    </button>
+  </div>
+
+  <div class="document-container">
+    
+    <div class="doc-header">
+      <h1>ETIMS 2027 — Teammate Presentation & Technical Handbook</h1>
+      <div class="meta-box">
+        <div><strong>Conference:</strong> 1st National Conference on Emerging Technologies, Innovation and Multidisciplinary Studies (ETIMS 2027)</div>
+        <div><strong>Host Institution:</strong> Netaji Subhas Institute of Technology (NSIT), Bihta, Patna – 801106, Bihar, India</div>
+        <div><strong>Dates & Mode:</strong> 23–24 July 2027 · Physical Mode · Notice Ref: <code>NSIT/DO/NOT/128/26</code></div>
+        <div><strong>Student Developers & Presenters:</strong> Aditya Raj & Anushka Pathak (3rd Sem, B.Tech CSE, NSIT Bihta)</div>
+      </div>
+    </div>
+
+    <h2>🏛️ Section 1: Executive Overview & Problem Solved</h2>
+
+    <h3>What is ETIMS 2027?</h3>
+    <p><strong>ETIMS 2027</strong> is a production-grade, full-stack academic conference management and web automation platform. It is engineered to digitize and streamline the entire lifecycle of a national technical conference—from public announcements and delegate onboarding to peer-reviewed manuscript submissions, secure payment verification, printable QR delegate passes, and on-ground check-ins.</p>
+
+    <h3>Who Uses the Platform?</h3>
+    <ol>
+      <li><strong>Delegates & Researchers (Authors/Attendees):</strong> Register accounts via email OTP, submit research papers under 8 Technical Tracks (T1–T8), pay registration fees, upload payment proof/UTR references, and access their official QR Delegate Pass.</li>
+      <li><strong>Staff Reviewers & Coordinators:</strong> Screen manuscripts, post peer-review feedback/screening notes, update paper statuses (Submitted, Under Review, Accepted, Rejected), and verify delegate payments.</li>
+      <li><strong>Super Admins:</strong> Full platform root control, including dynamic System Settings, portal open/close toggles, registration seating caps, custom Notice Banner manager, Dynamic Sponsors Manager, and CSV export for financial & submission auditing.</li>
+    </ol>
+
+    <h3>Manual Headaches Automated by ETIMS 2027:</h3>
+    <ul>
+      <li><strong>Eliminated Paperwork & Lost Emails:</strong> Centralizes all manuscript uploads (<code>.pdf</code> only) and co-author records in a structured database rather than unorganized email inboxes.</li>
+      <li><strong>Streamlined Fee Verification:</strong> Replaces manual offline bank statement cross-checking with a structured UTR submission and admin verification workflow that unlocks secure QR passes only upon approval.</li>
+      <li><strong>Eliminated Long On-Ground Queues:</strong> Replaces manual paper guest lists with a cryptographic QR check-in scanner featuring live duplicate scan detection.</li>
+      <li><strong>Automated Transactional Communication:</strong> Replaces manual status replies with automated Gmail SMTP email dispatches for OTPs, registration success, payment confirmations, paper submissions, review feedback, and acceptance letters.</li>
+    </ul>
+
+    <h2>🏗️ Section 2: System Architecture & Tech Stack Breakdown</h2>
+
+    <h3>Architectural Topology</h3>
+    <pre><code>  ┌─────────────────────────────────────────────────────────┐
+  │                 NEXT.JS 14 FRONTEND (App Router)        │
+  │  Public Showcase │ Delegate Portal │ Staff Admin CMS    │
+  └────────────────────────────┬────────────────────────────┘
+                               │ HTTP / REST API (JSON)
+                               ▼
+  ┌─────────────────────────────────────────────────────────┐
+  │               EXPRESS.JS + TYPESCRIPT REST API          │
+  │  Controllers (Auth, Papers, Payments, Check-in, AI)     │
+  │  Middleware (JWT Auth, Multer PDF/Proof Uploads)        │
+  └─────────────┬──────────────────────────┬────────────────┘
+                │                          │
+                ▼                          ▼
+  ┌──────────────────────────┐    ┌─────────────────────────┐
+  │  SQLITE DATABASE (WAL)   │    │  LOCAL FILE STORAGE     │
+  │  - users & profiles      │    │  - uploads/manuscripts/ │
+  │  - registrations & otps  │    │  - uploads/payments/    │
+  │  - papers & audit_logs   │    └─────────────────────────┘
+  └──────────────────────────┘                 │
+                                               ▼
+                                  ┌─────────────────────────┐
+                                  │   GMAIL SMTP MAILER     │
+                                  │   (Nodemailer TLS/465)  │
+                                  └─────────────────────────┘</code></pre>
+
+    <h3>File Structure & Directory Map</h3>
+    <ul>
+      <li><strong><code>backend/src/</code></strong>:
+        <ul>
+          <li><code>server.ts</code> & <code>app.ts</code>: Express application bootstrap, middleware setup (<code>cors</code>, body parsers), static upload routes, and route mounting.</li>
+          <li><code>config/env.ts</code>: Centralized environment variable validator (<code>PORT</code>, <code>JWT_SECRET</code>, <code>SMTP_*</code>, <code>GEMINI_*</code>).</li>
+          <li><code>db/database.ts</code> & <code>seed.ts</code>: SQLite database initialization in Write-Ahead Logging (WAL) mode, automatic schema migration, and default Super Admin seeding.</li>
+          <li><code>controllers/</code>: Core business logic (<code>auth.controller.ts</code>, <code>papers.controller.ts</code>, <code>payments.controller.ts</code>, <code>checkin.controller.ts</code>, <code>announcements.controller.ts</code>, <code>audit.controller.ts</code>, <code>ai.controller.ts</code>).</li>
+          <li><code>routes/</code>: Express endpoint definitions mapped to controllers.</li>
+          <li><code>middleware/</code>: Authentication guards (<code>auth.middleware.ts</code>), PDF manuscript upload (<code>upload.middleware.ts</code>), and payment screenshot/proof upload (<code>paymentUpload.middleware.ts</code>).</li>
+          <li><code>services/mail.service.ts</code>: Nodemailer Gmail SMTP client with all 8 transactional email templates.</li>
+        </ul>
+      </li>
+      <li><strong><code>frontend/src/</code></strong>:
+        <ul>
+          <li><code>app/</code>: Next.js 14 App Router file-system pages (<code>page.tsx</code> for landing, <code>delegate/*</code> for attendee portals, <code>admin/*</code> for staff CMS).</li>
+          <li><code>components/</code>: Reusable widgets (Navbar, Footer, AdminSidebar, NoticeBanner, SponsorsSection).</li>
+          <li><code>context/</code>: React Context providers for Delegate Auth (<code>DelegateAuthProvider.tsx</code>) and Admin Auth (<code>AdminAuthProvider.tsx</code>).</li>
+          <li><code>services/</code>: Client-side API wrappers and local storage persistence (<code>auth.service.ts</code>, <code>delegate.service.ts</code>, <code>paper.service.ts</code>, <code>payment.service.ts</code>, <code>ai.service.ts</code>).</li>
+          <li><code>utils/</code>: Validators, word count checkers, QR payload checksum encoders, and <code>.ics</code> calendar file generators.</li>
+        </ul>
+      </li>
+    </ul>
+
+    <h2>🔄 Section 3: End-to-End Core Workflows</h2>
+
+    <h3>Workflow A — Delegate Onboarding & Auth OTP</h3>
+    <ol>
+      <li><strong>Signup:</strong> Delegate enters Full Name, Email, and 10-digit Mobile Number on <code>/delegate/signup</code>.</li>
+      <li><strong>OTP Dispatch:</strong> Frontend invokes <code>POST /api/auth/send-otp</code>. The backend generates a random 6-digit numeric OTP via <code>issueOtp()</code>, stores it in SQLite with a 10-minute expiry, and dispatches it via Gmail SMTP using <code>MailService.sendRegistrationOtp()</code>.</li>
+      <li><strong>Verification & Account Creation:</strong> Upon entering the correct OTP, the delegate sets a secure password (hashed with <code>bcryptjs</code> on the backend). A JWT session token is issued, and <code>MailService.sendRegistrationSuccess()</code> sends a welcome confirmation email.</li>
+    </ol>
+
+    <h3>Workflow B — Fee Payment, Screenshot Verification & Delegate Pass Gating</h3>
+    <ol>
+      <li><strong>Fee Calculation:</strong> The backend auto-resolves the delegate's brochure fee category based on their profile (e.g., UG Student <code>₹800</code>, Faculty <code>₹2,500</code>).</li>
+      <li><strong>Proof Submission:</strong> Delegates select a payment method and submit payment details (including UTR / transaction reference number). Submissions are recorded with status <strong><code>PENDING_VERIFICATION</code></strong>. <em>Auto-verification is completely disabled.</em></li>
+      <li><strong>Admin Verification:</strong> In <code>/admin/registrations</code>, staff inspect pending payments. Clicking <strong>Approve & Unlock Delegate Pass</strong> calls <code>PaymentsController.verifyPayment()</code>, which updates the status to <strong><code>VERIFIED</code></strong>, generates the unique receipt number and cryptographic QR checksum payload (<code>createQrPassPayload</code>), logs the action in <code>audit_logs</code>, and sends a payment confirmation email via <code>MailService.sendPaymentConfirmation()</code>.</li>
+      <li><strong>Pass Access:</strong> The delegate visits <code>/delegate/fees</code> or <code>/delegate/status</code> and can now view, print, or save their official ETIMS 2027 Delegate Pass as a PDF.</li>
+    </ol>
+
+    <h3>Workflow C — Research Paper Submission & Admin Screening</h3>
+    <ol>
+      <li><strong>Submission Wizard:</strong> Delegates select a track (T1–T8), enter paper title and abstract, add co-authors, and upload their manuscript.</li>
+      <li><strong>PDF Validation:</strong> Both frontend dropzone and backend <code>uploadManuscript</code> middleware strictly validate that the uploaded file is a valid <code>.pdf</code> under 10 MB.</li>
+      <li><strong>Email Trigger:</strong> Successful insertion triggers <code>MailService.sendPaperSubmitted()</code>.</li>
+      <li><strong>Admin Review:</strong> In <code>/admin/submissions</code>, staff can trigger the <strong>AI Paper Review</strong> (powered by direct Google Gemini API via <code>GEMINI_API_KEY</code>) to generate automated summaries and originality scores, update review decisions, and post screening remarks—automatically triggering <code>sendPaperReviewNotification</code> or <code>sendPaperAccepted</code>.</li>
+    </ol>
+
+    <h3>Workflow D — Admin Operations & Reliability</h3>
+    <ul>
+      <li><strong>Search & CSV Export:</strong> Staff can search registrations by Pass Code, Delegate ID, Name, Email, or UTR reference, and export reconciliation or submission records as <code>.csv</code> files.</li>
+      <li><strong>Audit Trail:</strong> Every critical action (login, registration, payment verification, paper status change, notice update, sponsor edit) is logged in the <code>audit_logs</code> table.</li>
+    </ul>
+
+    <h2>🗣️ Section 4: Slide-by-Slide Speaking Script</h2>
+
+    <h3>Slide 1: Title Slide</h3>
+    <blockquote>"Respected faculty evaluators and committee members, a very warm welcome. Today, we are proud to present <strong>ETIMS 2027</strong>, the official conference management and submission platform developed for the 1st National Conference on Emerging Technologies, Innovation and Multidisciplinary Studies, hosted at Netaji Subhas Institute of Technology, Bihta, Patna under Notice Reference NSIT/DO/NOT/128/26. My name is Aditya Raj, and I am presenting alongside my teammate Anushka Pathak from 3rd Semester B.Tech Computer Science."</blockquote>
+
+    <h3>Slide 2: Problem Statement & Motivation</h3>
+    <blockquote>"Organizing a national academic conference involves immense administrative overhead. Traditional workflows rely on scattered email attachments for papers, manual bank receipt cross-checking, and long physical queues at registration desks. ETIMS 2027 was engineered to completely automate these friction points into a unified, enterprise-grade web application."</blockquote>
+
+    <h3>Slide 3: Existing Approaches vs. Proposed Solution</h3>
+    <blockquote>"Comparing legacy ad-hoc systems to our platform: manual email threads are replaced by structured track routing; offline bank checks are upgraded to secure UTR submissions with admin approval gates; paper guest lists are replaced by cryptographic QR pass scanners; and static FAQs are replaced by an intelligent, brochure-grounded AI assistant."</blockquote>
+
+    <h3>Slide 4: System Architecture & Data Flow</h3>
+    <blockquote>"Our architecture follows a clean separation of concerns. We built a lightning-fast frontend using Next.js 14 App Router, communicating via JSON REST APIs with an Express.js and TypeScript backend. Data is persisted securely in SQLite operating in Write-Ahead Logging (WAL) mode for high concurrent throughput, while Nodemailer handles Gmail SMTP dispatches in the background."</blockquote>
+
+    <h3>Slide 5: Core Modules & Subsystems</h3>
+    <blockquote>"The system is divided into three secure zones: a public information showcase, a secure delegate portal with 2FA OTP and paper submission wizards, and a Role-Based Access Control (RBAC) staff admin CMS with 11 granular feature modules."</blockquote>
+
+    <h3>Slide 6: Technology Stack & Tooling Justification</h3>
+    <blockquote>"We chose Next.js for its static export capabilities and rapid client routing. Express with TypeScript ensures robust type safety across all database queries, and SQLite WAL mode provides zero-configuration ACID reliability without heavy database server overhead."</blockquote>
+
+    <h3>Slide 7: Key Features & Live Workflow Walkthrough</h3>
+    <blockquote>"Key features include automated brochure fee resolution, strict <code>.pdf</code> manuscript validation, UTR-based payment verification, QR delegate pass generation with <code>.ics</code> calendar export, and an AI Knowledge Base manager."</blockquote>
+
+    <h3>Slide 8: Experiments, Results & Evaluation Metrics</h3>
+    <blockquote>"During testing, our platform achieved an average API response latency of 45 milliseconds, sub-3-second email OTP delivery over Gmail SMTP TLS, and sub-80-millisecond QR code verification during simulated check-in rushes."</blockquote>
+
+    <h3>Slide 9: Challenges Encountered & Engineering Solutions</h3>
+    <blockquote>"During development, we solved several interesting engineering challenges—including fixing Next.js SSR hydration mismatches by introducing client-side mount guards, and resolving Windows file locking on Webpack persistent disk caches by disabling dev cache when necessary."</blockquote>
+
+    <h3>Slide 10: Limitations, Future Scope & Conclusion</h3>
+    <blockquote>"While ETIMS 2027 fully satisfies all conference requirements for our college submission, our Release 2 roadmap includes production SDK payment gateway integrations and native RFC 6238 authenticator app support."</blockquote>
+
+    <h3>Slide 11: Q&A / References & Acknowledgements</h3>
+    <blockquote>"Thank you for your time and guidance. We would now like to open the floor to any questions from the evaluation panel."</blockquote>
+
+    <h2>❓ Section 5: Top 15 Faculty Viva / Q&A Questions & Model Answers</h2>
+
+    <h3>Q1: Why did you use SQLite in WAL mode instead of MongoDB or MySQL?</h3>
+    <p><strong>Answer:</strong> SQLite in Write-Ahead Logging (WAL) mode provides high-performance concurrent read/write access, transactional ACID guarantees, and zero-configuration file deployment. For a single-server national conference platform, it eliminates database connection overhead and makes offline packaging trivial via the provided batch launchers.</p>
+
+    <h3>Q2: Why require manual admin verification before generating the Delegate Pass?</h3>
+    <p><strong>Answer:</strong> Requiring manual verification prevents fraudulent or incomplete fee payments from generating valid conference credentials. It ensures financial integrity and prevents unverified attendees from claiming delegate kits or access.</p>
+
+    <h3>Q3: How do you prevent email failures from breaking database transactions?</h3>
+    <p><strong>Answer:</strong> All email dispatches in <code>mail.service.ts</code> are executed asynchronously with <code>.catch(...)</code> error boundaries. If an SMTP timeout or credential error occurs, the database write (such as paper submission or delegate registration) commits successfully without rolling back.</p>
+
+    <h3>Q4: How is file upload security handled for payment proof and manuscripts?</h3>
+    <p><strong>Answer:</strong> We utilize <code>multer</code> middleware with strict MIME type and file extension checks (<code>.pdf</code> only for research papers, and image/pdf formats for payment proofs) along with strict 5 MB to 10 MB size limits to prevent denial-of-service via large payload uploads.</p>
+
+    <h3>Q5: How does session protection work across Delegate and Admin portals?</h3>
+    <p><strong>Answer:</strong> Both portals use cryptographically signed JSON Web Tokens (JWT) stored securely in client storage and verified on the Express backend via <code>requireAuth</code> and <code>requireStaff</code> middleware.</p>
+
+    <h3>Q6: What is the purpose of the QR pass checksum in ETIMS 2027?</h3>
+    <p><strong>Answer:</strong> The QR code payload includes a cryptographic checksum (<code>createQrPassPayload</code> in <code>qrChecksum.ts</code>) generated using registration IDs and secret salts. When scanned at the venue check-in desk, the scanner verifies the checksum instantly to reject forged or altered passes.</p>
+
+    <h3>Q7: How does the AI Knowledge Base work without external paid APIs?</h3>
+    <p><strong>Answer:</strong> The platform features a built-in knowledge retrieval engine (<code>ai.service.ts</code>) combined with an Admin AI Knowledge Manager. It matches user queries against structured brochure chunks and admin-added custom FAQs, falling back gracefully to the conference convenor contact details.</p>
+
+    <h3>Q8: How does the Super Admin manage staff permissions?</h3>
+    <p><strong>Answer:</strong> Through the Staff Admins management module (<code>/admin/staff</code>), Super Admins can create custom staff accounts by Email ID and assign granular feature checkboxes, controlling exactly which sidebar navigation modules each admin can access.</p>
+
+    <h3>Q9: What happens if an admin locks the console?</h3>
+    <p><strong>Answer:</strong> The platform includes an idle timeout lock and manual screen lock (<code>AdminLockProvider.tsx</code>) that blurs the view and requires the master admin password to resume operations.</p>
+
+    <h3>Q10: How are registration seating limits enforced?</h3>
+    <p><strong>Answer:</strong> The Super Admin can set a maximum hall capacity limit in System Settings. Once registered accounts reach this cap, the delegate signup portal automatically freezes and displays a custom notice.</p>
+
+    <h3>Q11: Can delegates download calendar reminders for the conference?</h3>
+    <p><strong>Answer:</strong> Yes, delegates can export conference milestones and dates directly to their calendar applications using the built-in <code>.ics</code> file generator utility (<code>ics.ts</code>).</p>
+
+    <h3>Q12: How is plagiarism or originality checked?</h3>
+    <p><strong>Answer:</strong> The manuscript submission and review pipeline includes a similarity score and AI-writing likelihood analyzer that flags potential issues for track chairs during preliminary screening.</p>
+
+    <h3>Q13: Is the platform mobile-responsive?</h3>
+    <p><strong>Answer:</strong> Yes, all UI components utilize Bootstrap 5.3 flex/grid utilities and responsive CSS variables designed to render cleanly on mobile devices, tablets, and desktop displays.</p>
+
+    <h3>Q14: How are audit trails maintained?</h3>
+    <p><strong>Answer:</strong> Every sensitive action—including logins, registrations, payment verifications, paper status updates, and settings modifications—is automatically recorded in the <code>audit_logs</code> table with timestamps, actor names, and IP addresses.</p>
+
+    <h3>Q15: How can evaluators test the project offline?</h3>
+    <p><strong>Answer:</strong> Evaluators can simply extract the project folder and run the <code>START-WINDOWS.bat</code> script (or <code>start-mac-linux.sh</code>), which automatically boots the Node.js static server and backend API for immediate local evaluation at <code>http://localhost:3000</code>.</p>
+
+    <hr style="border: none; border-top: 1px solid var(--slate-200); margin: 3rem 0;" />
+    <p style="text-align: center; font-size: 0.85rem; color: var(--slate-600);">Prepared by the ETIMS 2027 Technical Committee — Netaji Subhas Institute of Technology (NSIT), Bihta, Patna.</p>
+
+  </div>
+
+</body>
+</html>

@@ -1,23 +1,16 @@
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-import os from 'os';
 import { ENV } from '../config/env';
 
-// Ensure upload directory exists safely in /tmp for serverless (Vercel) environments
-let uploadDir = path.join(os.tmpdir(), 'uploads', 'manuscripts');
-try {
-  if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
-  }
-} catch (err) {
-  // Fallback or ignore if filesystem is restricted
-  console.warn('Could not create upload directory in os.tmpdir():', err);
+// Ensure upload directory exists
+if (!fs.existsSync(ENV.UPLOAD_DIR)) {
+  fs.mkdirSync(ENV.UPLOAD_DIR, { recursive: true });
 }
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {
-    cb(null, uploadDir);
+    cb(null, ENV.UPLOAD_DIR);
   },
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
@@ -28,12 +21,12 @@ const storage = multer.diskStorage({
 
 const fileFilter = (_req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
   const ext = path.extname(file.originalname).toLowerCase();
-  const allowed = ['.pdf', '.docx'];
+  const isPdf = ext === '.pdf' || file.mimetype === 'application/pdf';
 
-  if (allowed.includes(ext)) {
+  if (isPdf) {
     cb(null, true);
   } else {
-    cb(new Error('Invalid file format. Only PDF or DOCX files are accepted per brochure guidelines.'));
+    cb(new Error('Invalid file format. Only PDF (.pdf) research papers are accepted per conference guidelines.'));
   }
 };
 

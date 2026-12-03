@@ -72,21 +72,46 @@ export const PaymentService = {
     if (index === -1) return null;
 
     const txId = transactionId || `TXN-PHONEPE-${Date.now().toString(36).toUpperCase()}`;
-    const qrPayload = createQrPassPayload(registrationId);
 
-    list[index].paymentStatus = 'paid';
+    // Never auto-verify! Keep payment status as pending verification until admin approves
+    list[index].paymentStatus = 'PENDING_VERIFICATION' as any;
     list[index].paymentMethod = method;
     list[index].transactionId = txId;
     list[index].paidAt = new Date().toISOString();
+
+    StorageService.set(PAYMENTS_KEY, list);
+
+    AuthService.logAudit(
+      'SUPER_ADMIN',
+      list[index].delegateName,
+      'PAYMENT_SUBMITTED_FOR_VERIFICATION',
+      `Payment proof submitted for ₹${list[index].amountInr} (${method}). Txn/UTR: ${txId}. Awaiting Admin Verification.`,
+      registrationId
+    );
+
+    return list[index];
+  },
+
+  adminVerifyPayment(registrationId: string, adminName: string): DelegateRegistration | null {
+    const list = this.getAll();
+    const index = list.findIndex(r => r.id === registrationId);
+    if (index === -1) return null;
+
+    const qrPayload = createQrPassPayload(registrationId);
+    const receiptNumber = `INV-ETIMS-2027-${registrationId.replace(/[^0-9]/g, '') || '9999'}`;
+
+    list[index].paymentStatus = 'VERIFIED' as any;
+    list[index].paidAt = new Date().toISOString();
+    list[index].receiptNumber = receiptNumber;
     list[index].qrPayload = qrPayload;
 
     StorageService.set(PAYMENTS_KEY, list);
 
     AuthService.logAudit(
-      'REGISTRATION_ADMIN',
-      list[index].delegateName,
-      'PAYMENT_COMPLETED',
-      `Payment of ₹${list[index].amountInr} completed via PhonePe (${method}). Txn: ${txId}`,
+      'SUPER_ADMIN',
+      adminName,
+      'PAYMENT_VERIFIED_AND_PASS_ISSUED',
+      `Admin verified payment for ${list[index].delegateName} (${registrationId}) and issued delegate pass.`,
       registrationId
     );
 

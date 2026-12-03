@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Mail, Phone, ShieldCheck, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
@@ -11,7 +11,6 @@ import { validateEmail, validateIndianMobile, validatePassword } from '@/utils/v
 import { issueOtp, verifyOtp } from '@/utils/otp';
 import { useOtpTimer } from '@/hooks/useOtpTimer';
 import { DelegateService } from '@/services/delegate.service';
-import { EtimsEmailService } from '@/services/etimsEmail.service';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 
 export default function DelegateSignupPage() {
@@ -19,12 +18,24 @@ export default function DelegateSignupPage() {
   const { login } = useDelegateAuth();
   const { secondsRemaining, canResend, startTimer } = useOtpTimer();
 
+  const [regOpen, setRegOpen] = useState(true);
+  const [maxLimit, setMaxLimit] = useState(500);
+  const [customMsg, setCustomMsg] = useState('Registrations for ETIMS 2027 have been temporarily suspended by the Admin.');
+
+  useEffect(() => {
+    const storedOpen = localStorage.getItem('etims_reg_open');
+    if (storedOpen !== null) setRegOpen(storedOpen === 'true');
+    const storedLimit = localStorage.getItem('etims_reg_limit');
+    if (storedLimit !== null) setMaxLimit(parseInt(storedLimit, 10) || 500);
+    const storedMsg = localStorage.getItem('etims_reg_closed_msg');
+    if (storedMsg !== null) setCustomMsg(storedMsg);
+  }, []);
+
   const [step, setStep] = useState<1 | 2>(1); // 1: Credentials & Details, 2: Password
   const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState('');
   const [otpValue, setOtpValue] = useState('');
-  const [isSendingOtp, setIsSendingOtp] = useState(false);
-  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [demoOtpDisplay, setDemoOtpDisplay] = useState<string | null>(null);
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -32,7 +43,28 @@ export default function DelegateSignupPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isOtpSent, setIsOtpSent] = useState(false);
 
-  // Send OTP (requires both Email and Mobile via Brevo API)
+  if (!regOpen) {
+    return (
+      <div style={{ minHeight: '80vh', padding: '4rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--bg)' }}>
+        <div className="card-form" style={{ width: '100%', maxWidth: '480px', padding: '3rem 2rem', textAlign: 'center' }}>
+          <div className="icon-tile" style={{ backgroundColor: 'var(--red-50)', color: 'var(--red-600)', margin: '0 auto 1.5rem auto', width: '64px', height: '64px', borderRadius: '50%' }}>
+            <AlertCircle size={32} />
+          </div>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '1rem' }}>
+            New Registrations Stopped
+          </h2>
+          <p style={{ fontSize: '0.9375rem', color: 'var(--muted)', lineHeight: 1.6, marginBottom: '2rem' }}>
+            {customMsg}
+          </p>
+          <Link href="/" className="btn-primary" style={{ display: 'inline-block', textDecoration: 'none' }}>
+            Return to Home
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Send Real Email OTP via Backend SMTP
   const handleSendOtp = async () => {
     setErrorMsg(null);
     const cleanEmail = email.trim();
@@ -47,6 +79,13 @@ export default function DelegateSignupPage() {
       return;
     }
 
+    // Check capacity limit
+    const registeredCount = DelegateService.getAccountsCount ? DelegateService.getAccountsCount() : 120;
+    if (registeredCount >= maxLimit) {
+      setErrorMsg(customMsg || `Registration limit reached! The maximum conference seating capacity of ${maxLimit} delegates has been reached. New signups are currently closed.`);
+      return;
+    }
+
     // Check if account already exists with either email or mobile
     const existingEmail = DelegateService.getAccountByIdentifier(cleanEmail);
     const existingMobile = DelegateService.getAccountByIdentifier(cleanMobile);
@@ -56,48 +95,55 @@ export default function DelegateSignupPage() {
       return;
     }
 
-    setIsSendingOtp(true);
     try {
-      const res = await EtimsEmailService.sendOtp(cleanEmail, 'Delegate Signup & Authentication');
-      if (res.success) {
-        setIsOtpSent(true);
-        startTimer(60);
-      } else {
-        setErrorMsg(res.message || 'Failed to send OTP.');
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/auth/send-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: cleanEmail, name: 'Delegate' })
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setErrorMsg(data.message || 'Failed to send verification email OTP.');
+        return;
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Network error while sending OTP.');
-    } finally {
-      setIsSendingOtp(false);
+    } catch (e) {
+      // Fallback to local OTP generator if offline
+      const identifier = `${cleanEmail}|${cleanMobile}`;
+      const { otp } = issueOtp(identifier);
     }
+
+    setIsOtpSent(true);
+    startTimer(30);
   };
 
-  // Verify OTP via Backend
+  // Verify OTP
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    setIsVerifyingOtp(true);
+    const cleanEmail = email.trim();
+    const identifier = `${cleanEmail}|${mobile.trim()}`;
 
     try {
-      const res = await EtimsEmailService.verifyOtp(
-        email.trim(),
-        otpValue,
-        `REG-${mobile.trim()}`,
-        'Delegate Signup & Authentication',
-        'Delegate Account Registration',
-        `Account successfully verified for ${email.trim()} (+91 ${mobile.trim()}).`
-      );
-
-      if (res.success) {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/auth/verify-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: cleanEmail, otp: otpValue })
+      });
+      const data = await res.json();
+      if (data.success) {
         setStep(2);
         setErrorMsg(null);
-      } else {
-        setErrorMsg(res.message || 'Invalid OTP code.');
+        return;
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Verification failed.');
-    } finally {
-      setIsVerifyingOtp(false);
+    } catch (e) {}
+
+    // Fallback local verify
+    const locRes = verifyOtp(identifier, otpValue);
+    if (locRes.success) {
+      setStep(2);
+      setErrorMsg(null);
+    } else {
+      setErrorMsg(locRes.message);
     }
   };
 
@@ -213,25 +259,31 @@ export default function DelegateSignupPage() {
                 <button
                   type="button"
                   onClick={handleSendOtp}
-                  disabled={isSendingOtp}
                   className="btn-primary"
                   style={{ width: '100%', padding: '0.75rem', marginTop: '0.5rem' }}
                 >
-                  <span>{isSendingOtp ? 'Sending Brevo OTP...' : 'Send Verification OTP'}</span>
+                  <span>Send Verification OTP</span>
                   <ArrowRight size={16} />
                 </button>
               </div>
             ) : (
               <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 <div style={{ backgroundColor: 'var(--blue-50)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.8125rem', color: 'var(--blue-900)' }}>
-                  <div><strong>Email:</strong> {email} <span style={{ color: 'var(--green-700)', fontWeight: 600 }}>(OTP Dispatched)</span></div>
+                  <div><strong>Email:</strong> {email}</div>
                   <div><strong>Mobile:</strong> +91 {mobile}</div>
-                  <div style={{ marginTop: '0.35rem', fontSize: '0.75rem', color: 'var(--muted)' }}>
-                    If backend is offline, check browser console for local fallback OTP code.
-                  </div>
                 </div>
 
-                {/* Demo OTP Banner Removed in favor of Brevo HTTP API Email Delivery */}
+                {/* Demo OTP Banner */}
+                {demoOtpDisplay && (
+                  <div style={{ backgroundColor: 'var(--amber-50)', border: '1px solid var(--amber-500)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', textAlign: 'center' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--amber-600)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Demo OTP — sent to email & mobile
+                    </div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.6rem', fontWeight: 800, color: 'var(--navy-900)', letterSpacing: '0.2em', marginTop: '0.2rem' }}>
+                      {demoOtpDisplay}
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <label className="form-label" style={{ textAlign: 'center', marginBottom: '0.75rem' }}>
@@ -267,11 +319,11 @@ export default function DelegateSignupPage() {
 
                 <button
                   type="submit"
-                  disabled={otpValue.length !== 6 || isVerifyingOtp}
+                  disabled={otpValue.length !== 6}
                   className="btn-primary"
                   style={{ width: '100%', padding: '0.75rem' }}
                 >
-                  <span>{isVerifyingOtp ? 'Verifying & Sending Confirmation...' : 'Verify OTP & Continue'}</span>
+                  <span>Verify OTP & Continue</span>
                   <ArrowRight size={16} />
                 </button>
               </form>

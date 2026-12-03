@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import express from 'express';
 import cors from 'cors';
 import { ENV } from './config/env';
@@ -13,36 +15,32 @@ import announcementsRoutes from './routes/announcements.routes';
 import datesFeesRoutes from './routes/datesFees.routes';
 import auditRoutes from './routes/audit.routes';
 import aiRoutes from './routes/ai.routes';
-import etimsOtpRoutes from './routes/etimsOtp.routes';
 
 export const app = express();
-export default app;
+
+// Ensure upload directories exist
+const paymentsUploadDir = path.resolve(process.cwd(), './uploads/payments');
+if (!fs.existsSync(paymentsUploadDir)) {
+  fs.mkdirSync(paymentsUploadDir, { recursive: true });
+}
 
 // Middlewares
-const corsOptions = {
-  origin: true,
+app.use(cors({
+  origin: [
+    'http://localhost:3000',
+    'http://localhost:5173',
+    'https://etims-2027-frontend.aditya08raj10.workers.dev'
+  ],
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true
-};
-
-app.use(cors(corsOptions));
-app.options('*', cors(corsOptions));
+}));
 
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
-// Root route
-app.get('/', (_req, res) => {
-  res.json({
-    ok: true,
-    platform: 'ETIMS 2027 Conference Enterprise Backend REST API',
-    institution: 'Netaji Subhas Institute of Technology (NSIT), Bihta, Patna',
-    noticeRef: 'NSIT/DO/NOT/128/26',
-    healthCheck: '/api/health',
-    timestamp: new Date().toISOString()
-  });
-});
+// Static uploads serving
+app.use('/uploads', express.static(path.resolve(process.cwd(), './uploads')));
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -53,7 +51,7 @@ app.get('/api/health', (_req, res) => {
     institution: 'Netaji Subhas Institute of Technology (NSIT), Bihta, Patna',
     noticeRef: 'NSIT/DO/NOT/128/26',
     timestamp: new Date().toISOString(),
-     database: 'MongoDB Atlas'
+    database: 'SQLite (WAL Mode)'
   });
 });
 
@@ -67,7 +65,6 @@ app.use('/api/announcements', announcementsRoutes);
 app.use('/api', datesFeesRoutes);
 app.use('/api/audit-log', auditRoutes);
 app.use('/api/ai', aiRoutes);
-app.use('/api', etimsOtpRoutes);
 
 // Global Error Handler
 app.use(errorHandler);

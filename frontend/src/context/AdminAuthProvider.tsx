@@ -21,13 +21,17 @@ const AdminAuthContext = createContext<AdminAuthContextType | undefined>(undefin
 export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<AdminSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [mounted, setMounted] = useState(false);
 
   const refreshSession = () => {
-    const s = AuthService.getSession();
-    setSession(s);
+    if (typeof window !== 'undefined') {
+      const s = AuthService.getSession();
+      setSession(s);
+    }
   };
 
   useEffect(() => {
+    setMounted(true);
     refreshSession();
     setIsLoading(false);
   }, []);
@@ -48,9 +52,14 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const canAccessRoute = (route: string): boolean => {
     if (!session) return false;
-    const roleConfig = ROLES[session.role];
-    if (!roleConfig) return false;
-    return roleConfig.allowedRoutes.some(r => route === r || route.startsWith(`${r}/`));
+    if (session.role === 'SUPER_ADMIN') return true;
+
+    // For custom staff admins, check assigned routes storage
+    const customAdmins = AuthService.getCustomAdmins();
+    const currentAdmin = customAdmins.find(a => a.email.toLowerCase() === session.email.toLowerCase());
+    if (!currentAdmin || !currentAdmin.allowedRoutes) return false;
+
+    return currentAdmin.allowedRoutes.some(r => route === r || route.startsWith(`${r}/`));
   };
 
   return (
@@ -59,7 +68,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         session,
         role: session?.role || null,
         isAuthenticated: !!session,
-        isLoading,
+        isLoading: !mounted || isLoading,
         login,
         logout,
         refreshSession,

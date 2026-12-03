@@ -36,7 +36,7 @@ export default function AdminDatesFeesEditorPage() {
     StorageService.set(STORE_KEYS.FEE_STRUCTURE, feeStructure);
 
     AuthService.logAudit(
-      'CONFERENCE_ADMIN',
+        session?.role || 'SUPER_ADMIN',
       session?.name || 'Staff',
       'DATES_FEES_UPDATED',
       'Updated conference milestones and delegate fee structure.'
@@ -53,7 +53,7 @@ export default function AdminDatesFeesEditorPage() {
       StorageService.set(STORE_KEYS.MILESTONES, BROCHURE_DATA.milestones);
       StorageService.set(STORE_KEYS.FEE_STRUCTURE, BROCHURE_DATA.feeStructure);
       AuthService.logAudit(
-        'CONFERENCE_ADMIN',
+        session?.role || 'SUPER_ADMIN',
         session?.name || 'Staff',
         'DATES_FEES_RESET',
         'Reset milestones and fee structure to brochure defaults.'

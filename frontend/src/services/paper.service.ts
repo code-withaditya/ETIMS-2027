@@ -58,7 +58,7 @@ export const PaperService = {
     StorageService.set(STORE_KEYS.DELEGATE_PAPERS, papers);
 
     AuthService.logAudit(
-      'PAPER_COORDINATOR',
+      'SUPER_ADMIN',
       adminActor || 'Staff Admin',
       'PAPER_STATUS_UPDATE',
       `Paper ${paperId} status changed from ${oldStatus} to ${newStatus}. Note: ${note || 'None'}`,

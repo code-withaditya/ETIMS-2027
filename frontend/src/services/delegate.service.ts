@@ -19,6 +19,10 @@ export const DelegateService = {
     return StorageService.get<DelegateAccount[]>(STORE_KEYS.DELEGATES, []);
   },
 
+  getAccountsCount(): number {
+    return this.getAllAccounts().length;
+  },
+
   getAccountById(id: string): DelegateAccount | undefined {
     return this.getAllAccounts().find(a => a.id === id);
   },
