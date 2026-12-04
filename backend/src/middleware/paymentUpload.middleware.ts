@@ -3,6 +3,15 @@ import { Request } from 'express';
 import path from 'path';
 import fs from 'fs';
 
+declare global {
+  namespace Express {
+    interface Request {
+      file?: Express.Multer.File;
+      files?: Express.Multer.File[] | { [fieldname: string]: Express.Multer.File[] };
+    }
+  }
+}
+
 const paymentsDir = path.resolve(process.cwd(), './uploads/payments');
 if (!fs.existsSync(paymentsDir)) {
   fs.mkdirSync(paymentsDir, { recursive: true });

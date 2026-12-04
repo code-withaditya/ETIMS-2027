@@ -4,6 +4,15 @@ import path from 'path';
 import fs from 'fs';
 import { ENV } from '../config/env';
 
+declare global {
+  namespace Express {
+    interface Request {
+      file?: Express.Multer.File;
+      files?: Express.Multer.File[] | { [fieldname: string]: Express.Multer.File[] };
+    }
+  }
+}
+
 // Ensure upload directory exists
 if (!fs.existsSync(ENV.UPLOAD_DIR)) {
   fs.mkdirSync(ENV.UPLOAD_DIR, { recursive: true });

@@ -3,6 +3,8 @@ import { verifyToken, TokenPayload } from '../utils/jwt';
 
 export interface AuthRequest extends Request {
   user?: TokenPayload;
+  file?: Express.Multer.File;
+  files?: Express.Multer.File[] | { [fieldname: string]: Express.Multer.File[] };
 }
 
 export function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
