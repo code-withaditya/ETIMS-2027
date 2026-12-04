@@ -18,19 +18,34 @@ import aiRoutes from './routes/ai.routes';
 
 export const app = express();
 
+app.set('trust proxy', 1);
+
 // Ensure upload directories exist
-const paymentsUploadDir = path.resolve(process.cwd(), './uploads/payments');
+const uploadDir = ENV.UPLOAD_DIR || path.resolve(process.cwd(), './uploads/manuscripts');
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+const paymentsUploadDir = path.resolve(path.dirname(uploadDir), './payments');
 if (!fs.existsSync(paymentsUploadDir)) {
   fs.mkdirSync(paymentsUploadDir, { recursive: true });
 }
 
 // Middlewares
+const allowedOrigins = [
+  'http://localhost:3000',
+  'http://localhost:5173',
+  ...(process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',').map(s => s.trim()) : [])
+];
+
 app.use(cors({
-  origin: [
-    'http://localhost:3000',
-    'http://localhost:5173',
-    process.env.FRONTEND_URL || 'http://localhost:3000'
-  ],
+  origin: (origin, callback) => {
+    // Allow non-browser requests (Postman, curl, mobile apps) or matching origins
+    if (!origin || allowedOrigins.includes(origin) || allowedOrigins.some(ao => origin.endsWith('.vercel.app'))) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true

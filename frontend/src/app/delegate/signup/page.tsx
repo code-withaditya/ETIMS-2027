@@ -9,6 +9,7 @@ import { PasswordField } from '@/components/delegate/PasswordField';
 import { StrengthMeter } from '@/components/delegate/StrengthMeter';
 import { validateEmail, validateIndianMobile, validatePassword } from '@/utils/validators';
 import { issueOtp, verifyOtp } from '@/utils/otp';
+import { api } from '@/services/apiClient';
 import { useOtpTimer } from '@/hooks/useOtpTimer';
 import { DelegateService } from '@/services/delegate.service';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
@@ -87,20 +88,8 @@ export default function DelegateSignupPage() {
     }
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/auth/send-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: cleanEmail, name: 'Delegate' })
-      });
-      const text = await res.text();
-      let data: any = {};
-      try {
-        data = text ? JSON.parse(text) : {};
-      } catch (err) {
-        throw new Error(`Server response error: ${text.slice(0, 80)}`);
-      }
-
-      if (!res.ok || !data.success) {
+      const data: any = await api.post('/auth/send-otp', { identifier: cleanEmail, name: 'Delegate' });
+      if (!data.success) {
         setErrorMsg(data.message || 'Failed to send verification email OTP.');
         return;
       }
@@ -121,12 +110,7 @@ export default function DelegateSignupPage() {
     const identifier = `${cleanEmail}|${mobile.trim()}`;
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/auth/verify-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: cleanEmail, otp: otpValue })
-      });
-      const data = await res.json();
+      const data: any = await api.post('/auth/verify-otp', { identifier: cleanEmail, otp: otpValue });
       if (data.success) {
         setStep(2);
         setErrorMsg(null);
