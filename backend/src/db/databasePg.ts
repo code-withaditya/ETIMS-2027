@@ -4,6 +4,9 @@ import { seedPostgresDatabase } from './seedPg';
 
 export const pool = new Pool({
   connectionString: ENV.DATABASE_URL,
+  ssl: ENV.NODE_ENV === 'production' || ENV.DATABASE_URL?.includes('neon.tech') || ENV.DATABASE_URL?.includes('supabase.co')
+    ? { rejectUnauthorized: false }
+    : undefined,
 });
 
 export async function initDatabase() {
@@ -19,6 +22,9 @@ export async function initDatabase() {
       role TEXT NOT NULL,
       name TEXT NOT NULL,
       is_verified INTEGER DEFAULT 0,
+      totp_secret TEXT,
+      totp_temp_secret TEXT,
+      totp_enabled INTEGER DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );

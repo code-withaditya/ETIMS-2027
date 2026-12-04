@@ -1,6 +1,6 @@
 import { app } from './app';
 import { ENV } from './config/env';
-import { initDatabase } from './db/database';
+import { initDatabase } from './db/databasePg';
 import fs from 'fs';
 import path from 'path';
 
@@ -13,7 +13,6 @@ if (!ENV.SMTP_USER || !ENV.SMTP_PASS) {
 }
 
 const requiredDirs = [
-  path.dirname(ENV.DATABASE_PATH),
   ENV.UPLOAD_DIR,
   path.resolve(process.cwd(), './uploads/payments'),
   path.resolve(process.cwd(), './data')
@@ -26,21 +25,24 @@ for (const dir of requiredDirs) {
   }
 }
 
-// Initialize and seed SQLite database
-initDatabase();
-
-app.listen(ENV.PORT, () => {
-  console.log('\n================================================================');
-  console.log('   ETIMS 2027 ENTERPRISE BACKEND REST API SERVER');
-  console.log('   1st National Conference on Emerging Technologies, Innovation');
-  console.log('   and Multidisciplinary Studies (23–24 July 2027)');
-  console.log('   Netaji Subhas Institute of Technology (NSIT), Bihta, Patna');
-  console.log('   Notice Reference: NSIT/DO/NOT/128/26');
-  console.log('================================================================');
-  console.log(`\n  * API Base URL:       http://localhost:${ENV.PORT}/api`);
-  console.log(`  * Health Check:       http://localhost:${ENV.PORT}/api/health`);
-  console.log(`  * Database Engine:    SQLite (WAL Mode Enabled)`);
-  console.log(`  * Manuscript Storage: ${ENV.UPLOAD_DIR}`);
-  console.log(`  * Environment:        ${ENV.NODE_ENV}`);
-  console.log('================================================================\n');
+// Initialize and seed PostgreSQL database
+initDatabase().then(() => {
+  app.listen(ENV.PORT, () => {
+    console.log('\n================================================================');
+    console.log('   ETIMS 2027 ENTERPRISE BACKEND REST API SERVER (PostgreSQL)');
+    console.log('   1st National Conference on Emerging Technologies, Innovation');
+    console.log('   and Multidisciplinary Studies (23–24 July 2027)');
+    console.log('   Netaji Subhas Institute of Technology (NSIT), Bihta, Patna');
+    console.log('   Notice Reference: NSIT/DO/NOT/128/26');
+    console.log('================================================================');
+    console.log(`\n  * API Base URL:       http://localhost:${ENV.PORT}/api`);
+    console.log(`  * Health Check:       http://localhost:${ENV.PORT}/api/health`);
+    console.log(`  * Database Engine:    PostgreSQL (Pool Connected)`);
+    console.log(`  * Manuscript Storage: ${ENV.UPLOAD_DIR}`);
+    console.log(`  * Environment:        ${ENV.NODE_ENV}`);
+    console.log('================================================================\n');
+  });
+}).catch(err => {
+  console.error('[Startup Error] Failed to initialize PostgreSQL database:', err);
+  process.exit(1);
 });
