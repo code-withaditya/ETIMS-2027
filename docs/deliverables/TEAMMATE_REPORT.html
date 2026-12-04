@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ETIMS 2027 - Project Handover Report & Teammate Briefing</title>
+  <style>
+    :root {
+      --primary: #1d4ed8;
+      --navy: #0b1f3a;
+      --slate: #64748b;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --success: #065f46;
+      --success-bg: #f0fdf4;
+      --amber: #b45309;
+      --amber-bg: #fffbeb;
+    }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text);
+      background-color: var(--bg);
+      line-height: 1.6;
+      margin: 0;
+      padding: 0;
+    }
+    .page-container {
+      max-width: 210mm;
+      margin: 2rem auto;
+      background: var(--card-bg);
+      padding: 20mm;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      border-radius: 8px;
+    }
+    header {
+      border-bottom: 3px solid var(--primary);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .brand h1 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--navy);
+      margin: 0 0 0.25rem 0;
+    }
+    .brand p {
+      font-size: 0.9rem;
+      color: var(--slate);
+      margin: 0;
+    }
+    .meta-box {
+      text-align: right;
+      font-size: 0.85rem;
+      color: var(--slate);
+    }
+    .meta-box strong {
+      color: var(--navy);
+    }
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--navy);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.35rem;
+      margin-top: 2rem;
+      margin-bottom: 1rem;
+    }
+    p, li {
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+    ul {
+      margin: 0.5rem 0 1rem 1.25rem;
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border-radius: 9999px;
+      background: #eff6ff;
+      color: var(--primary);
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1rem;
+      margin: 1.25rem 0;
+    }
+    .card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1rem;
+    }
+    .card h3 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--navy);
+      margin: 0 0 0.5rem 0;
+    }
+    .card p {
+      font-size: 0.85rem;
+      margin: 0;
+      color: var(--slate);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.875rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.65rem 0.85rem;
+      text-align: left;
+    }
+    th {
+      background: var(--bg);
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .callout {
+      background: var(--success-bg);
+      border: 1px solid #bbf7d0;
+      border-radius: 6px;
+      padding: 1rem;
+      margin: 1.25rem 0;
+      font-size: 0.9rem;
+      color: var(--success);
+    }
+    .warning-callout {
+      background: var(--amber-bg);
+      border: 1px solid #fde68a;
+      border-radius: 6px;
+      padding: 1rem;
+      margin: 1.25rem 0;
+      font-size: 0.9rem;
+      color: var(--amber);
+    }
+    footer {
+      margin-top: 3rem;
+      border-top: 1px solid var(--border);
+      padding-top: 1rem;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--slate);
+    }
+    @media print {
+      body { background: #ffffff; }
+      .page-container { box-shadow: none; margin: 0; padding: 15mm; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="page-container">
+    <header>
+      <div class="brand">
+        <h1>ETIMS 2027 Conference Platform</h1>
+        <p>Project Handover & Technical Briefing Report</p>
+      </div>
+      <div class="meta-box">
+        <strong>Notice Ref:</strong> NSIT/DO/NOT/128/26<br>
+        <strong>Recipient:</strong> Anushka Pathak (Roll No. 251043)<br>
+        <strong>Date:</strong> December 4, 2026
+      </div>
+    </header>
+
+    <div class="callout">
+      <strong>Handover Status:</strong> Fully deployed, hardened, and production-ready. Frontend hosted on Vercel, Backend hosted on Vercel Serverless Functions, and Database hosted on Neon Serverless PostgreSQL (`blue-bar-06584473`).
+    </div>
+
+    <h2>1. Executive Summary & Project Milestones</h2>
+    <p>
+      The <strong>1st National Conference on Emerging Technologies, Innovation and Multidisciplinary Studies (ETIMS 2027)</strong>, organized by Netaji Subhas Institute of Technology (NSIT), Bihta, Patna, is fully operational as a robust web platform. This report provides teammate Anushka Pathak with an end-to-end technical overview of the system architecture, live endpoints, troubleshooting history, and handover instructions.
+    </p>
+
+    <div class="card-grid">
+      <div class="card">
+        <h3>Frontend Architecture</h3>
+        <p>Next.js 14 App Router, React 18, TypeScript, Tailwind CSS, Bootstrap 5, responsive mobile bottom bars & slide-over navigation drawers.</p>
+      </div>
+      <div class="card">
+        <h3>Backend API & Database</h3>
+        <p>Node.js, Express TypeScript REST API, JWT authentication, Nodemailer Gmail SMTP, and Neon Serverless PostgreSQL (`pg` connection pool).</p>
+      </div>
+    </div>
+
+    <h2>2. Live Production URLs & Endpoints</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Service Component</th>
+          <th>Hosting Provider</th>
+          <th>Live URL / Endpoint</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Frontend Portal</strong></td>
+          <td>Vercel</td>
+          <td><a href="https://etims-2027-usai-ten.vercel.app/" target="_blank">https://etims-2027-usai-ten.vercel.app/</a></td>
+        </tr>
+        <tr>
+          <td><strong>Backend API Server</strong></td>
+          <td>Vercel Serverless</td>
+          <td><a href="https://etims-backend.vercel.app/" target="_blank">https://etims-backend.vercel.app/</a></td>
+        </tr>
+        <tr>
+          <td><strong>API Health Check</strong></td>
+          <td>Vercel Serverless</td>
+          <td><a href="https://etims-backend.vercel.app/api/health" target="_blank">https://etims-backend.vercel.app/api/health</a></td>
+        </tr>
+        <tr>
+          <td><strong>GitHub Repository</strong></td>
+          <td>GitHub</td>
+          <td><a href="https://github.com/code-withaditya/ETIMS-2027" target="_blank">github.com/code-withaditya/ETIMS-2027</a></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Production Troubleshooting & Deployment Log</h2>
+    <p>During deployment and full-stack hardening, several advanced architectural challenges were successfully resolved:</p>
+    <ul>
+      <li><strong>TOTP ESM Import Crash (`ERR_REQUIRE_ESM`):</strong> Resolved the Vercel serverless crash where `@otplib/plugin-base32-scure` attempted to `require()` ESM `@scure/base` in CommonJS by replacing it with a native, zero-dependency Node.js `crypto` RFC 6238 TOTP implementation.</li>
+      <li><strong>Serverless Read-Only File System (`ENOENT`):</strong> Remapped local upload directories (`uploads/manuscripts`, `uploads/payments`, and data paths) to `/tmp` when `process.env.VERCEL` is detected, with robust `try...catch` guards around `fs.mkdirSync`.</li>
+      <li><strong>Frontend Dependency Conflict (`ERESOLVE`):</strong> Removed incompatible Cloudflare OpenNext dependencies from `frontend/package.json` to enable clean Vercel Next.js 14 builds.</li>
+      <li><strong>Asynchronous PostgreSQL Migration:</strong> Converted all synchronous SQLite `db.prepare(...)` queries into asynchronous `await db.query(...)` calls with `$1, $2` parameters across `issueOtp`, `verifyOtp`, and authentication controllers.</li>
+    </ul>
+
+    <div class="warning-callout">
+      <strong>Important Note for Handover:</strong> Vercel serverless functions use an ephemeral file system (`/tmp`). For permanent high-volume file storage in future releases, route manuscript uploads to external cloud storage (e.g., Cloudinary, Supabase Storage, or AWS S3).
+    </div>
+
+    <h2>4. Teammate Handover QA & Maintenance Checklist</h2>
+    <ul>
+      <li><strong>Database Access:</strong> Ensure Neon project `blue-bar-06584473` (org `org-patient-queen-85796514`) is accessible and `DATABASE_URL` is set correctly in Vercel environment variables.</li>
+      <li><strong>Email Delivery:</strong> Verify Gmail app passwords in `SMTP_PASS` are active for sending registration and password reset OTPs.</li>
+      <li><strong>Local Testing:</strong> Run `npm --prefix backend run dev` and `npm --prefix frontend run dev` locally for testing changes.</li>
+    </ul>
+
+    <footer>
+      <span>ETIMS 2027 Organizing Committee • NSIT Bihta, Patna</span>
+      <span>Handover Ref: NSIT/ETIMS/2027/HO-01</span>
+    </footer>
+  </div>
+
+</body>
+</html>
