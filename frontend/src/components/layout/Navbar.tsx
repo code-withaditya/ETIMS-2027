@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, UserPlus, LogIn, User, LayoutDashboard, LogOut, Menu, ShieldCheck } from 'lucide-react';
+import { EtimsLogo } from '@/components/EtimsLogo';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 import { MobileMenu } from './MobileMenu';
 
@@ -83,85 +84,51 @@ export const Navbar: React.FC = () => {
         >
           
           {/* Brand Identity */}
-          <Link 
-            href="/" 
-            style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: '0.4rem', 
-              textDecoration: 'none',
-              flex: '1 1 auto',
-              minWidth: 0,
-              overflow: 'hidden',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flex: '0 0 auto', minWidth: 0, overflow: 'hidden' }}>
+            <Link href="/" style={{ display: 'flex', alignItems: 'center', flexShrink: 0, textDecoration: 'none' }}>
               <img
                 src="/college-logo.png"
                 alt="NSIT College Logo"
                 style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '8px',
+                  height: '40px',
+                  width: 'auto',
+                  maxHeight: '40px',
                   objectFit: 'contain',
                   flexShrink: 0,
-                  backgroundColor: '#FFFFFF',
-                  padding: '2px',
-                  border: '1px solid var(--border)'
+                  backgroundColor: 'transparent',
+                  border: 'none',
+                  boxShadow: 'none',
+                  display: 'block'
                 }}
               />
-            </div>
-
-            <div style={{ lineHeight: 1.15, minWidth: 0, flex: 1, overflow: 'hidden' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden' }}>
-                <span style={{ fontFamily: 'var(--font-heading)', fontSize: '0.9rem', fontWeight: 800, color: 'var(--text)', letterSpacing: '-0.01em', flexShrink: 0 }}>
-                  ETIMS <span style={{ color: 'var(--blue-600)' }}>2027</span>
-                </span>
-                <span
-                  style={{
-                    backgroundColor: 'var(--amber-50)',
-                    color: 'var(--amber-600)',
-                    border: '1px solid var(--amber-200)',
-                    borderRadius: 'var(--radius-pill)',
-                    fontSize: '0.55rem',
-                    fontWeight: 700,
-                    padding: '0.02rem 0.3rem',
-                    flexShrink: 0
-                  }}
-                >
-                  Bihta
-                </span>
-              </div>
-              <div style={{ fontSize: '0.6rem', color: 'var(--muted)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                1st National Conf. • 23–24 Jul
-              </div>
-            </div>
-          </Link>
+            </Link>
+            <EtimsLogo width={160} height={40} variant="compact" />
+          </div>
 
           {/* Desktop Navigation Links */}
           <div 
             className="d-none d-xl-flex" 
             style={{ 
               alignItems: 'center', 
-              gap: '0.15rem', 
+              gap: '0.1rem', 
               flexWrap: 'nowrap',
               whiteSpace: 'nowrap',
-              flexShrink: 1,
+              flexShrink: 0,
               overflow: 'visible'
             }}
           >
             <Link
               href="/"
               style={{
-                padding: '0.45rem 0.65rem',
+                padding: '0.4rem 0.55rem',
                 borderRadius: 'var(--radius-pill)',
-                fontSize: '0.8125rem',
+                fontSize: '0.78rem',
                 fontWeight: 600,
                 color: isActive('/') ? 'var(--blue-600)' : 'var(--text)',
                 backgroundColor: isActive('/') ? 'var(--blue-50)' : 'transparent',
                 textDecoration: 'none',
                 whiteSpace: 'nowrap',
+                flexShrink: 0,
                 transition: 'all 0.15s ease'
               }}
             >
@@ -178,13 +145,15 @@ export const Navbar: React.FC = () => {
               <button
                 type="button"
                 aria-expanded={aboutDropdownOpen}
+                aria-label="About conference dropdown menu (3 pages)"
+                title="About Conference & Organisers"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.2rem',
-                  padding: '0.45rem 0.65rem',
+                  padding: '0.4rem 0.55rem',
                   borderRadius: 'var(--radius-pill)',
-                  fontSize: '0.8125rem',
+                  fontSize: '0.78rem',
                   fontWeight: 600,
                   color: pathname.startsWith('/about') || pathname === '/committees' ? 'var(--blue-600)' : 'var(--text)',
                   backgroundColor: pathname.startsWith('/about') || pathname === '/committees' ? 'var(--blue-50)' : 'transparent',
@@ -192,6 +161,7 @@ export const Navbar: React.FC = () => {
                   background: pathname.startsWith('/about') || pathname === '/committees' ? 'var(--blue-50)' : 'transparent',
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
+                  flexShrink: 0,
                   transition: 'all 0.15s ease'
                 }}
                 onClick={(e) => {
@@ -200,7 +170,8 @@ export const Navbar: React.FC = () => {
                 }}
               >
                 <span>About</span>
-                <ChevronDown size={13} style={{ transform: aboutDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
+                <span style={{ backgroundColor: 'var(--blue-100)', color: 'var(--blue-700)', fontSize: '0.58rem', fontWeight: 700, padding: '0.02rem 0.25rem', borderRadius: '4px', marginLeft: '0.05rem' }}>3</span>
+                <ChevronDown size={12} style={{ transform: aboutDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
               </button>
 
               {aboutDropdownOpen && (
@@ -281,9 +252,9 @@ export const Navbar: React.FC = () => {
             <Link
               href="/tracks"
               style={{
-                padding: '0.45rem 0.65rem',
+                padding: '0.4rem 0.55rem',
                 borderRadius: 'var(--radius-pill)',
-                fontSize: '0.8125rem',
+                fontSize: '0.78rem',
                 fontWeight: 600,
                 color: isActive('/tracks') ? 'var(--blue-600)' : 'var(--text)',
                 backgroundColor: isActive('/tracks') ? 'var(--blue-50)' : 'transparent',
@@ -298,9 +269,9 @@ export const Navbar: React.FC = () => {
             <Link
               href="/important-dates"
               style={{
-                padding: '0.45rem 0.65rem',
+                padding: '0.4rem 0.55rem',
                 borderRadius: 'var(--radius-pill)',
-                fontSize: '0.8125rem',
+                fontSize: '0.78rem',
                 fontWeight: 600,
                 color: isActive('/important-dates') ? 'var(--blue-600)' : 'var(--text)',
                 backgroundColor: isActive('/important-dates') ? 'var(--blue-50)' : 'transparent',
@@ -315,9 +286,9 @@ export const Navbar: React.FC = () => {
             <Link
               href="/papers/submit"
               style={{
-                padding: '0.45rem 0.65rem',
+                padding: '0.4rem 0.55rem',
                 borderRadius: 'var(--radius-pill)',
-                fontSize: '0.8125rem',
+                fontSize: '0.78rem',
                 fontWeight: 600,
                 color: isActive('/papers/submit') ? 'var(--blue-600)' : 'var(--text)',
                 backgroundColor: isActive('/papers/submit') ? 'var(--blue-50)' : 'transparent',
@@ -332,9 +303,9 @@ export const Navbar: React.FC = () => {
             <Link
               href="/registration"
               style={{
-                padding: '0.45rem 0.65rem',
+                padding: '0.4rem 0.55rem',
                 borderRadius: 'var(--radius-pill)',
-                fontSize: '0.8125rem',
+                fontSize: '0.78rem',
                 fontWeight: 600,
                 color: isActive('/registration') ? 'var(--blue-600)' : 'var(--text)',
                 backgroundColor: isActive('/registration') ? 'var(--blue-50)' : 'transparent',
@@ -349,9 +320,9 @@ export const Navbar: React.FC = () => {
             <Link
               href="/contact"
               style={{
-                padding: '0.45rem 0.65rem',
+                padding: '0.4rem 0.55rem',
                 borderRadius: 'var(--radius-pill)',
-                fontSize: '0.8125rem',
+                fontSize: '0.78rem',
                 fontWeight: 600,
                 color: isActive('/contact') ? 'var(--blue-600)' : 'var(--text)',
                 backgroundColor: isActive('/contact') ? 'var(--blue-50)' : 'transparent',
@@ -367,13 +338,18 @@ export const Navbar: React.FC = () => {
               href="/admin/login"
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => {
+                if (isAuthenticated) {
+                  logout();
+                }
+              }}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.3rem',
-                padding: '0.45rem 0.65rem',
+                padding: '0.4rem 0.55rem',
                 borderRadius: 'var(--radius-pill)',
-                fontSize: '0.8125rem',
+                fontSize: '0.78rem',
                 fontWeight: 700,
                 color: isActive('/admin') ? '#92400E' : 'var(--amber-700)',
                 backgroundColor: isActive('/admin') ? '#FEF3C7' : 'rgba(245, 158, 11, 0.08)',
@@ -521,7 +497,12 @@ export const Navbar: React.FC = () => {
             )}
 
             <Link
-              href={isAuthenticated ? "/delegate/register" : "/delegate/signup"}
+              href={isAuthenticated ? "/delegate/signup" : "/delegate/signup"}
+              onClick={() => {
+                if (isAuthenticated) {
+                  logout();
+                }
+              }}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',

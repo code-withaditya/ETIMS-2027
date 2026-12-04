@@ -45,12 +45,13 @@ export const AdminSidebar: React.FC = () => {
 
   return (
     <nav
+      className="admin-sidebar-nav"
       style={{
-        width: '260px',
-        flexShrink: 0,
+        width: '100%',
+        maxWidth: '100%',
         backgroundColor: '#FFFFFF',
-        borderRight: '1px solid #E2E8F0',
-        padding: '1.5rem 1rem',
+        border: '1px solid #E2E8F0',
+        padding: '1.25rem 0.85rem',
         display: 'flex',
         flexDirection: 'column',
         gap: '0.35rem',

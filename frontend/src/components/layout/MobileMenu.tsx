@@ -86,23 +86,38 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '1rem', borderBottom: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <div style={{ width: '32px', height: '32px', borderRadius: '6px', backgroundColor: 'var(--blue-600)', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.65rem' }}>
-              E27
-            </div>
-            <div>
-              <span style={{ fontWeight: 800, color: 'var(--navy-900)', fontSize: '1rem' }}>ETIMS 2027</span>
-              <div style={{ fontSize: '0.7rem', color: 'var(--muted)' }}>NSIT Bihta, Patna</div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '1rem', borderBottom: '1px solid var(--border)', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1, overflow: 'hidden' }}>
+            <img
+              src="/etims-logo.png"
+              alt="ETIMS 2027 Logo"
+              className="h-9 w-auto object-contain shrink-0"
+              style={{ height: '36px', width: 'auto', objectFit: 'contain' }}
+            />
+            <div style={{ minWidth: 0, overflow: 'hidden' }}>
+              <span style={{ fontWeight: 800, color: 'var(--navy-900)', fontSize: '0.95rem', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>ETIMS 2027</span>
+              <div style={{ fontSize: '0.65rem', color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>NSIT Bihta, Patna</div>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', padding: '0.5rem' }}
+            className="shrink-0"
+            style={{
+              background: 'none',
+              border: '1px solid var(--border)',
+              borderRadius: '8px',
+              width: '36px',
+              height: '36px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              color: 'var(--navy-900)'
+            }}
           >
-            <X size={22} />
+            <X size={20} />
           </button>
         </div>
 

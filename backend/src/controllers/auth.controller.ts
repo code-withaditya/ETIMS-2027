@@ -1,8 +1,24 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 // @ts-ignore
-import otplib from 'otplib';
-const authenticator = (otplib as any).authenticator || otplib;
+import * as otplib from 'otplib';
+const authenticator = {
+  generateSecret: () => (otplib as any).generateSecret ? (otplib as any).generateSecret() : new (otplib as any).TOTP().generateSecret(),
+  keyuri: (user: string, issuer: string, secret: string) => {
+    if ((otplib as any).keyuri) return (otplib as any).keyuri(user, issuer, secret);
+    return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(user)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}`;
+  },
+  check: (token: string, secret: string) => {
+    if ((otplib as any).verify) {
+      try {
+        return (otplib as any).verify({ token, secret });
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+};
 import QRCode from 'qrcode';
 import { db } from '../db/database';
 import { signToken } from '../utils/jwt';
@@ -220,34 +236,32 @@ export class AuthController {
     });
   }
 
-  static async requestLoginOtp(req: Request, res: Response) {
-    const { identifier, name } = req.body;
-    if (!identifier) {
-      return res.status(400).json({ success: false, message: 'Email address is required.' });
-    }
-
-    const cleanEmail = identifier.trim().toLowerCase();
-    const otp = issueOtp(cleanEmail);
-
-    await MailService.sendLoginOtp(cleanEmail, name || 'Delegate', otp);
-
-    res.json({
-      success: true,
-      message: `Login OTP successfully sent to ${cleanEmail}.`
-    });
-  }
+  // requestLoginOtp removed per direct email/password sign-in update.
 
   static async requestPasswordResetOtp(req: Request, res: Response) {
-    const { identifier } = req.body;
-    if (!identifier) {
-      return res.status(400).json({ success: false, message: 'Email address is required.' });
+    console.log('[Password Reset] Incoming request body keys:', Object.keys(req.body || {}), 'body:', req.body);
+    const emailInput = req.body?.email || req.body?.identifier || req.body?.data?.email || req.body?.emailAddress;
+    const cleanEmail = typeof emailInput === 'string' ? emailInput.trim().toLowerCase() : '';
+
+    if (!cleanEmail) {
+      return res.status(400).json({ success: false, message: 'Email address is required in request body (e.g. {"email": "..."}).' });
     }
 
-    const cleanEmail = identifier.trim().toLowerCase();
     const user = db.prepare('SELECT name FROM users WHERE LOWER(email) = ? OR mobile = ?').get(cleanEmail, cleanEmail) as any;
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: `No account found with email or mobile: ${cleanEmail}` });
+    }
     
     const otp = issueOtp(cleanEmail);
-    await MailService.sendForgotPasswordOtp(cleanEmail, user?.name || 'Delegate', otp);
+    try {
+      await MailService.sendForgotPasswordOtp(cleanEmail, user?.name || 'Delegate', otp);
+    } catch (error: any) {
+      return res.status(500).json({
+        success: false,
+        message: `Failed to send password reset email: ${error.message || 'SMTP connection error'}`
+      });
+    }
 
     res.json({
       success: true,

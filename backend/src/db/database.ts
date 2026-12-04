@@ -12,7 +12,9 @@ if (!fs.existsSync(dbDir)) {
 export const db = new Database(ENV.DATABASE_PATH);
 
 db.pragma('journal_mode = WAL');
+db.pragma('synchronous = NORMAL');
 db.pragma('foreign_keys = ON');
+db.pragma('busy_timeout = 5000');
 
 export function initDatabase() {
   console.log(`[DB] Initializing SQLite database at: ${ENV.DATABASE_PATH}`);

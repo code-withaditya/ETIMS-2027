@@ -5,10 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Mail, Phone, Lock, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
 import { PasswordField } from '@/components/delegate/PasswordField';
-import { OtpInput } from '@/components/delegate/OtpInput';
 import { DelegateService } from '@/services/delegate.service';
-import { issueOtp, verifyOtp } from '@/utils/otp';
-import { useOtpTimer } from '@/hooks/useOtpTimer';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 
 const FAILED_LOGIN_KEY = 'etims.delegate_failed_logins';
@@ -28,13 +25,9 @@ function DelegateLoginForm() {
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect') || '/delegate';
   const { login } = useDelegateAuth();
-  const { secondsRemaining, canResend, startTimer } = useOtpTimer();
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [isOtpStep, setIsOtpStep] = useState(false);
-  const [otpValue, setOtpValue] = useState('');
-  const [demoOtpDisplay, setDemoOtpDisplay] = useState<string | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isLockedOut, setIsLockedOut] = useState(false);
@@ -98,36 +91,16 @@ function DelegateLoginForm() {
       return;
     }
 
-    // Step 2: Issue 2FA OTP for delegate security
-    const { otp } = issueOtp(cleanId);
-    setDemoOtpDisplay(otp);
-    setIsOtpStep(true);
-    startTimer(30);
-  };
+    // Clear failed logins
+    localStorage.removeItem(FAILED_LOGIN_KEY);
+    const profile = DelegateService.getProfileByDelegateId(account.id);
 
-  const handleVerifyOtp = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
+    login(account, profile?.fullName);
 
-    const cleanId = identifier.trim().toLowerCase();
-    const res = verifyOtp(cleanId, otpValue);
-
-    if (res.success) {
-      // Clear failed logins
-      localStorage.removeItem(FAILED_LOGIN_KEY);
-
-      const account = DelegateService.getAccountByIdentifier(cleanId)!;
-      const profile = DelegateService.getProfileByDelegateId(account.id);
-
-      login(account, profile?.fullName);
-
-      if (!account.profileCompleted) {
-        router.push('/delegate/register');
-      } else {
-        router.push(redirectUrl);
-      }
+    if (!account.profileCompleted) {
+      router.push('/delegate/register');
     } else {
-      setErrorMsg(res.message);
+      router.push(redirectUrl);
     }
   };
 
@@ -140,10 +113,10 @@ function DelegateLoginForm() {
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
           <div className="badge-pill">Delegate Portal</div>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '0.35rem' }}>
-            {isOtpStep ? 'Two-Factor Verification' : 'Delegate Sign In'}
+            Delegate Sign In
           </h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--muted)', margin: 0 }}>
-            {isOtpStep ? 'Enter security code sent to your verified device' : 'Access paper submission, fee payments, and conference pass'}
+            Access paper submission, fee payments, and conference pass
           </p>
         </div>
 
@@ -154,109 +127,48 @@ function DelegateLoginForm() {
           </div>
         )}
 
-        {!isOtpStep ? (
-          <form onSubmit={handlePasswordLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <div>
-              <label className="form-label" htmlFor="login-identifier">
-                Email or 10-Digit Mobile Number <span style={{ color: 'var(--red-600)' }}>*</span>
-              </label>
-              <input
-                id="login-identifier"
-                type="text"
-                required
-                disabled={isLockedOut}
-                placeholder="author@institution.edu or 9876543210"
-                value={identifier}
-                onChange={e => setIdentifier(e.target.value)}
-                className="form-control-custom"
-              />
+        <form onSubmit={handlePasswordLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div>
+            <label className="form-label" htmlFor="login-identifier">
+              Email or 10-Digit Mobile Number <span style={{ color: 'var(--red-600)' }}>*</span>
+            </label>
+            <input
+              id="login-identifier"
+              type="text"
+              required
+              disabled={isLockedOut}
+              placeholder="author@institution.edu or 9876543210"
+              value={identifier}
+              onChange={e => setIdentifier(e.target.value)}
+              className="form-control-custom"
+            />
+          </div>
+
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+              <span className="form-label" style={{ margin: 0 }}>Password</span>
+              <Link href="/delegate/forgot-password" style={{ fontSize: '0.8125rem', color: 'var(--blue-600)', fontWeight: 600 }}>
+                Forgot password?
+              </Link>
             </div>
+            <PasswordField
+              id="login-pass"
+              label=""
+              value={password}
+              onChange={setPassword}
+            />
+          </div>
 
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                <span className="form-label" style={{ margin: 0 }}>Password</span>
-                <Link href="/delegate/forgot-password" style={{ fontSize: '0.8125rem', color: 'var(--blue-600)', fontWeight: 600 }}>
-                  Forgot password?
-                </Link>
-              </div>
-              <PasswordField
-                id="login-pass"
-                label=""
-                value={password}
-                onChange={setPassword}
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLockedOut || !identifier || !password}
-              className="btn-primary"
-              style={{ width: '100%', padding: '0.75rem', marginTop: '0.5rem' }}
-            >
-              <span>{isLockedOut ? `Locked (${lockoutRemaining}s)` : 'Verify Credentials'}</span>
-              <ArrowRight size={16} />
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            {demoOtpDisplay && (
-              <div style={{ backgroundColor: 'var(--amber-50)', border: '1px solid var(--amber-500)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', textAlign: 'center' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--amber-600)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Demo OTP — in the real system this is sent by email/SMS
-                </div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.6rem', fontWeight: 800, color: 'var(--navy-900)', letterSpacing: '0.2em', marginTop: '0.2rem' }}>
-                  {demoOtpDisplay}
-                </div>
-              </div>
-            )}
-
-            <div>
-              <label className="form-label" style={{ textAlign: 'center', marginBottom: '0.75rem' }}>
-                Enter 6-Digit Login OTP
-              </label>
-              <OtpInput value={otpValue} onChange={setOtpValue} />
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8125rem' }}>
-              <button
-                type="button"
-                onClick={() => setIsOtpStep(false)}
-                style={{ background: 'none', border: 'none', color: 'var(--blue-600)', cursor: 'pointer', fontWeight: 600 }}
-              >
-                Back to credentials
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const { otp } = issueOtp(identifier.trim().toLowerCase());
-                  setDemoOtpDisplay(otp);
-                  startTimer(30);
-                }}
-                disabled={!canResend}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: canResend ? 'var(--blue-600)' : 'var(--muted)',
-                  cursor: canResend ? 'pointer' : 'default',
-                  fontWeight: 600
-                }}
-              >
-                {canResend ? 'Resend Code' : `Resend in ${secondsRemaining}s`}
-              </button>
-            </div>
-
-            <button
-              type="submit"
-              disabled={otpValue.length !== 6}
-              className="btn-primary"
-              style={{ width: '100%', padding: '0.75rem' }}
-            >
-              <span>Verify & Access Portal</span>
-              <ArrowRight size={16} />
-            </button>
-          </form>
-        )}
+          <button
+            type="submit"
+            disabled={isLockedOut || !identifier || !password}
+            className="btn-primary"
+            style={{ width: '100%', padding: '0.75rem', marginTop: '0.5rem' }}
+          >
+            <span>{isLockedOut ? `Locked (${lockoutRemaining}s)` : 'Sign In'}</span>
+            <ArrowRight size={16} />
+          </button>
+        </form>
 
         <div style={{ marginTop: '2rem', textAlign: 'center', borderTop: '1px solid var(--border)', paddingTop: '1.25rem', fontSize: '0.875rem', color: 'var(--muted)' }}>
           Don&apos;t have a delegate account?{' '}

@@ -86,30 +86,27 @@ export default function DelegateSignupPage() {
       return;
     }
 
-    // Check if account already exists with either email or mobile
-    const existingEmail = DelegateService.getAccountByIdentifier(cleanEmail);
-    const existingMobile = DelegateService.getAccountByIdentifier(cleanMobile);
-
-    if (existingEmail || existingMobile) {
-      setErrorMsg('An account with this email address or mobile number is already registered. Each email and mobile can only be registered once. Please log in.');
-      return;
-    }
-
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/auth/send-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: cleanEmail, name: 'Delegate' })
       });
-      const data = await res.json();
-      if (!data.success) {
+      const text = await res.text();
+      let data: any = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch (err) {
+        throw new Error(`Server response error: ${text.slice(0, 80)}`);
+      }
+
+      if (!res.ok || !data.success) {
         setErrorMsg(data.message || 'Failed to send verification email OTP.');
         return;
       }
-    } catch (e) {
-      // Fallback to local OTP generator if offline
-      const identifier = `${cleanEmail}|${cleanMobile}`;
-      const { otp } = issueOtp(identifier);
+    } catch (e: any) {
+      setErrorMsg(e.message || 'Unable to connect to conference backend server. Please ensure the backend is running.');
+      return;
     }
 
     setIsOtpSent(true);
@@ -163,10 +160,12 @@ export default function DelegateSignupPage() {
       return;
     }
 
-    // Double check uniqueness before final creation
+    // Double check uniqueness of verified accounts before final creation
     const cleanEmail = email.trim();
     const cleanMobile = mobile.trim();
-    if (DelegateService.getAccountByIdentifier(cleanEmail) || DelegateService.getAccountByIdentifier(cleanMobile)) {
+    const verifiedExistingEmail = DelegateService.getAllAccounts ? DelegateService.getAllAccounts().find(a => a.email.toLowerCase() === cleanEmail.toLowerCase() && a.isVerified) : DelegateService.getAccountByIdentifier(cleanEmail);
+    const verifiedExistingMobile = DelegateService.getAllAccounts ? DelegateService.getAllAccounts().find(a => a.mobile === cleanMobile && a.isVerified) : DelegateService.getAccountByIdentifier(cleanMobile);
+    if (verifiedExistingEmail || verifiedExistingMobile) {
       setErrorMsg('An account with this email or mobile already exists.');
       return;
     }

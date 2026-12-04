@@ -13,7 +13,7 @@ export const AdminHeader: React.FC = () => {
   if (!session || !role) return null;
 
   const roleConfig = ROLES[role];
-  const accessibleCount = roleConfig?.allowedRoutes.length || 0;
+  const accessibleCount = Math.min(roleConfig?.allowedRoutes.length || 0, 11);
   const totalModules = 11;
 
   return (
@@ -32,38 +32,41 @@ export const AdminHeader: React.FC = () => {
           </p>
         </div>
 
-        {/* Active RBAC Profile Card (Change #6: NO switch role dropdown, has Lock Now & Sign Out) */}
+        {/* Active RBAC Profile Card */}
         <div
-          className="card-academic"
+          className="card-academic admin-role-card"
           style={{
-            padding: '1rem 1.5rem',
+            padding: '1rem 1.25rem',
             display: 'flex',
+            flexDirection: 'row',
             alignItems: 'center',
-            gap: '1.25rem',
+            gap: '1rem',
             backgroundColor: 'var(--surface)',
-            boxShadow: 'var(--shadow-sm)'
+            boxShadow: 'var(--shadow-sm)',
+            width: '100%',
+            maxWidth: '100%'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div className="icon-tile icon-tile-purple" style={{ width: '38px', height: '38px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+            <div className="icon-tile icon-tile-purple" style={{ width: '38px', height: '38px', flexShrink: 0 }}>
               <Shield size={20} />
             </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                 <span style={{ fontWeight: 800, color: 'var(--navy-900)', fontSize: '0.9375rem' }}>
                   {roleConfig.label}
                 </span>
-                <span style={{ fontSize: '0.6875rem', padding: '0.1rem 0.45rem', borderRadius: 'var(--radius-pill)', backgroundColor: 'var(--purple-50)', color: 'var(--purple-600)', fontWeight: 700 }}>
+                <span style={{ fontSize: '0.6875rem', padding: '0.1rem 0.45rem', borderRadius: 'var(--radius-pill)', backgroundColor: 'var(--purple-50)', color: 'var(--purple-600)', fontWeight: 700, flexShrink: 0 }}>
                   Active RBAC
                 </span>
               </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+              <div style={{ fontSize: '0.75rem', color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {accessibleCount} of {totalModules} modules accessible • {session.name}
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderLeft: '1px solid var(--border)', paddingLeft: '1rem' }}>
+          <div className="admin-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderLeft: '1px solid var(--border)', paddingLeft: '1rem', flexShrink: 0 }}>
             <button
               type="button"
               onClick={lockNow}
@@ -72,18 +75,20 @@ export const AdminHeader: React.FC = () => {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.35rem',
-                padding: '0.4rem 0.75rem',
+                padding: '0.45rem 0.75rem',
                 backgroundColor: 'var(--surface-alt)',
                 border: '1px solid var(--border)',
                 borderRadius: 'var(--radius-pill)',
                 fontSize: '0.75rem',
                 fontWeight: 600,
                 color: 'var(--text)',
-                cursor: 'pointer'
+                cursor: 'pointer',
+                minHeight: '40px',
+                whiteSpace: 'nowrap'
               }}
             >
               <Lock size={13} />
-              <span>Lock Now (Alt+L)</span>
+              <span>Lock Now <span className="d-none d-md-inline">(Alt+L)</span></span>
             </button>
 
             <button
@@ -94,14 +99,16 @@ export const AdminHeader: React.FC = () => {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.35rem',
-                padding: '0.4rem 0.75rem',
+                padding: '0.45rem 0.75rem',
                 backgroundColor: 'var(--red-50)',
                 border: '1px solid #FECACA',
                 borderRadius: 'var(--radius-pill)',
                 fontSize: '0.75rem',
                 fontWeight: 600,
                 color: 'var(--red-600)',
-                cursor: 'pointer'
+                cursor: 'pointer',
+                minHeight: '40px',
+                whiteSpace: 'nowrap'
               }}
             >
               <LogOut size={13} />
@@ -110,6 +117,28 @@ export const AdminHeader: React.FC = () => {
           </div>
         </div>
       </div>
+      <style jsx global>{`
+        @media (max-width: 767.98px) {
+          .admin-role-card {
+            flex-direction: column !important;
+            align-items: stretch !important;
+          }
+          .admin-header-actions {
+            border-left: none !important;
+            border-top: 1px solid var(--border) !important;
+            padding-left: 0 !important;
+            padding-top: 0.75rem !important;
+            display: grid !important;
+            grid-template-columns: 1fr 1fr !important;
+            gap: 0.5rem !important;
+            width: 100% !important;
+          }
+          .admin-header-actions button {
+            justify-content: center !important;
+            width: 100% !important;
+          }
+        }
+      `}</style>
     </div>
   );
 };

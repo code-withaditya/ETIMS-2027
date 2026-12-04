@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Mail, Phone, MapPin, Shield, ExternalLink, Calendar, Info } from 'lucide-react';
 import { BROCHURE_DATA } from '@/data/brochureData';
+import { EtimsLogo } from '@/components/EtimsLogo';
 
 export const Footer: React.FC = () => {
   return (
@@ -23,7 +24,7 @@ export const Footer: React.FC = () => {
         <div className="row gy-4 mb-5">
           {/* Column 1: Brand & Official Notice Reference */}
           <div className="col-lg-4 col-md-6">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
               <img
                 src="/college-logo.png"
                 alt="NSIT College Logo"
@@ -38,14 +39,7 @@ export const Footer: React.FC = () => {
                   border: '1px solid rgba(255, 255, 255, 0.2)'
                 }}
               />
-              <div>
-                <span style={{ fontFamily: 'var(--font-heading)', fontSize: '1.25rem', fontWeight: 800, color: '#FFFFFF' }}>
-                  ETIMS 2027
-                </span>
-                <div style={{ fontSize: '0.75rem', color: 'var(--amber-500)', fontWeight: 600 }}>
-                  NSIT Bihta, Patna
-                </div>
-              </div>
+              <EtimsLogo width={180} height={44} variant="full" />
             </div>
 
             <p style={{ fontSize: '0.875rem', color: '#94A3B8', lineHeight: 1.6, marginBottom: '1.25rem' }}>

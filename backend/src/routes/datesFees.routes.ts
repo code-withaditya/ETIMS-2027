@@ -6,7 +6,9 @@ const router = Router();
 
 // Milestones
 router.get('/milestones', DatesFeesController.getMilestones);
+router.post('/milestones', requireAuth, requireStaff, DatesFeesController.addMilestone);
 router.put('/milestones/:id', requireAuth, requireStaff, DatesFeesController.updateMilestone);
+router.delete('/milestones/:id', requireAuth, requireStaff, DatesFeesController.deleteMilestone);
 router.post('/milestones/reset', requireAuth, requireStaff, DatesFeesController.resetMilestones);
 
 // Fees

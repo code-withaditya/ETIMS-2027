@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80">
+  <defs>
+    <linearGradient id="etimsGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e40af" />
+      <stop offset="50%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#06b6d4" />
+    </linearGradient>
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1f3a" />
+      <stop offset="100%" stop-color="#1e3a8a" />
+    </linearGradient>
+  </defs>
+
+  <!-- Emblem / Shield -->
+  <g transform="translate(10, 8)">
+    <path d="M32 2 C48 2, 60 10, 60 28 C60 50, 42 62, 32 70 C22 62, 4 50, 4 28 C4 10, 16 2, 32 2 Z" fill="url(#shieldGrad)" stroke="#3b82f6" stroke-width="2.5" />
+    <!-- Circuit / Innovation Nodes -->
+    <circle cx="32" cy="22" r="5" fill="#38bdf8" />
+    <circle cx="20" cy="38" r="3.5" fill="#38bdf8" />
+    <circle cx="44" cy="38" r="3.5" fill="#38bdf8" />
+    <line x1="32" y1="27" x2="20" y2="38" stroke="#93c5fd" stroke-width="2" />
+    <line x1="32" y1="27" x2="44" y2="38" stroke="#93c5fd" stroke-width="2" />
+    <line x1="20" y1="38" x2="44" y2="38" stroke="#93c5fd" stroke-width="1.5" stroke-dasharray="2,2" />
+    <!-- Graduation Cap Symbol / Center -->
+    <polygon points="32,12 48,19 32,26 16,19" fill="#f8fafc" />
+    <polyline points="22,48 32,54 42,48" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  <!-- Typography -->
+  <text x="78" y="34" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-weight="800" font-size="28" fill="url(#etimsGrad)" letter-spacing="1.5">ETIMS</text>
+  <text x="210" y="33" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-weight="700" font-size="22" fill="#0b1f3a">2027</text>
+  
+  <text x="79" y="55" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-weight="600" font-size="9" fill="#64748b" letter-spacing="0.8">EMERGING TECHNOLOGIES &amp; INNOVATION</text>
+  <text x="79" y="67" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-weight="500" font-size="8.5" fill="#0284c7" letter-spacing="0.5">NSIT BIHTA, PATNA</text>
+</svg>

@@ -4,19 +4,18 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAdminAuth } from '@/context/AdminAuthProvider';
 import { AuthService } from '@/services/auth.service';
-import { DEFAULT_SUPER_ADMIN, DEMO_ADMIN_PASSWORD, ROLES, AdminRole } from '@/config/roles';
-import { Shield, Lock, Eye, EyeOff, AlertTriangle, AlertCircle, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react';
+import { AdminRole } from '@/config/roles';
+import { Shield, Lock, Eye, EyeOff, AlertTriangle, AlertCircle, ArrowRight } from 'lucide-react';
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const { login, isAuthenticated } = useAdminAuth();
 
-  const [email, setEmail] = useState('superadmin@etims.demo');
-  const [password, setPassword] = useState('Etims@2027');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [selectedRole, setSelectedRole] = useState<AdminRole>('SUPER_ADMIN');
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockActive, setCapsLockActive] = useState(false);
-  const [showDemoBox, setShowDemoBox] = useState(true);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lockedRemaining, setLockedRemaining] = useState<number>(0);
@@ -51,12 +50,6 @@ export default function AdminLoginPage() {
     }
   };
 
-  const handleSelectDemoAccount = (emailVal: string) => {
-    setEmail(emailVal);
-    setPassword(DEMO_ADMIN_PASSWORD);
-    setErrorMsg(null);
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -71,7 +64,6 @@ export default function AdminLoginPage() {
       router.push('/admin');
     } else {
       setErrorMsg(res.error || 'Email or password is incorrect.');
-      // Refresh lock remaining
       const lockRes = AuthService.isAccountLocked();
       if (lockRes.isLocked) {
         setLockedRemaining(lockRes.remainingSeconds);
@@ -126,7 +118,6 @@ export default function AdminLoginPage() {
               onChange={e => {
                 const r = e.target.value as AdminRole;
                 setSelectedRole(r);
-                if (r === 'SUPER_ADMIN') setEmail(DEFAULT_SUPER_ADMIN.email);
               }}
               className="form-control-custom"
             >
@@ -144,10 +135,12 @@ export default function AdminLoginPage() {
               id="admin-email"
               type="email"
               required
+              autoComplete="username"
               disabled={lockedRemaining > 0}
               value={email}
               onChange={e => setEmail(e.target.value)}
               className="form-control-custom"
+              placeholder="admin@etims2027.nsiterp.in"
             />
           </div>
 
@@ -161,11 +154,13 @@ export default function AdminLoginPage() {
                 id="admin-password"
                 type={showPassword ? 'text' : 'password'}
                 required
+                autoComplete="current-password"
                 disabled={lockedRemaining > 0}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 className="form-control-custom"
                 style={{ paddingRight: '2.5rem' }}
+                placeholder="••••••••"
               />
               <button
                 type="button"
@@ -203,59 +198,6 @@ export default function AdminLoginPage() {
             <ArrowRight size={16} />
           </button>
         </form>
-
-        {/* Collapsible Demo Credentials Box */}
-        <div style={{ marginTop: '2rem', borderTop: '1px solid var(--border)', paddingTop: '1.25rem' }}>
-          <button
-            type="button"
-            onClick={() => setShowDemoBox(!showDemoBox)}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              background: 'none',
-              border: 'none',
-              color: 'var(--blue-600)',
-              fontSize: '0.8125rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              padding: '0.25rem 0'
-            }}
-          >
-            <span>Demo credentials (Click to auto-fill)</span>
-            {showDemoBox ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-          </button>
-
-          {showDemoBox && (
-            <div style={{ marginTop: '0.75rem', backgroundColor: 'var(--surface-alt)', borderRadius: 'var(--radius-md)', padding: '0.85rem', fontSize: '0.75rem', color: 'var(--muted)' }}>
-              <div style={{ fontWeight: 700, color: 'var(--amber-700)', marginBottom: '0.5rem' }}>
-                Demo only — not real security • Common Password: <code>Etims@2027</code>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                <button
-                  type="button"
-                  onClick={() => handleSelectDemoAccount(DEFAULT_SUPER_ADMIN.email)}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '0.35rem 0.6rem',
-                    borderRadius: 'var(--radius-sm)',
-                    backgroundColor: email === DEFAULT_SUPER_ADMIN.email ? 'var(--blue-50)' : 'var(--surface)',
-                    border: `1px solid ${email === DEFAULT_SUPER_ADMIN.email ? 'var(--blue-200)' : 'var(--border)'}`,
-                    color: email === DEFAULT_SUPER_ADMIN.email ? 'var(--blue-700)' : 'var(--text)',
-                    cursor: 'pointer',
-                    textAlign: 'left'
-                  }}
-                >
-                  <span><strong>{DEFAULT_SUPER_ADMIN.name}</strong> (Super Admin)</span>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem' }}>{DEFAULT_SUPER_ADMIN.email}</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
 
       </div>
     </div>

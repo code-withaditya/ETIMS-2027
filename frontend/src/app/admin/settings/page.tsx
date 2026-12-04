@@ -180,13 +180,13 @@ export default function AdminSettingsPage() {
       </div>
 
       {/* Registration Portal Controls (Start/Stop & Limit) */}
-      <div className="card-academic mb-4" style={{ padding: '2rem' }}>
+      <div className="card-academic mb-4 gateway-controls-card" style={{ padding: '2rem', minWidth: 0, maxWidth: '100%', overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
-          <div className="icon-tile" style={{ backgroundColor: regOpen ? 'var(--green-50)' : 'var(--red-50)', color: regOpen ? 'var(--green-600)' : 'var(--red-600)' }}>
+          <div className="icon-tile" style={{ backgroundColor: regOpen ? 'var(--green-50)' : 'var(--red-50)', color: regOpen ? 'var(--green-600)' : 'var(--red-600)', flexShrink: 0 }}>
             {regOpen ? <Unlock size={20} /> : <Lock size={20} />}
           </div>
-          <div>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
               Delegate Registration Gateway Controls
             </h3>
             <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
@@ -201,18 +201,19 @@ export default function AdminSettingsPage() {
           </div>
         )}
 
-        <form onSubmit={handleSaveRegistrationSettings}>
+        <form onSubmit={handleSaveRegistrationSettings} style={{ minWidth: 0 }}>
           <div style={{ marginBottom: '1.25rem' }}>
             <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: 'var(--navy-900)', marginBottom: '0.5rem' }}>
               Portal Gateway Status
             </label>
-            <div style={{ display: 'flex', gap: '1rem' }}>
+            <div className="gateway-buttons-row" style={{ display: 'flex', gap: '1rem' }}>
               <button
                 type="button"
                 onClick={() => setRegOpen(true)}
+                className="gateway-btn"
                 style={{
                   flex: 1,
-                  padding: '0.75rem',
+                  padding: '0.85rem 1rem',
                   borderRadius: 'var(--radius-md)',
                   fontWeight: 750,
                   fontSize: '0.875rem',
@@ -223,7 +224,9 @@ export default function AdminSettingsPage() {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '0.5rem'
+                  gap: '0.5rem',
+                  minHeight: '48px',
+                  whiteSpace: 'nowrap'
                 }}
               >
                 <Unlock size={16} /> OPEN REGISTRATIONS
@@ -231,9 +234,10 @@ export default function AdminSettingsPage() {
               <button
                 type="button"
                 onClick={() => setRegOpen(false)}
+                className="gateway-btn"
                 style={{
                   flex: 1,
-                  padding: '0.75rem',
+                  padding: '0.85rem 1rem',
                   borderRadius: 'var(--radius-md)',
                   fontWeight: 750,
                   fontSize: '0.875rem',
@@ -244,7 +248,9 @@ export default function AdminSettingsPage() {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '0.5rem'
+                  gap: '0.5rem',
+                  minHeight: '48px',
+                  whiteSpace: 'nowrap'
                 }}
               >
                 <Lock size={16} /> STOP REGISTRATIONS
@@ -259,15 +265,15 @@ export default function AdminSettingsPage() {
             <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: 'var(--navy-900)', marginBottom: '0.5rem' }}>
               Maximum Registration Limit (Hall Capacity Seating)
             </label>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+            <div className="gateway-limit-row" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
               <input
                 type="number"
                 min="1"
                 max="5000"
                 value={maxRegLimit}
                 onChange={e => setMaxRegLimit(parseInt(e.target.value, 10) || 500)}
-                className="form-control-custom"
-                style={{ width: '180px' }}
+                className="form-control-custom gateway-input"
+                style={{ width: '130px', fontSize: '1rem', minHeight: '44px' }}
               />
               <span style={{ fontSize: '0.8125rem', color: 'var(--muted)' }}>
                 Delegates (Automatically closes when this cap is reached)
@@ -275,7 +281,7 @@ export default function AdminSettingsPage() {
             </div>
           </div>
 
-          <div style={{ marginBottom: '1.5rem' }}>
+          <div style={{ marginBottom: '1.5rem', minWidth: 0 }}>
             <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: 'var(--navy-900)', marginBottom: '0.5rem' }}>
               Custom Closed / Limit Exceeded Announcement Message
             </label>
@@ -284,13 +290,34 @@ export default function AdminSettingsPage() {
               value={closedMessage}
               onChange={e => setClosedMessage(e.target.value)}
               className="form-control-custom"
-              style={{ width: '100%', resize: 'vertical' }}
+              style={{ width: '100%', maxWidth: '100%', minWidth: 0, resize: 'vertical', minHeight: '120px', fontSize: '1rem' }}
               placeholder="Enter custom message to show when registration is closed or limit is reached..."
             />
             <span style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: '0.35rem', display: 'block' }}>
               This message will be displayed on the delegate signup screen when registrations are stopped or the limit is crossed.
             </span>
           </div>
+          <style jsx global>{`
+            @media (max-width: 639.98px) {
+              .gateway-buttons-row {
+                flex-direction: column !important;
+              }
+              .gateway-btn {
+                width: 100% !important;
+                flex: none !important;
+              }
+              .gateway-limit-row {
+                flex-direction: column !important;
+                align-items: stretch !important;
+              }
+              .gateway-input {
+                width: 100% !important;
+              }
+              .gateway-controls-card {
+                padding: 1.25rem !important;
+              }
+            }
+          `}</style>
 
           <button type="submit" className="btn-primary">
             Save Registration Gateway Settings

@@ -9,3 +9,11 @@ npm run dev
 
 ugxa mage dkwf ibbn
 npm install
+
+
+
+
+ Backend Build & Type-Check:
+cd backend && npm run build
+- Frontend Build & Type-Check:
+cd frontend && npx tsc --noEmit && npm run build
