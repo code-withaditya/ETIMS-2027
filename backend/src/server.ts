@@ -14,14 +14,18 @@ if (!ENV.SMTP_USER || !ENV.SMTP_PASS) {
 
 const requiredDirs = [
   ENV.UPLOAD_DIR,
-  path.resolve(process.cwd(), './uploads/payments'),
-  path.resolve(process.cwd(), './data')
+  process.env.VERCEL ? path.resolve('/tmp', 'uploads', 'payments') : path.resolve(process.cwd(), './uploads/payments'),
+  process.env.VERCEL ? path.resolve('/tmp', 'data') : path.resolve(process.cwd(), './data')
 ];
 
 for (const dir of requiredDirs) {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-    console.log(`[Startup] Created missing directory: ${dir}`);
+  try {
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+      console.log(`[Startup] Created missing directory: ${dir}`);
+    }
+  } catch (e) {
+    console.warn(`[Startup Warning] Could not create directory ${dir} on serverless filesystem:`, e);
   }
 }
 
