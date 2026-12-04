@@ -291,14 +291,18 @@ export class AuthController {
     }
 
     const cleanEmail = identifier.trim().toLowerCase();
-    const otp = issueOtp(cleanEmail);
+    try {
+      const otp = await issueOtp(cleanEmail);
+      await MailService.sendRegistrationOtp(cleanEmail, name || 'Delegate', otp);
 
-    await MailService.sendRegistrationOtp(cleanEmail, name || 'Delegate', otp);
-
-    res.json({
-      success: true,
-      message: `Email verification OTP successfully sent to ${cleanEmail}.`
-    });
+      res.json({
+        success: true,
+        message: `Email verification OTP successfully sent to ${cleanEmail}.`
+      });
+    } catch (error: any) {
+      console.error('[Request OTP Error]', error);
+      res.status(500).json({ success: false, message: error.message || 'Failed to generate or send OTP.' });
+    }
   }
 
   // requestLoginOtp removed per direct email/password sign-in update.
@@ -312,38 +316,40 @@ export class AuthController {
       return res.status(400).json({ success: false, message: 'Email address is required in request body (e.g. {"email": "..."}).' });
     }
 
-    const user = db.prepare('SELECT name FROM users WHERE LOWER(email) = ? OR mobile = ?').get(cleanEmail, cleanEmail) as any;
+    const userRes = await db.query('SELECT name FROM users WHERE LOWER(email) = $1 OR mobile = $1', [cleanEmail]);
+    const user = userRes.rows[0];
 
     if (!user) {
       return res.status(404).json({ success: false, message: `No account found with email or mobile: ${cleanEmail}` });
     }
     
-    const otp = issueOtp(cleanEmail);
     try {
-      await MailService.sendForgotPasswordOtp(cleanEmail, user?.name || 'Delegate', otp);
+      const otp = await issueOtp(cleanEmail);
+      await MailService.sendForgotPasswordOtp(cleanEmail, (user as any)?.name || 'Delegate', otp);
+
+      res.json({
+        success: true,
+        message: `Password reset OTP successfully sent to ${cleanEmail}.`
+      });
     } catch (error: any) {
-      return res.status(500).json({
+      console.error('[Password Reset OTP Error]', error);
+      res.status(500).json({
         success: false,
         message: `Failed to send password reset email: ${error.message || 'SMTP connection error'}`
       });
     }
-
-    res.json({
-      success: true,
-      message: `Password reset OTP successfully sent to ${cleanEmail}.`
-    });
   }
 
   /**
    * Verify OTP
    */
-  static checkOtp(req: Request, res: Response) {
+  static async checkOtp(req: Request, res: Response) {
     const { identifier, otp } = req.body;
     if (!identifier || !otp) {
       return res.status(400).json({ success: false, message: 'Identifier and OTP code are required.' });
     }
 
-    const result = verifyOtp(identifier, otp);
+    const result = await verifyOtp(identifier, otp);
     if (!result.success) {
       return res.status(400).json(result);
     }
@@ -354,7 +360,7 @@ export class AuthController {
   /**
    * Delegate Signup
    */
-  static delegateSignup(req: Request, res: Response) {
+  static async delegateSignup(req: Request, res: Response) {
     const { email, mobile, password, name, otp } = req.body;
 
     if (!email || !mobile || !password || !name) {
@@ -366,7 +372,7 @@ export class AuthController {
 
     // Verify OTP if provided
     if (otp) {
-      const otpRes = verifyOtp(cleanEmail, otp);
+      const otpRes = await verifyOtp(cleanEmail, otp);
       if (!otpRes.success) {
         return res.status(400).json(otpRes);
       }
@@ -475,7 +481,7 @@ export class AuthController {
   /**
    * Reset Password (Forgot Password)
    */
-  static resetPassword(req: Request, res: Response) {
+  static async resetPassword(req: Request, res: Response) {
     const { identifier, otp, newPassword } = req.body;
 
     if (!identifier || !otp || !newPassword) {
@@ -483,22 +489,23 @@ export class AuthController {
     }
 
     const cleanId = identifier.trim().toLowerCase();
-    const otpRes = verifyOtp(cleanId, otp);
+    const otpRes = await verifyOtp(cleanId, otp);
     if (!otpRes.success) {
       return res.status(400).json(otpRes);
     }
 
-    const user = db.prepare('SELECT * FROM users WHERE LOWER(email) = ? OR mobile = ?').get(cleanId, cleanId) as any;
+    const userRes = await db.query('SELECT * FROM users WHERE LOWER(email) = $1 OR mobile = $1', [cleanId]);
+    const user = userRes.rows[0] as any;
     if (!user) {
       return res.status(404).json({ success: false, message: 'Account not found.' });
     }
 
     const pwdHash = bcrypt.hashSync(newPassword, 10);
-    db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(
+    await db.query('UPDATE users SET password_hash = $1, updated_at = $2 WHERE id = $3', [
       pwdHash,
       new Date().toISOString(),
       user.id
-    );
+    ]);
 
     res.json({ success: true, message: 'Password reset successfully. You may now log in.' });
   }
