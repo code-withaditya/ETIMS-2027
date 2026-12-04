@@ -12,9 +12,16 @@ declare global {
   }
 }
 
-const paymentsDir = path.resolve(process.cwd(), './uploads/payments');
-if (!fs.existsSync(paymentsDir)) {
-  fs.mkdirSync(paymentsDir, { recursive: true });
+const paymentsDir = process.env.VERCEL
+  ? path.resolve('/tmp', 'uploads', 'payments')
+  : path.resolve(process.cwd(), './uploads/payments');
+
+try {
+  if (!fs.existsSync(paymentsDir)) {
+    fs.mkdirSync(paymentsDir, { recursive: true });
+  }
+} catch (e) {
+  console.warn('[Payment Upload Warning] Could not create payments directory on serverless filesystem:', e);
 }
 
 const storage = multer.diskStorage({

@@ -11,7 +11,9 @@ export const ENV = {
   CORS_ORIGIN: process.env.CORS_ORIGIN || 'http://localhost:3000',
   DATABASE_URL: process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/etims2027',
   DATABASE_PATH: path.resolve(process.cwd(), process.env.DATABASE_PATH || './data/etims2027.db'),
-  UPLOAD_DIR: path.resolve(process.cwd(), process.env.UPLOAD_DIR || './uploads/manuscripts'),
+  UPLOAD_DIR: process.env.VERCEL
+    ? path.resolve('/tmp', 'uploads', 'manuscripts')
+    : path.resolve(process.cwd(), process.env.UPLOAD_DIR || './uploads/manuscripts'),
   MAX_FILE_SIZE_MB: parseInt(process.env.MAX_FILE_SIZE_MB || '10', 10),
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
   GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-2.5-flash',

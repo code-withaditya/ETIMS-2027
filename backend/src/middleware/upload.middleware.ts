@@ -13,9 +13,13 @@ declare global {
   }
 }
 
-// Ensure upload directory exists
-if (!fs.existsSync(ENV.UPLOAD_DIR)) {
-  fs.mkdirSync(ENV.UPLOAD_DIR, { recursive: true });
+// Ensure upload directory exists safely
+try {
+  if (!fs.existsSync(ENV.UPLOAD_DIR)) {
+    fs.mkdirSync(ENV.UPLOAD_DIR, { recursive: true });
+  }
+} catch (e) {
+  console.warn('[Upload Warning] Could not create upload directory on serverless filesystem:', e);
 }
 
 const storage = multer.diskStorage({

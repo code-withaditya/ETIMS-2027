@@ -20,14 +20,18 @@ export const app = express();
 
 app.set('trust proxy', 1);
 
-// Ensure upload directories exist
-const uploadDir = ENV.UPLOAD_DIR || path.resolve(process.cwd(), './uploads/manuscripts');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-const paymentsUploadDir = path.resolve(path.dirname(uploadDir), './payments');
-if (!fs.existsSync(paymentsUploadDir)) {
-  fs.mkdirSync(paymentsUploadDir, { recursive: true });
+// Ensure upload directories exist safely
+try {
+  const uploadDir = ENV.UPLOAD_DIR || path.resolve(process.cwd(), './uploads/manuscripts');
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+  const paymentsUploadDir = path.resolve(path.dirname(uploadDir), './payments');
+  if (!fs.existsSync(paymentsUploadDir)) {
+    fs.mkdirSync(paymentsUploadDir, { recursive: true });
+  }
+} catch (e) {
+  console.warn('[App Warning] Could not ensure upload directories on serverless filesystem:', e);
 }
 
 // Middlewares
