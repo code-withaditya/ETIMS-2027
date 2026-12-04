@@ -1,200 +1,157 @@
 # ETIMS 2027 — Official Conference Web Platform
-## 1st National Conference on Emerging Technologies, Innovation and Multidisciplinary Studies
-
-<div align="center">
-
-[![Next.js](https://img.shields.io/badge/Next.js-14.2-black?style=flat-square&logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.4-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
-[![Express](https://img.shields.io/badge/Express-4.19-green?style=flat-square&logo=express)](https://expressjs.com/)
-[![SQLite/PostgreSQL](https://img.shields.io/badge/Database-SQLite%20%2F%20PostgreSQL-lightblue?style=flat-square)](https://www.sqlite.org/)
-
-**Netaji Subhas Institute of Technology (NSIT), Amhara, Bihta, Patna — 801106, Bihar, India**  
-📅 **23–24 July 2027 (Tentative)** · 🏛️ **Physical Mode** · 📋 **Notice Ref: NSIT/DO/NOT/128/26**
-
-</div>
+**1st National Conference on Emerging Technologies, Innovation and Multidisciplinary Studies**  
+**Host Institution:** Netaji Subhas Institute of Technology (NSIT), Amhara, Bihta, Patna — 801106, Bihar, India  
+**Dates:** 📅 23–24 July 2027 (Tentative) · 🏛️ Physical Mode · 📋 **Notice Ref:** NSIT/DO/NOT/128/26  
 
 ---
 
 ## 👥 Student Team Details
 
 | Name | Roll Number | Semester & Program |
-| :--- | :---: | :--- |
+| :--- | :--- | :--- |
 | **Anushka Pathak** | `251043` | 3rd Sem, B.Tech CSE |
 | **Aditya Raj** | `251050` | 3rd Sem, B.Tech CSE |
 
 ---
 
 ## 📌 Table of Contents
-
-1. [Project Overview](#-project-overview)
-2. [Team Details](#-student-team-details)
-3. [System Architecture & Key Features](#-system-architecture--key-features)
-4. [Folder Structure](#-folder-structure)
-5. [Environment Variables Reference](#-environment-variables-reference)
-6. [Local Setup & Execution Guide](#-local-setup--execution-guide)
-7. [College Server Deployment Checklist](#-college-server-deployment-checklist)
-8. [Project Documentation Report](#-project-documentation-report)
-
----
-
-## 🎓 Project Overview
-
-The **ETIMS 2027 Conference Platform** is a fully-featured, production-grade web application built for the NSIT college website competition (Notice Ref: `NSIT/DO/NOT/128/26`). It provides a unified codebase with three distinct zones:
-- **Public Showcase (`/`):** Informational pages, 8 technical tracks (T1–T8), registration fee calculator, and interactive Leaflet / OpenStreetMap venue map.
-- **Delegate Portal (`/delegate/*`):** Secure signup/login with 2FA OTP, profile wizard, full paper submission (with AI abstract word counter), mock PhonePe payment gateway, and QR conference pass.
-- **Staff Admin CMS (`/admin/*`):** RBAC-locked portal with 6 role tiers, audit logging, review workflows, manuscript evaluation rubrics, and QR check-in scanning.
+1. [Project Overview](#project-overview)
+2. [Live Production URLs & Endpoints](#live-production-urls--endpoints)
+3. [System Architecture & Key Features](#system-architecture--key-features)
+4. [Folder Structure](#folder-structure)
+5. [Environment Variables Reference](#environment-variables-reference)
+6. [Local Setup & Execution Guide](#local-setup--execution-guide)
+7. [College Server & Cloud Deployment Checklist](#college-server--cloud-deployment-checklist)
+8. [Project Documentation Report](#project-documentation-report)
 
 ---
 
-## 🏗️ System Architecture & Key Features
-
-- **Frontend:** Next.js 14.2 App Router (Static export support), Bootstrap 5.3 grid utilities, Lucide-react vector SVG icons, and Leaflet interactive venue map.
-- **Backend:** Express.js + TypeScript REST API with support for SQLite (WAL mode) or PostgreSQL.
-- **Security:** bcrypt password hashing, JWT session authentication, 5-fail lockout rate limiter, and cryptographic 24-bit QR pass checksums.
-- **Interactive Add-ons:** Schedule timetable with `.ics` calendar export, Plagiarism similarity simulator, Reviewer scoring rubric, and Hall capacity tracking.
+## 1. Project Overview
+The **ETIMS 2027 Conference Web Platform** is an enterprise-grade academic conference management system engineered to handle all operational workflows for NSIT Bihta's inaugural national conference. The platform supports secure delegate registrations, multi-track research paper submissions (Tracks T1–T8), peer-review tracking, payment reconciliation (PhonePe / UPI / Bank Transfer), cryptographic QR code pass generation, on-ground check-in scanning, and role-based staff administration.
 
 ---
 
-## 📁 Folder Structure
+## 2. Live Production URLs & Endpoints
+- **Live Frontend (Vercel):** [https://etims-2027-usai-ten.vercel.app/](https://etims-2027-usai-ten.vercel.app/)
+- **Live Backend API (Vercel Functions):** [https://etims-backend.vercel.app/](https://etims-backend.vercel.app/)
+- **API Health Check Endpoint:** [https://etims-backend.vercel.app/api/health](https://etims-backend.vercel.app/api/health)
+- **GitHub Repository:** [https://github.com/code-withaditya/ETIMS-2027](https://github.com/code-withaditya/ETIMS-2027)
 
-```
-etims-2027/
-├── frontend/                  # Next.js 14 App Router
+---
+
+## 3. System Architecture & Key Features
+- **Frontend Layer:** Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, Bootstrap 5, Lucide Icons. Designed with mobile-first responsiveness, sticky bottom navigation bars, slide-over navigation drawers, and touch-optimized tap targets (`min-h-[44px]`).
+- **Backend API Layer:** Node.js, Express, TypeScript, JWT Stateless Session Authentication, Multer multipart file upload handling, Nodemailer with Gmail SMTP (secure TLS sockets), native Node.js crypto TOTP (RFC 6238). Deployed as serverless functions on **Vercel**.
+- **Database Layer:** Neon Serverless PostgreSQL (`blue-bar-06584473` under organization `org-patient-queen-85796514`) accessed via the `pg` connection pool with SSL enforcement (`sslmode=require`).
+
+### Key Features:
+1. **Secure Auth & OTP Verification:** Database-backed OTP generation and 10-minute expiry verification via Gmail SMTP (`etims.notification.nsit@gmail.com`).
+2. **Multi-Track Submissions:** Research manuscript upload supporting PDF format up to 10MB across 8 technical tracks (T1–T8).
+3. **Payment Reconciliation & QR Passes:** Dynamic fee calculator with early-bird vs regular deadlines, PhonePe transaction verification, and cryptographic QR badge generation (`ETIMS27|REG|<registrationId>|<checksum>`).
+4. **On-Ground Check-In Scanner:** Real-time venue check-in scanner (`/admin/scan`) powered by `html5-qrcode`.
+5. **Role-Based Access Control (RBAC):** 6 distinct staff roles (`SUPER_ADMIN`, `CONFERENCE_ADMIN`, `PAPER_COORDINATOR`, `REGISTRATION_ADMIN`, `CONTENT_EDITOR`, `VOLUNTEER_COORDINATOR`) with secure permission guards.
+
+---
+
+## 4. Folder Structure
+```text
+ETIMS-2027-Submission/
+├── backend/
 │   ├── src/
-│   │   ├── app/               # All pages & routes
-│   │   ├── components/        # Reusable UI widgets & venue map
-│   │   ├── context/           # Auth and Session providers
-│   │   ├── services/          # Storage and API client layer
-│   │   ├── utils/             # Validators, word counter, ICS generator
-│   │   └── types/             # Domain TypeScript models
-│   ├── public/                # Static assets (college-logo.png)
+│   │   ├── config/       # Environment & roles configuration
+│   │   ├── controllers/  # Request handlers (auth, papers, delegates, payments, etc.)
+│   │   ├── db/           # PostgreSQL pool connection & seeders
+│   │   ├── middleware/   # JWT Auth, error handler, file upload handlers
+│   │   ├── routes/       # Express API routes
+│   │   ├── services/     # Mail service (Nodemailer Gmail SMTP)
+│   │   ├── utils/        # JWT, OTP generation, QR checksums, native TOTP
+│   │   ├── app.ts        # Express app definition & CORS
+│   │   └── server.ts     # Server entry point & Vercel serverless export
 │   └── package.json
-├── backend/                   # Express.js + TS + SQLite/PostgreSQL
+├── frontend/
 │   ├── src/
-│   │   ├── controllers/       # REST API endpoint handlers
-│   │   ├── db/                # DB schema & auto-seeders (SQLite & Postgres)
-│   │   ├── middleware/        # Auth, upload, and error handlers
-│   │   └── routes/            # API router definitions
-│   ├── data/                  # SQLite etims2027.db
-│   ├── uploads/               # Manuscript PDF/DOCX storage
+│   │   ├── app/          # Next.js App Router pages & layouts
+│   │   ├── components/   # UI components (Navbar, Footer, Admin CMS, etc.)
+│   │   ├── context/      # Auth & state providers
+│   │   ├── services/     # API client & service wrappers
+│   │   └── utils/        # Validation, fee calculation, QR payload generators
 │   └── package.json
-├── docs/                      # Project Documentation Report PDF
-│   └── ETIMS-2027-Project-Documentation.pdf
-├── launcher/                  # Zero-dependency offline Node.js static server
-├── START-WINDOWS.bat          # Windows convenience launcher
-├── start-mac-linux.sh         # macOS/Linux convenience launcher
-└── README.md                  # This file
+└── docs/
+    └── deliverables/     # Presentation deck, documentation, and handover reports
 ```
 
 ---
 
-## ⚙️ Environment Variables Reference
+## 5. Environment Variables Reference
 
 ### Backend (`backend/.env`)
+```env
+PORT=5000
+NODE_ENV=production
+JWT_SECRET=super_secret_jwt_key_change_in_production_2027
+JWT_EXPIRES_IN=7d
+CORS_ORIGIN=https://etims-2027-usai-ten.vercel.app
+FRONTEND_URL=https://etims-2027-usai-ten.vercel.app
+DATABASE_URL=postgresql://neondb_owner:password@ep-fancy-sun-a87d00f7-pooler.eastus2.azure.neon.tech/neondb?sslmode=require
+DATABASE_URL_UNPOOLED=postgresql://neondb_owner:password@ep-fancy-sun-a87d00f7.eastus2.azure.neon.tech/neondb?sslmode=require
+MAX_FILE_SIZE_MB=10
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=etims.notification.nsit@gmail.com
+SMTP_PASS=your_gmail_app_password
+SMTP_FROM_NAME="ETIMS 2027 - NSIT Bihta"
+```
 
-| Variable | Description | Default / Example |
-| :--- | :--- | :--- |
-| `PORT` | HTTP port for Express REST API | `5000` |
-| `NODE_ENV` | Environment mode (`development` / `production`) | `development` |
-| `JWT_SECRET` | Secret key for signing staff and delegate JWTs | `change_to_secure_college_secret_key_here` |
-| `JWT_EXPIRES_IN` | Token expiration duration | `7d` |
-| `CORS_ORIGIN` | Allowed frontend origin URL | `http://localhost:3000` |
-| `DATABASE_URL` | PostgreSQL connection string (if using Postgres) | `postgres://postgres:postgres@localhost:5432/etims2027` |
-| `DATABASE_PATH` | Local SQLite database file path | `./data/etims2027.db` |
-| `UPLOAD_DIR` | Folder for storing manuscript files | `./uploads/manuscripts` |
-| `MAX_FILE_SIZE_MB` | Maximum allowed manuscript upload size in MB | `10` |
-
-### Frontend (`frontend/.env`)
-
-| Variable | Description | Default / Example |
-| :--- | :--- | :--- |
-| `NEXT_PUBLIC_API_URL` | Backend REST API base URL | `http://localhost:5000/api` |
-| `NEXT_PUBLIC_SITE_URL` | Public frontend deployment URL | `http://localhost:3000` |
-| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Optional Google Maps API key for venue map embedding | `` |
+### Frontend (`frontend/.env.local`)
+```env
+NEXT_PUBLIC_API_URL=https://etims-backend.vercel.app/api
+NEXT_PUBLIC_SITE_URL=https://etims-2027-usai-ten.vercel.app
+```
 
 ---
 
-## 🚀 Local Setup & Execution Guide (Offline & Development)
+## 6. Local Setup & Execution Guide (Windows PowerShell)
 
-### 👥 Sharing with Friends / Running on Another Computer
-To run this project on your friend's computer, follow these simple steps:
+1. **Clone Repository & Install Dependencies:**
+   ```powershell
+   git clone https://github.com/code-withaditya/ETIMS-2027.git
+   cd ETIMS-2027-Submission
+   npm --prefix backend install
+   npm --prefix frontend install
+   ```
 
-**Prerequisites**
-1. **Node.js**: Make sure Node.js (version 16 or newer) is installed on their computer. They can download it from [nodejs.org](https://nodejs.org/).
+2. **Configure Environment Files:**
+   - Copy `backend/.env.example` to `backend/.env` and supply your Neon PostgreSQL `DATABASE_URL` and Gmail `SMTP_*` credentials.
+   - Copy `frontend/.env.example` to `frontend/.env.local` and set `NEXT_PUBLIC_API_URL=http://localhost:5000/api`.
 
-**Steps for Your Friend**
-1. **Extract the ZIP file**: Unzip/extract the entire folder to a location on their computer (e.g., on their Desktop).
-2. **Start the application**:
-   - **On Windows**: Open the extracted folder and double-click the file named **`START-WINDOWS.bat`**.
-   - **On Mac / Linux**: Open the extracted folder, open a terminal in that directory, and run the script:
-     ```bash
-     ./start-mac-linux.sh
+3. **Run Locally in Development Mode:**
+   - **Start Backend:**
+     ```powershell
+     cd backend
+     npm run dev
      ```
-3. **Open in browser**: The script will start a local server and display a message. Open any web browser (Chrome, Edge, Firefox, etc.) and go to:
-   **`http://localhost:3000`**
-
-### ⚡ Quick Offline Mode (Local Host)
-To run this program on your local host, you can use the provided Windows batch script or start it manually via Node.js:
-
-**Option 1: Using the automatic batch script (Recommended)**
-Double-click the **`START-WINDOWS.bat`** file in the root project folder, or run it from your command prompt:
-```cmd
-.\START-WINDOWS.bat
-```
-
-**Option 2: Running manually**
-If you want to start the static server directly using Node.js:
-```cmd
-node launcher\server.js
-```
-
-Once started, open your browser and navigate to:
-**`http://localhost:3000`**
-
-### 🛠️ Developer Mode (From Source)
-If you wish to run the development servers manually:
-
-1. **Frontend:**
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-   ➡️ Open **http://localhost:3000**
-
-2. **Backend (Optional for live DB persistence):**
-   ```bash
-   cd backend
-   npm install
-   npm run dev
-   ```
-   ➡️ API available at **http://localhost:5000/api**
+   - **Start Frontend (in a separate PowerShell window):**
+     ```powershell
+     cd frontend
+     npm run dev
+     ```
+   - Open `http://localhost:3000` in your browser.
 
 ---
 
-## 🌐 Live Production Deployments
-
-The ETIMS 2027 platform is live and connected in the cloud:
-- **Frontend (Cloudflare Workers/Pages):** [https://etims-2027-frontend.aditya08raj10.workers.dev](https://etims-2027-frontend.aditya08raj10.workers.dev)
-- **Backend API (Vercel):** [https://backend-kappa-steel-60.vercel.app](https://backend-kappa-steel-60.vercel.app)
-
----
-
-## 🏛️ College Server Deployment Checklist
-
-1. **Node.js Environment:** Ensure Node.js 18+ is installed on the college server.
-2. **Database Setup:** Configure `DATABASE_URL` in `backend/.env` for PostgreSQL, or leave `DATABASE_PATH` for SQLite.
-3. **Build Frontend:** Run `npm run build` inside `frontend/` to generate the production static bundle.
-4. **Build Backend:** Run `npm run build` inside `backend/` to compile TypeScript to `dist/`.
-5. **Process Manager:** Run the backend via PM2 (`pm2 start dist/server.js --name "etims-backend"`) or use the launcher server for static hosting.
+## 7. College Server & Cloud Deployment Checklist
+- **Backend on Vercel:** Deploy `backend/` with root directory set to `backend`, build command `npm run build`, output directory `dist`, and environment variables configured for Neon PostgreSQL and Gmail SMTP.
+- **Frontend on Vercel:** Deploy `frontend/` with root directory set to `frontend`, build command `npm run build`, output directory `.next`, and `NEXT_PUBLIC_API_URL` pointing to the live backend URL.
+- **Persistent Storage / Serverless Note:** On Vercel Serverless Functions, file uploads (`uploads/`) default to ephemeral `/tmp` storage. For permanent file persistence across serverless invocations, configure Cloudinary, Supabase Storage, or AWS S3 in production.
 
 ---
 
-## 📄 Project Documentation Report
-
-The complete formal project reports and documentation have been compiled and saved to:
-- 👉 **`docs/ETIMS-2027-Project-Documentation.pdf`**
-- 👉 **`docs/ETIMS-2027-Project-Report.pdf`**
-
----
-*Developed by Anushka Pathak (251043) and Aditya Raj (251050) — 3rd Sem, B.Tech CSE, NSIT Bihta, Patna.*
+## 8. Project Documentation Report
+For formal institutional submission, a comprehensive handover report and presentation deck are pre-compiled and packaged inside `ETIMS-2027-Deliverables.zip` in the repository root:
+- **`docs/deliverables/README.md`**
+- **`docs/deliverables/PROJECT_DOCUMENTATION.md`**
+- **`docs/deliverables/TEAMMATE_REPORT.html` & `.pdf`**
+- **`docs/deliverables/presentation/index.html`**
