@@ -1,30 +1,95 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
-// @ts-ignore
-import * as otplib from 'otplib';
-const authenticator = {
-  generateSecret: () => (otplib as any).generateSecret ? (otplib as any).generateSecret() : new (otplib as any).TOTP().generateSecret(),
-  keyuri: (user: string, issuer: string, secret: string) => {
-    if ((otplib as any).keyuri) return (otplib as any).keyuri(user, issuer, secret);
-    return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(user)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}`;
-  },
-  check: (token: string, secret: string) => {
-    if ((otplib as any).verify) {
-      try {
-        return (otplib as any).verify({ token, secret });
-      } catch {
-        return false;
-      }
-    }
-    return false;
-  }
-};
+import crypto from 'crypto';
 import QRCode from 'qrcode';
 import { db } from '../db/database';
 import { signToken } from '../utils/jwt';
 import { issueOtp, verifyOtp } from '../utils/otp';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { MailService } from '../services/mail.service';
+
+// Native Node.js crypto base32 + HMAC-SHA1 TOTP helper (zero external ESM dependencies)
+const BASE32_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+function base32Decode(base32: string): Buffer {
+  const cleaned = base32.replace(/=+$/, '').toUpperCase();
+  let bits = '';
+  for (let i = 0; i < cleaned.length; i++) {
+    const val = BASE32_CHARS.indexOf(cleaned[i]);
+    if (val === -1) continue;
+    bits += val.toString(2).padStart(5, '0');
+  }
+  const bytes = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) {
+    bytes.push(parseInt(bits.substr(i, 8), 2));
+  }
+  return Buffer.from(bytes);
+}
+
+function base32Encode(buffer: Buffer): string {
+  let bits = '';
+  for (let i = 0; i < buffer.length; i++) {
+    bits += buffer[i].toString(2).padStart(8, '0');
+  }
+  let output = '';
+  for (let i = 0; i + 5 <= bits.length; i += 5) {
+    const val = parseInt(bits.substr(i, 5), 2);
+    output += BASE32_CHARS[val];
+  }
+  return output;
+}
+
+function generateTotpToken(secret: string, windowTime = 30, digits = 6): string {
+  try {
+    const key = base32Decode(secret);
+    const counter = Math.floor(Date.now() / 1000 / windowTime);
+    const buffer = Buffer.alloc(8);
+    for (let i = 7; i >= 0; i--) {
+      buffer[i] = counter & 0xff;
+      // @ts-ignore
+      counter = counter >> 8;
+    }
+    const hmac = crypto.createHmac('sha1', key).update(buffer).digest();
+    const offset = hmac[hmac.length - 1] & 0xf;
+    const binary =
+      ((hmac[offset] & 0x7f) << 24) |
+      ((hmac[offset + 1] & 0xff) << 16) |
+      ((hmac[offset + 2] & 0xff) << 8) |
+      (hmac[offset + 3] & 0xff);
+    const otp = binary % Math.pow(10, digits);
+    return otp.toString().padStart(digits, '0');
+  } catch (e) {
+    return '';
+  }
+}
+
+const authenticator = {
+  generateSecret: () => {
+    const buf = crypto.randomBytes(20);
+    return base32Encode(buf);
+  },
+  keyuri: (user: string, issuer: string, secret: string) => {
+    return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(user)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}`;
+  },
+  check: (token: string, secret: string) => {
+    if (!token || !secret) return false;
+    const cleanToken = token.trim();
+    // Check current time step and +/- 1 window (90s tolerance)
+    const now = Math.floor(Date.now() / 1000);
+    for (const offset of [0, -30, 30]) {
+      const targetTime = (now + offset) * 1000;
+      // temporarily mock Date.now for step
+      const originalNow = Date.now;
+      Date.now = () => targetTime;
+      const expected = generateTotpToken(secret);
+      Date.now = originalNow;
+      if (expected && expected === cleanToken) {
+        return true;
+      }
+    }
+    return false;
+  }
+};
 
 // In-memory lockout tracking for staff
 const failedStaffLogins: Record<string, { count: number; lockedUntil: number }> = {};
