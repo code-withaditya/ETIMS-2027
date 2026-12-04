@@ -61,6 +61,16 @@ app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 // Static uploads serving
 app.use('/uploads', express.static(path.resolve(process.cwd(), './uploads')));
 
+// Root welcome route
+app.get('/', (_req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'ETIMS 2027 API',
+    health: '/api/health',
+    platform: 'Enterprise Backend REST API'
+  });
+});
+
 // Health check
 app.get('/api/health', (_req, res) => {
   res.json({
@@ -70,7 +80,7 @@ app.get('/api/health', (_req, res) => {
     institution: 'Netaji Subhas Institute of Technology (NSIT), Bihta, Patna',
     noticeRef: 'NSIT/DO/NOT/128/26',
     timestamp: new Date().toISOString(),
-    database: 'SQLite (WAL Mode)'
+    database: 'PostgreSQL (Neon)'
   });
 });
 

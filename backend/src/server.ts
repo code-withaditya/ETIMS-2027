@@ -29,8 +29,13 @@ for (const dir of requiredDirs) {
   }
 }
 
-// Initialize and seed PostgreSQL database
-initDatabase().then(() => {
+// Initialize and seed PostgreSQL database on start (safe for serverless cold start)
+initDatabase().catch(err => {
+  console.error('[Startup Error] Failed to initialize PostgreSQL database:', err);
+});
+
+// Only bind app.listen when running locally (not inside Vercel serverless functions)
+if (!process.env.VERCEL) {
   app.listen(ENV.PORT, () => {
     console.log('\n================================================================');
     console.log('   ETIMS 2027 ENTERPRISE BACKEND REST API SERVER (PostgreSQL)');
@@ -46,7 +51,6 @@ initDatabase().then(() => {
     console.log(`  * Environment:        ${ENV.NODE_ENV}`);
     console.log('================================================================\n');
   });
-}).catch(err => {
-  console.error('[Startup Error] Failed to initialize PostgreSQL database:', err);
-  process.exit(1);
-});
+}
+
+export default app;
