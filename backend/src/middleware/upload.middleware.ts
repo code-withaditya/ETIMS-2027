@@ -1,4 +1,5 @@
 import multer from 'multer';
+import { Request } from 'express';
 import path from 'path';
 import fs from 'fs';
 import { ENV } from '../config/env';
@@ -19,7 +20,7 @@ const storage = multer.diskStorage({
   }
 });
 
-const fileFilter = (_req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+const fileFilter = (_req: Request, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
   const ext = path.extname(file.originalname).toLowerCase();
   const isPdf = ext === '.pdf' || file.mimetype === 'application/pdf';
 
