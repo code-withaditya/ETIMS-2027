@@ -6,10 +6,10 @@ import { BROCHURE_DATA } from '@/data/brochureData';
 
 export const TopBar: React.FC = () => {
   return (
-    <header className="top-bar-wrapper" style={{ backgroundColor: 'var(--navy-900)', color: '#E2E8F0', fontSize: '0.8125rem', width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box' }}>
-      <div className="container-custom" style={{ minHeight: '38px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.375rem 1rem', width: '100%', maxWidth: '100%', minWidth: 0, overflow: 'hidden' }}>
+    <header className="top-bar-wrapper" style={{ backgroundColor: 'var(--navy-900)', color: '#E2E8F0', fontSize: '0.8125rem', width: '100%', maxWidth: '100vw', boxSizing: 'border-box' }}>
+      <div className="container-custom" style={{ minHeight: '38px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.375rem 1rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
         {/* Left Side: Address only */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'nowrap', minWidth: 0, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'nowrap', minWidth: 0 }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: 'var(--amber-500)', display: 'inline-block', flexShrink: 0 }} />
             <MapPin size={13} style={{ color: 'var(--amber-500)', flexShrink: 0 }} />

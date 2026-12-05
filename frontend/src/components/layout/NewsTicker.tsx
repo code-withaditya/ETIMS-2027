@@ -36,12 +36,11 @@ export const NewsTicker: React.FC = () => {
         padding: '0.4rem 1rem',
         fontSize: '0.8125rem',
         color: '#78350F',
-        overflowX: 'hidden',
         width: '100%',
         maxWidth: '100vw'
       }}
     >
-      <div className="container-custom" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', maxWidth: '100%', minWidth: 0, overflow: 'hidden' }}>
+      <div className="container-custom" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
         {/* Notice Pill Badge */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', flexShrink: 0 }}>
           <span

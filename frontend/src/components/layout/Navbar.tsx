@@ -57,15 +57,14 @@ export const Navbar: React.FC = () => {
             style={{
               position: 'sticky',
               top: 0,
-              zIndex: 1000,
+              zIndex: 50,
               backgroundColor: 'var(--navbar-bg)',
               backdropFilter: 'blur(12px)',
               borderBottom: '1px solid var(--border)',
               boxShadow: isScrolled ? '0 4px 20px rgba(11, 31, 58, 0.08)' : '0 1px 3px rgba(0, 0, 0, 0.02)',
               transition: 'all 0.2s ease',
               width: '100%',
-              maxWidth: '100vw',
-              overflow: 'hidden'
+              maxWidth: '100vw'
             }}
           >
         <div 
@@ -79,7 +78,6 @@ export const Navbar: React.FC = () => {
             width: '100%',
             maxWidth: '100%',
             minWidth: 0,
-            overflow: 'hidden',
             whiteSpace: 'nowrap',
             paddingLeft: '0.75rem',
             paddingRight: '0.75rem'
