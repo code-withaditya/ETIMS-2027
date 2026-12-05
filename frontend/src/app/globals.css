@@ -97,9 +97,9 @@ html {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: clip;
+  overflow-x: hidden;
   width: 100%;
-  max-width: 100%;
+  max-width: 100vw;
 }
 
 body {
@@ -109,16 +109,16 @@ body {
   line-height: 1.65;
   background-color: var(--bg);
   color: var(--text);
-  overflow-x: clip;
+  overflow-x: hidden;
   width: 100%;
-  max-width: 100%;
+  max-width: 100vw;
 }
 
 main {
   flex: 1 0 auto;
   width: 100%;
   max-width: 100%;
-  overflow-x: clip;
+  overflow-x: hidden;
 }
 
 h1, h2, h3, h4, h5, h6 {

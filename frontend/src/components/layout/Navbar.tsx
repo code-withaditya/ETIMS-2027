@@ -64,8 +64,8 @@ export const Navbar: React.FC = () => {
               boxShadow: isScrolled ? '0 4px 20px rgba(11, 31, 58, 0.08)' : '0 1px 3px rgba(0, 0, 0, 0.02)',
               transition: 'all 0.2s ease',
               width: '100%',
-              maxWidth: '100%',
-              overflow: 'visible'
+              maxWidth: '100vw',
+              overflow: 'hidden'
             }}
           >
         <div 
@@ -76,7 +76,10 @@ export const Navbar: React.FC = () => {
             alignItems: 'center', 
             justifyContent: 'space-between',
             gap: '0.35rem',
+            width: '100%',
+            maxWidth: '100%',
             minWidth: 0,
+            overflow: 'hidden',
             whiteSpace: 'nowrap',
             paddingLeft: '0.75rem',
             paddingRight: '0.75rem'
@@ -472,57 +475,54 @@ export const Navbar: React.FC = () => {
                 )}
               </div>
             ) : (
-              <Link
-                href="/delegate/login"
-                className="d-none d-sm-inline-flex"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.45rem 0.75rem',
-                  backgroundColor: 'var(--surface-alt)',
-                  color: 'var(--text)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-pill)',
-                  fontSize: '0.8125rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0
-                }}
-              >
-                <LogIn size={14} />
-                <span>Login</span>
-              </Link>
-            )}
+              <>
+                <Link
+                  href="/delegate/login"
+                  className="d-none d-sm-inline-flex"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.45rem 0.75rem',
+                    backgroundColor: 'var(--surface-alt)',
+                    color: 'var(--text)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--radius-pill)',
+                    fontSize: '0.8125rem',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0
+                  }}
+                >
+                  <LogIn size={14} />
+                  <span>Login</span>
+                </Link>
 
-            <Link
-              href={isAuthenticated ? "/delegate/signup" : "/delegate/signup"}
-              onClick={() => {
-                if (isAuthenticated) {
-                  logout();
-                }
-              }}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.45rem 0.85rem',
-                backgroundColor: 'var(--blue-600)',
-                color: '#FFFFFF',
-                borderRadius: 'var(--radius-pill)',
-                fontSize: '0.8125rem',
-                fontWeight: 700,
-                textDecoration: 'none',
-                boxShadow: '0 3px 10px rgba(29, 78, 216, 0.25)',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <UserPlus size={14} />
-              <span>Register</span>
-            </Link>
+                <Link
+                  href="/delegate/signup"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.45rem 0.85rem',
+                    backgroundColor: 'var(--blue-600)',
+                    color: '#FFFFFF',
+                    borderRadius: 'var(--radius-pill)',
+                    fontSize: '0.8125rem',
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    boxShadow: '0 3px 10px rgba(29, 78, 216, 0.25)',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <UserPlus size={14} />
+                  <span>Register</span>
+                </Link>
+              </>
+            )}
 
             {/* Mobile Menu Hamburger Toggle */}
             <button
