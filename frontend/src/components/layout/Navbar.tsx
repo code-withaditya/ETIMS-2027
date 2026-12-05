@@ -26,10 +26,14 @@ export const Navbar: React.FC = () => {
       if (!target.closest('.about-dropdown-container')) {
         setAboutDropdownOpen(false);
       }
+      if (!target.closest('.user-dropdown-container')) {
+        setUserDropdownOpen(false);
+      }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setAboutDropdownOpen(false);
+        setUserDropdownOpen(false);
       }
     };
     window.addEventListener('scroll', handleScroll);
@@ -368,10 +372,13 @@ export const Navbar: React.FC = () => {
           {/* Right Action Buttons */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0, whiteSpace: 'nowrap' }}>
             {isAuthenticated ? (
-              <div style={{ position: 'relative', whiteSpace: 'nowrap' }}>
+              <div className="user-dropdown-container" style={{ position: 'relative', whiteSpace: 'nowrap' }}>
                 <button
                   type="button"
-                  onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setUserDropdownOpen(prev => !prev);
+                  }}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -391,7 +398,7 @@ export const Navbar: React.FC = () => {
                   <span style={{ maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {displayName}
                   </span>
-                  <ChevronDown size={13} />
+                  <ChevronDown size={13} style={{ transform: userDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
                 </button>
 
                 {userDropdownOpen && (
@@ -399,17 +406,21 @@ export const Navbar: React.FC = () => {
                     style={{
                       position: 'absolute',
                       right: 0,
-                      top: '110%',
+                      top: '115%',
                       backgroundColor: 'var(--surface)',
                       border: '1px solid var(--border)',
                       borderRadius: 'var(--radius-md)',
-                      boxShadow: 'var(--shadow-lg)',
-                      minWidth: '190px',
+                      boxShadow: '0 10px 25px -5px rgba(11, 31, 58, 0.15), 0 8px 10px -6px rgba(11, 31, 58, 0.1)',
+                      minWidth: '200px',
                       padding: '0.5rem 0',
-                      zIndex: 1100,
+                      zIndex: 9999,
                       whiteSpace: 'nowrap'
                     }}
                   >
+                    <div style={{ padding: '0.5rem 1rem', borderBottom: '1px solid var(--border)', marginBottom: '0.25rem' }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--muted)', fontWeight: 500 }}>Signed in as</div>
+                      <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--navy-900)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{session?.email || displayName}</div>
+                    </div>
                     <Link
                       href="/delegate"
                       onClick={() => setUserDropdownOpen(false)}
@@ -424,7 +435,7 @@ export const Navbar: React.FC = () => {
                         whiteSpace: 'nowrap'
                       }}
                     >
-                      <LayoutDashboard size={14} />
+                      <LayoutDashboard size={14} style={{ color: 'var(--blue-600)' }} />
                       <span>My Dashboard</span>
                     </Link>
                     <Link
@@ -441,8 +452,8 @@ export const Navbar: React.FC = () => {
                         whiteSpace: 'nowrap'
                       }}
                     >
-                      <User size={14} />
-                      <span>Profile</span>
+                      <User size={14} style={{ color: 'var(--blue-600)' }} />
+                      <span>Profile Settings</span>
                     </Link>
                     <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '0.35rem 0' }} />
                     <button
