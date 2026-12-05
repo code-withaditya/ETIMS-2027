@@ -130,7 +130,7 @@ export const ChatWidget: React.FC = () => {
         style={{
           position: 'fixed',
           bottom: '5.5rem', // Desktop / Mobile safe offset above action bar
-          right: '1.25rem',
+          left: '1.25rem',
           zIndex: 1040
         }}
         className="chat-launcher-container"
