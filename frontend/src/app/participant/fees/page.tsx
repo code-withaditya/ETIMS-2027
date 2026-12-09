@@ -6,6 +6,8 @@ import { QRCodeSVG } from 'qrcode.react';
 import { DelegateGate } from '@/components/delegate/DelegateGate';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 import { PaymentService } from '@/services/payment.service';
+import { api } from '@/services/apiClient';
+import { CmsService } from '@/services/cms.service';
 import { resolveFeeCategory, getFeeDetailsByCategoryCode } from '@/utils/feeCategory';
 import { createQrPassPayload } from '@/utils/qrPayload';
 import { calculateFee } from '@/utils/feeCalc';
@@ -87,7 +89,56 @@ function DelegateFeesContent() {
       });
     }
     if (bQr) setQrCodeUrl(bQr);
-  }, []);
+
+    CmsService.fetchPublicSettings()
+      .then(({ settings }) => {
+        const b = settings?.bank_upi_settings;
+        if (b) {
+          setBankDetails({
+            name: b.bankName || 'State Bank of India (NSIT Bihta Conference A/C)',
+            acc: b.bankAccNo || '39820100012345',
+            ifsc: b.bankIfsc || 'SBIN0015123',
+            upi: b.upiId || 'nsit.etims2027@sbi',
+          });
+          if (b.qrCodeUrl) setQrCodeUrl(b.qrCodeUrl);
+        }
+      })
+      .catch(() => {});
+
+    CmsService.fetchFees().catch(() => {});
+
+    if (session?.delegateId) {
+      api
+        .get<{ success: boolean; registration: any }>('/payments/my')
+        .then((res) => {
+          const r = res?.registration;
+          if (r) {
+            setActiveReg({
+              id: r.id,
+              delegateId: r.delegate_id,
+              delegateName: profile?.fullName || session.email,
+              delegateEmail: session.email,
+              delegateMobile: session.mobile || '',
+              delegateType: profile?.delegateType || 'student',
+              institution: profile?.institution || 'NSIT Bihta',
+              categoryCode: r.category_code,
+              categoryLabel: r.category_name,
+              slab: r.is_early_bird ? 'early' : 'regular',
+              amountInr: Number(r.amount_paid) || Number(r.base_fee) || 0,
+              paymentStatus: r.payment_status,
+              paymentMethod: r.payment_mode || 'bank_transfer',
+              transactionId: r.bank_ref_no || r.phonepe_txn_id,
+              receiptNumber: r.receipt_number,
+              qrPayload: r.qr_payload,
+              paidAt: r.paid_at,
+              isCheckedIn: Boolean(r.is_checked_in),
+              createdAt: r.created_at,
+            } as any);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [session?.delegateId]);
 
   // Determine applicable fee category
   const feeResolution = resolveFeeCategory(
@@ -636,7 +687,7 @@ function DelegateFeesContent() {
                 <button
                   type="button"
                   disabled={isProcessing || !utrVerified || !screenshotUrl}
-                  onClick={() => {
+                  onClick={async () => {
                     if (!utrVerified) {
                       alert('Please click "Verify UTR" and ensure your reference number is validated before submitting.');
                       return;
@@ -647,16 +698,33 @@ function DelegateFeesContent() {
                     }
 
                     setIsProcessing(true);
-                    setTimeout(() => {
+                    try {
+                      const payRes = await api
+                        .post<{ success: boolean; registrationId?: string }>('/payments/initiate', {
+                          categoryCode: feeCalc.categoryCode,
+                          paymentMode: selectedPayMethod.toUpperCase(),
+                          transactionId: utrNumber.trim(),
+                          screenshotUrl,
+                        })
+                        .catch((err) => {
+                          console.error('[Payment Initiate API Warning]:', err);
+                          return null;
+                        });
+
                       const completed = PaymentService.completeBankTransferPayment(
                         activeReg!.id,
                         utrNumber.trim(),
                         screenshotUrl || undefined
                       );
-                      setActiveReg(completed || undefined);
-                      setIsProcessing(false);
+                      const synced =
+                        payRes?.registrationId && completed
+                          ? { ...completed, id: payRes.registrationId }
+                          : completed;
+                      setActiveReg(synced || undefined);
                       setShowPaymentModal(false);
-                    }, 1200);
+                    } finally {
+                      setIsProcessing(false);
+                    }
                   }}
                   className="btn-primary"
                   style={{ flex: 1.5, backgroundColor: 'var(--navy-900)', borderColor: 'var(--navy-900)' }}

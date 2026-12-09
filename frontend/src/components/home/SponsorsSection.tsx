@@ -1,16 +1,17 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Award, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Award, ExternalLink } from 'lucide-react';
+import { api } from '@/services/apiClient';
 
 export interface SponsorItem {
   id: string;
   name: string;
-  tier?: string; // Optional
-  logoUrl?: string; // Optional image URL/path/base64
-  websiteUrl?: string; // Optional
-  displayOrder: number; // Required numeric order
-  isActive: boolean; // Optional; default active
+  tier?: string;
+  logoUrl?: string;
+  websiteUrl?: string;
+  displayOrder: number;
+  isActive: boolean;
 }
 
 export const STORAGE_KEY_SPONSORS = 'etims.sponsorsList';
@@ -43,7 +44,7 @@ export const SponsorsService = {
 
   getActive(): SponsorItem[] {
     return this.getAll()
-      .filter(s => s.isActive !== false)
+      .filter((s) => s.isActive !== false)
       .sort((a, b) => (a.displayOrder || 99) - (b.displayOrder || 99));
   },
 
@@ -56,7 +57,7 @@ export const SponsorsService = {
     const list = this.getAll();
     const newItem: SponsorItem = {
       ...item,
-      id: `SP-${Date.now().toString(36)}`
+      id: `SP-${Date.now().toString(36)}`,
     };
     list.push(newItem);
     this.saveAll(list);
@@ -65,15 +66,44 @@ export const SponsorsService = {
 
   update(id: string, updated: Partial<SponsorItem>): void {
     let list = this.getAll();
-    list = list.map(s => s.id === id ? { ...s, ...updated } : s);
+    list = list.map((s) => (s.id === id ? { ...s, ...updated } : s));
     this.saveAll(list);
   },
 
   remove(id: string): void {
     let list = this.getAll();
-    list = list.filter(s => s.id !== id);
+    list = list.filter((s) => s.id !== id);
     this.saveAll(list);
-  }
+  },
+
+  async fetchAll(): Promise<SponsorItem[]> {
+    const res = await api.get<{ success: boolean; sponsors: SponsorItem[] }>('/sponsors');
+    const list = res.sponsors || [];
+    this.saveAll(list);
+    return list;
+  },
+
+  async fetchActive(): Promise<SponsorItem[]> {
+    const res = await api.get<{ success: boolean; sponsors: SponsorItem[] }>('/sponsors?activeOnly=true');
+    return (res.sponsors || []).sort((a, b) => (a.displayOrder || 99) - (b.displayOrder || 99));
+  },
+
+  async createRemote(item: Omit<SponsorItem, 'id'>): Promise<SponsorItem> {
+    const res = await api.post<{ success: boolean; sponsor: SponsorItem }>('/sponsors', item);
+    await this.fetchAll().catch(() => {});
+    return res.sponsor;
+  },
+
+  async updateRemote(id: string, updated: Partial<SponsorItem>): Promise<SponsorItem> {
+    const res = await api.put<{ success: boolean; sponsor: SponsorItem }>(`/sponsors/${id}`, updated);
+    await this.fetchAll().catch(() => {});
+    return res.sponsor;
+  },
+
+  async removeRemote(id: string): Promise<void> {
+    await api.delete(`/sponsors/${id}`);
+    await this.fetchAll().catch(() => {});
+  },
 };
 
 export const PublicSponsorsSection: React.FC = () => {
@@ -81,45 +111,47 @@ export const PublicSponsorsSection: React.FC = () => {
 
   useEffect(() => {
     setSponsors(SponsorsService.getActive());
+    SponsorsService.fetchActive()
+      .then((remote) => {
+        if (remote) setSponsors(remote);
+      })
+      .catch(() => {});
   }, []);
 
   if (sponsors.length === 0) return null;
 
   return (
-    <section style={{ padding: '4rem 0', backgroundColor: 'var(--surface-alt)', borderTop: '1px solid var(--border)' }}>
+    <section style={{ padding: '4rem 0', backgroundColor: 'var(--bg-blush)', borderTop: '1px solid var(--border)' }}>
       <div className="container-custom" style={{ textAlign: 'center' }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', backgroundColor: 'var(--blue-50)', color: 'var(--blue-700)', padding: '0.35rem 1rem', borderRadius: 'var(--radius-pill)', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '1rem' }}>
-          <Award size={14} /> Conference Patrons & Partners
+        <div className="badge-pill" style={{ marginBottom: '1rem' }}>
+          <Award size={14} /> Conference Patrons &amp; Partners
         </div>
 
-        <h2 style={{ fontSize: 'clamp(1.5rem, 3vw, 2rem)', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '0.5rem' }}>
-          Our Esteemed Sponsors & Collaborators
+        <h2 style={{ fontSize: 'clamp(1.5rem, 3vw, 2rem)', fontWeight: 800, color: 'var(--burgundy)', marginBottom: '0.5rem' }}>
+          Our Esteemed Sponsors &amp; Collaborators
         </h2>
-        <p style={{ fontSize: '0.875rem', color: 'var(--muted)', maxWidth: '650px', margin: '0 auto 2.5rem auto' }}>
+        <p style={{ fontSize: '0.9rem', color: 'var(--muted)', maxWidth: '650px', margin: '0 auto 2.5rem auto' }}>
           Proudly supported by leading academic bodies, publishing houses, and industry technology pioneers.
         </p>
 
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '2rem', flexWrap: 'wrap' }}>
-          {sponsors.map(sp => {
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
+          {sponsors.map((sp) => {
             const hasLogo = sp.logoUrl && sp.logoUrl.trim().length > 0;
             const content = (
               <div
                 key={sp.id}
-                className="card-academic"
+                className="live-card"
                 style={{
                   padding: '1.5rem',
-                  width: '210px',
-                  backgroundColor: 'var(--surface)',
+                  width: '215px',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   gap: '0.75rem',
-                  boxShadow: 'var(--shadow-sm)',
-                  transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-                  cursor: sp.websiteUrl ? 'pointer' : 'default'
+                  cursor: sp.websiteUrl ? 'pointer' : 'default',
                 }}
               >
-                <div style={{ width: '70px', height: '70px', borderRadius: '50%', backgroundColor: 'var(--surface-alt)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', border: '1px solid var(--border)' }}>
+                <div style={{ width: '68px', height: '68px', borderRadius: '50%', backgroundColor: 'var(--surface-alt)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', border: '1.5px solid var(--border-strong)' }}>
                   {hasLogo ? (
                     <img
                       src={sp.logoUrl}
@@ -128,12 +160,12 @@ export const PublicSponsorsSection: React.FC = () => {
                       onError={(e) => {
                         const parent = (e.target as HTMLElement).parentElement;
                         if (parent) {
-                          parent.innerHTML = `<span style="font-weight: 800; font-size: 1.15rem; color: var(--navy-900);">${sp.name.substring(0, 2).toUpperCase()}</span>`;
+                          parent.innerHTML = `<span style="font-weight: 800; font-size: 1.15rem; color: var(--burgundy);">${sp.name.substring(0, 2).toUpperCase()}</span>`;
                         }
                       }}
                     />
                   ) : (
-                    <span style={{ fontWeight: 800, fontSize: '1.15rem', color: 'var(--navy-900)' }}>
+                    <span style={{ fontWeight: 800, fontSize: '1.15rem', color: 'var(--burgundy)' }}>
                       {sp.name.substring(0, 2).toUpperCase()}
                     </span>
                   )}
@@ -141,17 +173,17 @@ export const PublicSponsorsSection: React.FC = () => {
 
                 <div style={{ textAlign: 'center' }}>
                   {sp.tier && (
-                    <div style={{ fontSize: '0.6875rem', fontWeight: 800, color: 'var(--blue-600)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.15rem' }}>
+                    <div style={{ fontSize: '0.6875rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.15rem' }}>
                       {sp.tier}
                     </div>
                   )}
-                  <div style={{ fontSize: '0.875rem', fontWeight: 750, color: 'var(--navy-900)' }}>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--burgundy)' }}>
                     {sp.name}
                   </div>
                 </div>
 
                 {sp.websiteUrl && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.7rem', color: 'var(--muted)', fontWeight: 600 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', color: 'var(--info-blue)', fontWeight: 700 }}>
                     <span>Visit website</span>
                     <ExternalLink size={11} />
                   </div>

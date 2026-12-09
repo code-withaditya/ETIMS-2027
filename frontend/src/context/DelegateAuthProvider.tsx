@@ -1,8 +1,18 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { DelegateAccount, DelegateProfile } from '@/types';
 import { DelegateService, DelegateSession } from '@/services/delegate.service';
+import { api } from '@/services/apiClient';
+
+interface ApiUser {
+  id: string;
+  email: string;
+  mobile: string;
+  name?: string;
+  hasProfile?: boolean;
+  createdAt?: string;
+}
 
 interface DelegateAuthContextType {
   session: DelegateSession | null;
@@ -10,12 +20,26 @@ interface DelegateAuthContextType {
   profile: DelegateProfile | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (account: DelegateAccount, name?: string) => void;
+  loginWithToken: (token: string, user: ApiUser, initialProfile?: DelegateProfile | null) => void;
+  login: (account: DelegateAccount, name?: string, token?: string) => void;
   logout: () => void;
-  refreshProfile: () => void;
+  setProfileState: (profile: DelegateProfile | null) => void;
+  refreshProfile: () => Promise<void>;
 }
 
 const DelegateAuthContext = createContext<DelegateAuthContextType | undefined>(undefined);
+
+function mapUserToAccount(user: ApiUser, hasProfile?: boolean): DelegateAccount {
+  return {
+    id: user.id,
+    email: user.email,
+    mobile: user.mobile || '',
+    password: '',
+    createdAt: user.createdAt || new Date().toISOString(),
+    isVerified: true,
+    profileCompleted: Boolean(hasProfile ?? user.hasProfile),
+  };
+}
 
 export const DelegateAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<DelegateSession | null>(null);
@@ -23,31 +47,61 @@ export const DelegateAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [profile, setProfile] = useState<DelegateProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const refreshProfile = () => {
+  const refreshProfile = useCallback(async () => {
     const currentSession = DelegateService.getSession();
-    setSession(currentSession);
-    if (currentSession) {
-      const acc = DelegateService.getAccountById(currentSession.delegateId);
-      const prof = DelegateService.getProfileByDelegateId(currentSession.delegateId);
-      setAccount(acc || null);
-      setProfile(prof || null);
-    } else {
+    if (!currentSession || !currentSession.token) {
+      setSession(null);
       setAccount(null);
       setProfile(null);
+      return;
     }
-  };
 
-  useEffect(() => {
-    refreshProfile();
-    setIsLoading(false);
+    setSession(currentSession);
+
+    try {
+      const res = await api.get<{ success: boolean; user: ApiUser; profile: DelegateProfile | null }>('/auth/me');
+      if (res.success && res.user) {
+        const updatedSession = DelegateService.saveSession({
+          ...currentSession,
+          delegateId: res.user.id,
+          email: res.user.email,
+          mobile: res.user.mobile || currentSession.mobile,
+          name: res.profile?.fullName || res.user.name || currentSession.name,
+        });
+        setSession(updatedSession);
+        setAccount(mapUserToAccount(res.user, !!res.profile));
+        setProfile(res.profile || null);
+      }
+    } catch (err: any) {
+      if (err?.status === 401 || err?.status === 404) {
+        DelegateService.clearSession();
+        setSession(null);
+        setAccount(null);
+        setProfile(null);
+      }
+    }
   }, []);
 
-  const login = (acc: DelegateAccount, name?: string) => {
-    const newSession = DelegateService.createSession(acc, name);
+  useEffect(() => {
+    refreshProfile().finally(() => setIsLoading(false));
+  }, [refreshProfile]);
+
+  const loginWithToken = (token: string, user: ApiUser, initialProfile?: DelegateProfile | null) => {
+    const displayName = initialProfile?.fullName || user.name;
+    const newSession = DelegateService.createSession(
+      { id: user.id, email: user.email, mobile: user.mobile || '' },
+      displayName,
+      token
+    );
+    setSession(newSession);
+    setAccount(mapUserToAccount(user, !!initialProfile || user.hasProfile));
+    setProfile(initialProfile || null);
+  };
+
+  const login = (acc: DelegateAccount, name?: string, token?: string) => {
+    const newSession = DelegateService.createSession(acc, name, token);
     setSession(newSession);
     setAccount(acc);
-    const prof = DelegateService.getProfileByDelegateId(acc.id);
-    setProfile(prof || null);
   };
 
   const logout = () => {
@@ -57,17 +111,28 @@ export const DelegateAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setProfile(null);
   };
 
+  const setProfileState = (nextProfile: DelegateProfile | null) => {
+    setProfile(nextProfile);
+    if (nextProfile && session) {
+      const updated = DelegateService.saveSession({ ...session, name: nextProfile.fullName });
+      setSession(updated);
+      setAccount((prev) => (prev ? { ...prev, profileCompleted: true } : prev));
+    }
+  };
+
   return (
     <DelegateAuthContext.Provider
       value={{
         session,
         account,
         profile,
-        isAuthenticated: !!session,
+        isAuthenticated: !!session?.token,
         isLoading,
+        loginWithToken,
         login,
         logout,
-        refreshProfile
+        setProfileState,
+        refreshProfile,
       }}
     >
       {children}

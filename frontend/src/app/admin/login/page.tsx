@@ -51,12 +51,12 @@ export default function AdminLoginPage() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
     if (selectedRole === 'VOLUNTEER') {
-      const found = VolunteerService.login(email, password);
+      const found = (await VolunteerService.loginRemote(email, password)) || VolunteerService.login(email, password);
       if (found) {
         localStorage.setItem('etims2027_current_volunteer', JSON.stringify(found));
         router.push('/volunteers');
@@ -71,7 +71,7 @@ export default function AdminLoginPage() {
       return;
     }
 
-    const res = login(email, password, selectedRole as AdminRole);
+    const res = await login(email, password, selectedRole as AdminRole);
     if (res.success) {
       router.push('/admin');
     } else {
@@ -85,7 +85,7 @@ export default function AdminLoginPage() {
 
   return (
     <div style={{ minHeight: '90vh', padding: '3.5rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--bg)' }}>
-      <div className="card-form" style={{ width: '100%', maxWidth: '520px', padding: '2.5rem' }}>
+      <div className="live-card" style={{ width: '100%', maxWidth: '520px', padding: '2.5rem' }}>
         
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>

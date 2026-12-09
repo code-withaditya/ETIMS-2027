@@ -130,13 +130,13 @@ export default function CommitteesPage() {
   ];
 
   return (
-    <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg, #F8FAFC)' }}>
+    <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg)' }}>
       <div className="container-custom">
         
         {/* Hero Banner Card */}
         <div style={{ 
-          background: 'var(--surface, #FFFFFF)', 
-          border: '1px solid var(--border, #E2E8F0)', 
+          background: 'var(--surface)', 
+          border: '1px solid var(--border)', 
           borderRadius: '24px', 
           padding: '3rem 2.5rem', 
           marginBottom: '3.5rem', 
@@ -145,9 +145,9 @@ export default function CommitteesPage() {
         }}>
           <div style={{ 
             display: 'inline-block',
-            background: 'var(--surface-alt, #F1F5F9)', 
-            color: 'var(--navy-900, #0B1F3A)', 
-            border: '1px solid var(--border, #E2E8F0)', 
+            background: 'var(--surface-alt)', 
+            color: 'var(--burgundy)', 
+            border: '1px solid var(--border)', 
             padding: '0.25rem 1rem', 
             borderRadius: '50px', 
             fontSize: '0.8rem', 
@@ -160,27 +160,25 @@ export default function CommitteesPage() {
             CONFERENCE GOVERNANCE
           </div>
           
-          <h1 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: 'clamp(2.5rem, 4vw, 3.5rem)', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
+          <h1 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: 'clamp(2.5rem, 4vw, 3.5rem)', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
             Organising Structure & Committees
           </h1>
           
-          <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.2rem', color: 'var(--muted, #475569)', maxWidth: '850px', margin: '0 auto', fontStyle: 'italic', lineHeight: 1.5 }}>
+          <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.2rem', color: 'var(--muted)', maxWidth: '850px', margin: '0 auto', fontStyle: 'italic', lineHeight: 1.5 }}>
             Distinguished leadership and academic advisory committee for the 1st National Conference on Emerging Technologies, Innovation and Multidisciplinary Studies (ETIMS 2027).
           </p>
         </div>
 
         {/* Section 1 — Organising Structure (4 Large Portrait Cards) */}
         <div style={{ marginBottom: '4rem' }}>
-          <h2 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '2rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '1.75rem', textAlign: 'center' }}>
+          <h2 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '2rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '1.75rem', textAlign: 'center' }}>
             Organising Structure
           </h2>
 
           <div className="row g-4">
             {structureCards.map((card, idx) => (
               <div key={idx} className="col-lg-3 col-md-6">
-                <div style={{ 
-                  background: 'var(--surface, #FFFFFF)', 
-                  border: '1px solid var(--border, #E2E8F0)', 
+                <div className="live-card" style={{ 
                   borderRadius: '16px', 
                   padding: '2rem 1.5rem', 
                   textAlign: 'center', 
@@ -188,9 +186,8 @@ export default function CommitteesPage() {
                   display: 'flex', 
                   flexDirection: 'column', 
                   alignItems: 'center',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.03)' 
                 }}>
-                  <div style={{ width: '76px', height: '76px', borderRadius: '50%', margin: '0 auto 1.25rem auto', overflow: 'hidden', border: '2px solid #F59E0B', position: 'relative', background: '#0B1F3A', flexShrink: 0 }}>
+                  <div style={{ width: '76px', height: '76px', borderRadius: '50%', margin: '0 auto 1.25rem auto', overflow: 'hidden', border: '2px solid var(--gold-bright)', position: 'relative', background: 'var(--surface-alt)', flexShrink: 0 }}>
                     {card.image ? (
                       <Image 
                         src={card.image} 
@@ -206,19 +203,19 @@ export default function CommitteesPage() {
                     )}
                   </div>
 
-                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#D97706', textTransform: 'uppercase', marginBottom: '0.4rem', fontFamily: '"Plus Jakarta Sans", sans-serif', letterSpacing: '0.05em' }}>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase', marginBottom: '0.4rem', fontFamily: '"Plus Jakarta Sans", sans-serif', letterSpacing: '0.05em' }}>
                     {card.role}
                   </div>
 
-                  <h3 style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '1.3rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.3rem' }}>
+                  <h3 style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '1.3rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.3rem' }}>
                     {card.name}
                   </h3>
 
-                  <div style={{ fontSize: '0.825rem', fontWeight: 600, color: 'var(--text, #0F172A)', marginBottom: '0.2rem', fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
+                  <div style={{ fontSize: '0.825rem', fontWeight: 600, color: 'var(--text)', marginBottom: '0.2rem', fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
                     {card.designation}
                   </div>
 
-                  <p style={{ fontSize: '0.8rem', color: 'var(--muted, #475569)', fontFamily: '"Plus Jakarta Sans", sans-serif', margin: 0 }}>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--muted)', fontFamily: '"Plus Jakarta Sans", sans-serif', margin: 0 }}>
                     {card.institution}
                   </p>
                 </div>
@@ -229,7 +226,7 @@ export default function CommitteesPage() {
 
         {/* Section 2 — Co-Convenors (5-Column Horizontal Light-Blue Cards) */}
         <div style={{ marginBottom: '4rem' }}>
-          <h2 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '2rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '1.75rem', textAlign: 'center' }}>
+          <h2 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '2rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '1.75rem', textAlign: 'center' }}>
             Co-Convenors
           </h2>
 
@@ -240,8 +237,8 @@ export default function CommitteesPage() {
           }} className="co-convenors-grid">
             {coConvenors.map((person, idx) => (
               <div key={idx} style={{ 
-                background: 'var(--co-convenor-bg, #EEF7FF)', 
-                border: '1.5px solid var(--co-convenor-border, #93C5FD)', 
+                background: 'var(--co-convenor-bg)', 
+                border: '1.5px solid var(--co-convenor-border)', 
                 borderRadius: '16px', 
                 padding: '16px 18px', 
                 display: 'flex', 
@@ -251,7 +248,7 @@ export default function CommitteesPage() {
                 height: '100%',
                 minWidth: 0
               }}>
-                <div style={{ width: '44px', height: '44px', borderRadius: '50%', overflow: 'hidden', border: '1.5px solid #F59E0B', position: 'relative', background: '#0B1F3A', flexShrink: 0 }}>
+                <div style={{ width: '44px', height: '44px', borderRadius: '50%', overflow: 'hidden', border: '1.5px solid var(--gold-bright)', position: 'relative', background: 'linear-gradient(135deg, #F472B6, #BE185D)', flexShrink: 0 }}>
                   {person.image ? (
                     <Image 
                       src={person.image} 
@@ -268,13 +265,13 @@ export default function CommitteesPage() {
                 </div>
 
                 <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
-                  <h4 style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '0.95rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', margin: '0 0 0.15rem 0', wordBreak: 'normal', overflowWrap: 'break-word' }}>
+                  <h4 style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '0.95rem', fontWeight: 700, color: 'var(--burgundy)', margin: '0 0 0.15rem 0', wordBreak: 'normal', overflowWrap: 'break-word' }}>
                     {person.name}
                   </h4>
                   <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#1D4ED8', fontFamily: '"Plus Jakarta Sans", sans-serif', marginBottom: '0.15rem' }}>
                     {person.role}
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--muted, #475569)', fontFamily: '"Plus Jakarta Sans", sans-serif', lineHeight: 1.35, wordBreak: 'normal', overflowWrap: 'break-word' }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)', fontFamily: '"Plus Jakarta Sans", sans-serif', lineHeight: 1.35, wordBreak: 'normal', overflowWrap: 'break-word' }}>
                     {person.institution}
                   </div>
                 </div>
@@ -299,10 +296,10 @@ export default function CommitteesPage() {
         {/* Section 3 — Advisory Committee (Redesigned 3-Column Card Grid) */}
         <div>
           <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-            <h2 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '2rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.4rem' }}>
+            <h2 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '2rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.4rem' }}>
               Advisory Committee
             </h2>
-            <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.05rem', color: 'var(--muted, #475569)', margin: 0 }}>
+            <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.05rem', color: 'var(--muted)', margin: 0 }}>
               Subject-matter authorities and academic advisors contributing peer guidance.
             </p>
           </div>
@@ -311,9 +308,9 @@ export default function CommitteesPage() {
             {advisoryCommittee.map((advisor, idx) => (
               <div key={idx} className="col-lg-4 col-md-6">
                 <div style={{ 
-                  background: 'var(--surface, #FFFFFF)', 
-                  border: '1px solid var(--border, #E2E8F0)', 
-                  borderTop: '4px solid #F59E0B',
+                  background: 'var(--surface)', 
+                  border: '1px solid var(--border)', 
+                  borderTop: '4px solid var(--gold-bright)',
                   borderRadius: '16px', 
                   padding: '2rem', 
                   height: '100%', 
@@ -328,9 +325,9 @@ export default function CommitteesPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
                       <span style={{ 
                         display: 'inline-block',
-                        background: 'var(--surface-alt, #F1F5F9)', 
-                        color: '#D97706', 
-                        border: '1px solid var(--border, #E2E8F0)', 
+                        background: 'var(--surface-alt)', 
+                        color: 'var(--accent-gold)', 
+                        border: '1px solid var(--border)', 
                         padding: '0.2rem 0.75rem', 
                         borderRadius: '50px', 
                         fontSize: '0.7rem', 
@@ -343,19 +340,19 @@ export default function CommitteesPage() {
                       </span>
 
                       {advisor.image && (
-                        <div style={{ width: '40px', height: '40px', borderRadius: '50%', overflow: 'hidden', border: '1.5px solid #F59E0B', position: 'relative', background: '#0B1F3A', flexShrink: 0 }}>
+                        <div style={{ width: '40px', height: '40px', borderRadius: '50%', overflow: 'hidden', border: '1.5px solid var(--gold-bright)', position: 'relative', background: 'var(--brand-rose-soft)', flexShrink: 0 }}>
                           <Image src={advisor.image} alt={advisor.name} fill style={{ objectFit: 'cover', objectPosition: 'top' }} />
                         </div>
                       )}
                     </div>
 
                     {/* Member Name in Bold Display Serif */}
-                    <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.35rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.5rem', lineHeight: 1.25 }}>
+                    <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.35rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.5rem', lineHeight: 1.25 }}>
                       {advisor.name}
                     </h3>
 
                     {/* Designation & Department in Editorial Serif */}
-                    <div style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.95rem', color: 'var(--muted, #475569)', marginBottom: '1.5rem', lineHeight: 1.55 }}>
+                    <div style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.95rem', color: 'var(--muted)', marginBottom: '1.5rem', lineHeight: 1.55 }}>
                       {advisor.designation}
                     </div>
                   </div>
@@ -364,8 +361,8 @@ export default function CommitteesPage() {
                   <div>
                     <span style={{ 
                       display: 'inline-block',
-                      backgroundColor: 'rgba(37, 99, 235, 0.08)', 
-                      color: '#2563EB', 
+                      backgroundColor: 'var(--info-blue-soft)', 
+                      color: 'var(--info-blue)', 
                       border: '1px solid rgba(37, 99, 235, 0.2)', 
                       padding: '0.35rem 0.85rem', 
                       borderRadius: '50px', 

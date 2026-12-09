@@ -3,7 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { AdminGate } from '@/components/admin/AdminGate';
 import { CertificateServiceExtended, AwardAssignment } from '@/services/certificateExtended.service';
-import { CertificateCategoryConfig } from '@/services/certificate.service';
+import { CertificateCategoryConfig, CertificateService } from '@/services/certificate.service';
+import { api } from '@/services/apiClient';
+import { VolunteerService } from '@/services/volunteer.service';
 import { Award, CheckCircle2, Lock, Unlock, Upload, QrCode, FileText, ShieldCheck, Users } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
@@ -20,6 +22,8 @@ function AdminCertificatesContent() {
   const [selectedCat, setSelectedCat] = useState<string>('Best Paper');
   const [awards, setAwards] = useState<AwardAssignment>({});
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [remoteRegistrations, setRemoteRegistrations] = useState<any[]>([]);
+  const [remoteVolunteers, setRemoteVolunteers] = useState<any[]>([]);
 
   const refreshData = () => {
     setCategories(CertificateServiceExtended.getCategories());
@@ -28,18 +32,49 @@ function AdminCertificatesContent() {
 
   useEffect(() => {
     refreshData();
+
+    CertificateServiceExtended.fetchConfigRemote()
+      .then(({ categories: cats, awards: aw }) => {
+        if (cats?.length) setCategories(cats);
+        if (aw) setAwards(aw);
+      })
+      .catch(() => {});
+
+    api
+      .get<{ success: boolean; registrations: any[] }>('/payments')
+      .then((res) => {
+        const mapped = (res.registrations || []).map((r) => ({
+          id: r.id,
+          delegateId: r.delegate_id,
+          delegateName: r.delegate_name || 'Delegate',
+          delegateEmail: r.delegate_email || '',
+          institution: r.delegate_institution || 'NSIT Bihta',
+          categoryLabel: r.category_name || '',
+          paymentStatus: r.payment_status,
+        }));
+        setRemoteRegistrations(mapped);
+      })
+      .catch(() => {});
+
+    VolunteerService.fetchPublicApproved()
+      .then(({ volunteers }) => setRemoteVolunteers(volunteers || []))
+      .catch(() => {});
   }, []);
 
-  const handleToggleRelease = (code: string, current: boolean) => {
+  const handleToggleRelease = async (code: string, current: boolean) => {
     CertificateServiceExtended.setCategoryRelease(code, !current);
-    refreshData();
+    const updated = CertificateServiceExtended.getCategories();
+    setCategories(updated);
+    await CertificateService.saveCategoriesRemote(updated).catch(() => {});
     setSuccessMsg(`Successfully updated release status for "${code}".`);
     setTimeout(() => setSuccessMsg(null), 3000);
   };
 
-  const handleReleaseAll = (release: boolean) => {
+  const handleReleaseAll = async (release: boolean) => {
     CertificateServiceExtended.setAllRelease(release);
-    refreshData();
+    const updated = CertificateServiceExtended.getCategories();
+    setCategories(updated);
+    await CertificateService.saveCategoriesRemote(updated).catch(() => {});
     setSuccessMsg(release ? 'All 5 certificate categories successfully RELEASED!' : 'All 5 certificate categories locked.');
     setTimeout(() => setSuccessMsg(null), 3000);
   };
@@ -49,11 +84,13 @@ function AdminCertificatesContent() {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (uploadEvent) => {
+    reader.onload = async (uploadEvent) => {
       const dataUrl = uploadEvent.target?.result as string;
       if (dataUrl) {
         CertificateServiceExtended.uploadSampleTemplate(code, file.name, dataUrl);
-        refreshData();
+        const updated = CertificateServiceExtended.getCategories();
+        setCategories(updated);
+        await CertificateService.saveCategoriesRemote(updated).catch(() => {});
         setSuccessMsg(`Master template uploaded successfully for "${code}" (${file.name}).`);
         setTimeout(() => setSuccessMsg(null), 3000);
       }
@@ -61,10 +98,10 @@ function AdminCertificatesContent() {
     reader.readAsDataURL(file);
   };
 
-  const handleAssignAward = (awardKey: 'bestPaperId' | 'bestStudentPaperId' | 'bestPosterId', regId: string) => {
+  const handleAssignAward = async (awardKey: 'bestPaperId' | 'bestStudentPaperId' | 'bestPosterId', regId: string) => {
     const updated = { ...awards, [awardKey]: regId };
-    CertificateServiceExtended.saveAwardAssignments(updated);
     setAwards(updated);
+    await CertificateServiceExtended.saveAwardsRemote(updated).catch(() => {});
     setSuccessMsg(`Successfully assigned Participant ID "${regId}" to category.`);
     setTimeout(() => setSuccessMsg(null), 3000);
   };
@@ -76,9 +113,13 @@ function AdminCertificatesContent() {
     isReleased: false,
     updatedAt: new Date().toISOString()
   };
-  const allRegistrations = CertificateServiceExtended.getEligibleParticipantsForAward('bestPaperId');
-  const netParticipants = CertificateServiceExtended.getNetStandardParticipants();
-  const approvedVolunteers = CertificateServiceExtended.getApprovedVolunteers();
+  const paidRemoteRegs = remoteRegistrations.filter(r => r.paymentStatus === 'VERIFIED' || r.paymentStatus === 'SUCCESS' || r.paymentStatus === 'paid');
+  const allRegistrations = paidRemoteRegs.length > 0 ? paidRemoteRegs : CertificateServiceExtended.getEligibleParticipantsForAward('bestPaperId');
+  const excludedSet = new Set([awards.bestPaperId, awards.bestStudentPaperId, awards.bestPosterId].filter(Boolean));
+  const netParticipants = paidRemoteRegs.length > 0
+    ? paidRemoteRegs.filter(r => !excludedSet.has(r.id) && !excludedSet.has(r.delegateId))
+    : CertificateServiceExtended.getNetStandardParticipants();
+  const approvedVolunteers = remoteVolunteers.length > 0 ? remoteVolunteers : CertificateServiceExtended.getApprovedVolunteers();
 
   const assignedBestPaperReg = allRegistrations.find(r => r.id === awards.bestPaperId);
   const assignedBestStudentReg = allRegistrations.find(r => r.id === awards.bestStudentPaperId);
@@ -486,7 +527,7 @@ function AdminCertificatesContent() {
                       registrationId: recipient.refId,
                       issueDate: '24 July 2027',
                       venue: 'NSIT Bihta, Patna',
-                      verifyUrl: `http://localhost:3000/verify-certificate?id=CERT-ETIMS27-${currentConfig.code.slice(0,3).toUpperCase()}-SAMPLE`
+                      verifyUrl: `/verify-certificate?id=CERT-ETIMS27-${currentConfig.code.slice(0,3).toUpperCase()}-SAMPLE`
                     })}
                     size={76}
                     level="H"

@@ -9,7 +9,7 @@ console.log('[Startup] Validating environment variables and storage directories.
 if (!ENV.SMTP_USER || !ENV.SMTP_PASS) {
   console.warn('[Startup Warning] SMTP_USER or SMTP_PASS is missing in environment variables. Email notifications may fail.');
 } else {
-  console.log(`[Startup] Gmail SMTP configured successfully for user: ${ENV.SMTP_USER}`);
+  console.log('[Startup] Gmail SMTP configured successfully.');
 }
 
 const requiredDirs = [

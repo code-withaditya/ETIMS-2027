@@ -1,3 +1,5 @@
+import { api } from './apiClient';
+
 export interface CertificateCategoryConfig {
   code: 'Best Paper' | 'Best Student Paper' | 'Best Poster' | 'Participant' | 'Volunteer Certificate';
   title: string;
@@ -71,5 +73,48 @@ export const CertificateService = {
   generateCertificateId(category: string, name: string): string {
     const hash = Math.abs(name.split('').reduce((acc, char) => ((acc << 5) - acc) + char.charCodeAt(0), 0)).toString(36).toUpperCase();
     return `CERT-ETIMS27-${category.slice(0, 3).toUpperCase()}-${hash}-${Math.floor(1000 + Math.random() * 9000)}`;
-  }
+  },
+
+  deterministicCertificateId(category: string, identifier: string): string {
+    const input = `${category}:${identifier}`.toLowerCase();
+    let hash = 5381;
+    for (let i = 0; i < input.length; i++) {
+      hash = ((hash << 5) + hash) + input.charCodeAt(i);
+      hash = hash & 0xffffff;
+    }
+    return `CERT-ETIMS27-${category.slice(0, 3).toUpperCase()}-${hash.toString(16).toUpperCase().padStart(6, '0')}`;
+  },
+
+  async fetchConfig(): Promise<{ categories: CertificateCategoryConfig[]; awards: Record<string, any> }> {
+    const res = await api.get<{ success: boolean; categories: CertificateCategoryConfig[]; awards: Record<string, any> }>('/certificates/config');
+    const cats = res.categories && res.categories.length > 0 ? res.categories : this.getCategories();
+    this.saveCategories(cats);
+    return { categories: cats, awards: res.awards || {} };
+  },
+
+  async saveCategoriesRemote(cats: CertificateCategoryConfig[]): Promise<CertificateCategoryConfig[]> {
+    this.saveCategories(cats);
+    const res = await api.put<{ success: boolean; categories: CertificateCategoryConfig[] }>('/certificates/categories', { categories: cats });
+    return res.categories || cats;
+  },
+
+  async issueCertificateRemote(payload: {
+    id?: string;
+    recipientName: string;
+    recipientEmail?: string;
+    category: string;
+    institution: string;
+    referenceId?: string;
+    issueDate?: string;
+  }) {
+    const res = await api.post<{ success: boolean; certificate: any }>('/certificates/issue', payload);
+    return res.certificate;
+  },
+
+  async verifyCertificateRemote(certId: string): Promise<{ valid: boolean; certificate?: any }> {
+    const res = await api.get<{ success: boolean; valid: boolean; certificate?: any }>(
+      `/certificates/verify/${encodeURIComponent(certId.trim())}`
+    );
+    return { valid: Boolean(res.valid), certificate: res.certificate };
+  },
 };

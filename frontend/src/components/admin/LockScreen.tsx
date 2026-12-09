@@ -12,13 +12,13 @@ export const LockScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleUnlock = (e: React.FormEvent) => {
+  const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
-    const success = unlock(password);
+    const success = await unlock(password);
     if (!success) {
-      setErrorMsg('Incorrect master password. Demo password is: Etims@2027');
+      setErrorMsg('Incorrect master password. Please try again.');
     }
   };
 
@@ -32,7 +32,7 @@ export const LockScreen: React.FC = () => {
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(7, 15, 31, 0.92)',
+        backgroundColor: 'rgba(42, 21, 32, 0.88)',
         backdropFilter: 'blur(10px)',
         zIndex: 9998,
         display: 'flex',
@@ -97,7 +97,7 @@ export const LockScreen: React.FC = () => {
               type="password"
               required
               autoFocus
-              placeholder="Enter password (Etims@2027)..."
+              placeholder="Enter console password..."
               value={password}
               onChange={e => setPassword(e.target.value)}
               className="form-control-custom"

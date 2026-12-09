@@ -55,7 +55,7 @@ export default function DelegateRegisterPage() {
 
 function DelegateRegisterWizard() {
   const router = useRouter();
-  const { session, profile, refreshProfile } = useDelegateAuth();
+  const { session, profile, setProfileState, refreshProfile } = useDelegateAuth();
 
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1); // 1: Type, 2: Details, 3: Consent & Review, 4: Success
   const [delegateType, setDelegateType] = useState<DelegateType>('student');
@@ -138,7 +138,7 @@ function DelegateRegisterWizard() {
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmitProfile = () => {
+  const handleSubmitProfile = async () => {
     if (!consentPrivacy || !consentAccurate) {
       alert('Please agree to data privacy and confirm details are accurate.');
       return;
@@ -197,9 +197,15 @@ function DelegateRegisterWizard() {
       updatedAt: new Date().toISOString()
     };
 
-    DelegateService.saveProfile(newProfile);
-    refreshProfile();
-    setWizardStep(4);
+    try {
+      const saved = await DelegateService.saveProfileRemote(newProfile);
+      setProfileState(saved);
+      DelegateService.saveProfile(saved);
+      await refreshProfile();
+      setWizardStep(4);
+    } catch (err: any) {
+      alert(err.message || 'Failed to save profile to server. Please try again.');
+    }
   };
 
   return (

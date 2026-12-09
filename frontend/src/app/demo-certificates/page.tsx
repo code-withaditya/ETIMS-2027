@@ -2,10 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { TopBar } from '@/components/layout/TopBar';
-import { Navbar } from '@/components/layout/Navbar';
-import { Footer } from '@/components/layout/Footer';
-import { Award, Download, ShieldCheck, Printer, Eye, CheckCircle2, Building, Calendar, MapPin } from 'lucide-react';
+import { Printer, Eye } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
 export default function DemoCertificatesPage() {
@@ -67,12 +64,8 @@ export default function DemoCertificatesPage() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg)' }}>
-      <TopBar />
-      <Navbar />
-
-      <main style={{ flex: 1, padding: '3.5rem 1rem 6rem 1rem' }}>
-        <div className="container-custom" style={{ maxWidth: '1100px' }}>
+    <div style={{ backgroundColor: 'var(--bg)', padding: '3.5rem 1rem 6rem 1rem' }}>
+      <div className="container-custom" style={{ maxWidth: '1100px' }}>
           
           {/* Header */}
           <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
@@ -248,7 +241,7 @@ export default function DemoCertificatesPage() {
                       referenceId: currentCert.refId,
                       issueDate: '24 July 2027',
                       venue: 'NSIT Bihta, Patna',
-                      verifyUrl: `http://localhost:3000/verify-certificate?id=CERT-ETIMS27-DEMO-${currentCert.refId}`
+                      verifyUrl: `/verify-certificate?id=CERT-ETIMS27-DEMO-${currentCert.refId}`
                     })}
                     size={84}
                     level="H"
@@ -278,10 +271,7 @@ export default function DemoCertificatesPage() {
             </Link>
           </div>
 
-        </div>
-      </main>
-
-      <Footer />
+      </div>
     </div>
   );
 }

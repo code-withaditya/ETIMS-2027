@@ -16,6 +16,17 @@ export default function VolunteerRegisterPage() {
   useEffect(() => {
     setControls(VolunteerService.getControls());
     setTotalCount(VolunteerService.getAll().length);
+    VolunteerService.fetchControls()
+      .then((remote) => {
+        setControls({
+          isOpen: remote.isOpen,
+          maxLimit: remote.maxLimit,
+          closedMsg: remote.closedMsg,
+          limitMsg: remote.limitMsg,
+        });
+        if (remote.totalCount !== undefined) setTotalCount(remote.totalCount);
+      })
+      .catch(() => {});
   }, []);
   
   const [formData, setFormData] = useState({
@@ -48,7 +59,7 @@ export default function VolunteerRegisterPage() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -58,7 +69,7 @@ export default function VolunteerRegisterPage() {
     }
 
     try {
-      const newApp = VolunteerService.register({
+      const newApp = await VolunteerService.registerRemote({
         fullName: formData.fullName,
         email: formData.email,
         mobile: formData.mobile,
@@ -71,22 +82,22 @@ export default function VolunteerRegisterPage() {
       });
 
       setSubmitted(newApp);
-    } catch (err) {
-      setErrorMsg('Failed to submit volunteer registration. Please try again.');
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to submit volunteer registration. Please try again.');
     }
   };
 
   return (
-    <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg, #F8FAFC)' }}>
+    <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg)' }}>
       <div className="container-custom" style={{ maxWidth: '800px' }}>
         
         {/* Header Block */}
         <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
           <div style={{ 
             display: 'inline-block',
-            background: 'var(--surface-alt, #F1F5F9)', 
-            color: 'var(--navy-900, #0B1F3A)', 
-            border: '1px solid var(--border, #E2E8F0)', 
+            background: 'var(--surface-alt)', 
+            color: 'var(--burgundy)', 
+            border: '1px solid var(--border)', 
             padding: '0.25rem 1rem', 
             borderRadius: '50px', 
             fontSize: '0.8rem', 
@@ -99,18 +110,18 @@ export default function VolunteerRegisterPage() {
             NSIT STUDENT CORPS
           </div>
           
-          <h1 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: 'clamp(2.25rem, 4vw, 3.25rem)', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
+          <h1 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: 'clamp(2.25rem, 4vw, 3.25rem)', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
             Student Volunteer Registration
           </h1>
           
-          <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.15rem', color: 'var(--muted, #475569)', maxWidth: '700px', margin: '0 auto', fontStyle: 'italic', lineHeight: 1.5 }}>
+          <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.15rem', color: 'var(--muted)', maxWidth: '700px', margin: '0 auto', fontStyle: 'italic', lineHeight: 1.5 }}>
             Register using your own email ID to join the official organizing volunteer team for ETIMS 2027 at Netaji Subhas Institute of Technology (NSIT), Bihta, Patna.
           </p>
         </div>
 
         {submitted ? (
           <div style={{ 
-            background: 'var(--surface, #FFFFFF)', 
+            background: 'var(--surface)', 
             border: '1.5px solid #16A34A', 
             borderRadius: '24px', 
             padding: '3rem 2.5rem', 
@@ -121,15 +132,15 @@ export default function VolunteerRegisterPage() {
               <CheckCircle2 size={36} />
             </div>
             
-            <h2 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.75rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.5rem' }}>
+            <h2 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.75rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.5rem' }}>
               Registration Submitted Successfully!
             </h2>
             
-            <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.05rem', color: 'var(--muted, #475569)', maxWidth: '550px', margin: '0 auto 1.75rem auto', lineHeight: 1.6 }}>
+            <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.05rem', color: 'var(--muted)', maxWidth: '550px', margin: '0 auto 1.75rem auto', lineHeight: 1.6 }}>
               Your application has been received and queued for Super Admin approval. Once approved, an email notification will be dispatched to <strong style={{ color: 'var(--navy-900)' }}>{submitted.email}</strong> containing your login credentials and portal access link.
             </p>
 
-            <div style={{ background: 'var(--surface-alt, #F8FAFC)', border: '1px solid var(--border, #E2E8F0)', borderRadius: '14px', padding: '1.25rem', maxWidth: '420px', margin: '0 auto 2rem auto', textAlign: 'left', fontFamily: '"Plus Jakarta Sans", sans-serif', fontSize: '0.85rem' }}>
+            <div style={{ background: 'var(--bg-blush)', border: '1px solid var(--border)', borderRadius: '14px', padding: '1.25rem', maxWidth: '420px', margin: '0 auto 2rem auto', textAlign: 'left', fontFamily: '"Plus Jakarta Sans", sans-serif', fontSize: '0.85rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
                 <span style={{ color: 'var(--muted)' }}>Application ID:</span>
                 <strong style={{ color: 'var(--navy-900)' }}>{submitted.id}</strong>
@@ -140,26 +151,14 @@ export default function VolunteerRegisterPage() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: 'var(--muted)' }}>Status:</span>
-                <span style={{ color: '#D97706', fontWeight: 700, textTransform: 'uppercase' }}>{submitted.status}</span>
+                <span style={{ color: 'var(--accent-gold)', fontWeight: 700, textTransform: 'uppercase' }}>{submitted.status}</span>
               </div>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
               <Link
                 href="/admin/login"
-                style={{
-                  background: '#0B1F3A',
-                  color: '#FFFFFF',
-                  padding: '0.75rem 1.75rem',
-                  borderRadius: '50px',
-                  fontWeight: 700,
-                  fontSize: '0.875rem',
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  fontFamily: '"Plus Jakarta Sans", sans-serif'
-                }}
+                className="btn-primary"
               >
                 <span>Go to Portal Login</span>
                 <ArrowRight size={15} />
@@ -168,8 +167,8 @@ export default function VolunteerRegisterPage() {
                 href="/"
                 style={{
                   background: 'transparent',
-                  color: 'var(--navy-900, #0B1F3A)',
-                  border: '1.5px solid var(--border, #E2E8F0)',
+                  color: 'var(--burgundy)',
+                  border: '1.5px solid var(--border)',
                   padding: '0.75rem 1.75rem',
                   borderRadius: '50px',
                   fontWeight: 700,
@@ -187,48 +186,33 @@ export default function VolunteerRegisterPage() {
           </div>
         ) : (!controls.isOpen || (controls.maxLimit > 0 && totalCount >= controls.maxLimit)) ? (
           <div style={{ 
-            background: 'var(--surface, #FFFFFF)', 
+            background: 'var(--surface)', 
             border: '1.5px solid #D97706', 
             borderRadius: '24px', 
             padding: '3rem 2.5rem', 
             textAlign: 'center', 
             boxShadow: '0 10px 30px rgba(217, 119, 6, 0.08)' 
           }}>
-            <div style={{ width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'rgba(217, 119, 6, 0.1)', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem auto' }}>
+            <div style={{ width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'rgba(217, 119, 6, 0.1)', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem auto' }}>
               <ShieldCheck size={36} />
             </div>
             
-            <h2 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.75rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.75rem' }}>
+            <h2 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.75rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.75rem' }}>
               {!controls.isOpen ? 'Volunteer Registration Closed' : 'Volunteer Capacity Limit Reached'}
             </h2>
             
-            <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.1rem', color: 'var(--muted, #475569)', maxWidth: '600px', margin: '0 auto 1.75rem auto', lineHeight: 1.6 }}>
+            <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.1rem', color: 'var(--muted)', maxWidth: '600px', margin: '0 auto 1.75rem auto', lineHeight: 1.6 }}>
               {!controls.isOpen ? controls.closedMsg : controls.limitMsg}
             </p>
 
-            <div style={{ background: 'var(--surface-alt, #F8FAFC)', border: '1px solid var(--border, #E2E8F0)', borderRadius: '14px', padding: '1.25rem', maxWidth: '450px', margin: '0 auto 2rem auto', fontFamily: '"Plus Jakarta Sans", sans-serif', fontSize: '0.85rem' }}>
+            <div style={{ background: 'var(--bg-blush)', border: '1px solid var(--border)', borderRadius: '14px', padding: '1.25rem', maxWidth: '450px', margin: '0 auto 2rem auto', fontFamily: '"Plus Jakarta Sans", sans-serif', fontSize: '0.85rem' }}>
               <strong>Secretariat Inquiry & Support:</strong><br />
-              Email: <a href="mailto:etims2027@nsiterp.in" style={{ color: '#2563EB', fontWeight: 600 }}>etims2027@nsiterp.in</a><br />
+              Email: <a href="mailto:etims2027@nsiterp.in" style={{ color: 'var(--info-blue)', fontWeight: 600 }}>etims2027@nsiterp.in</a><br />
               Phone: <strong style={{ color: 'var(--navy-900)' }}>+91 83402 58426</strong>
             </div>
 
             <div>
-              <Link
-                href="/"
-                style={{
-                  background: '#0B1F3A',
-                  color: '#FFFFFF',
-                  padding: '0.75rem 2rem',
-                  borderRadius: '50px',
-                  fontWeight: 700,
-                  fontSize: '0.875rem',
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  fontFamily: '"Plus Jakarta Sans", sans-serif'
-                }}
-              >
+              <Link href="/" className="btn-primary">
                 <span>Return to Home</span>
                 <ArrowRight size={15} />
               </Link>
@@ -236,8 +220,8 @@ export default function VolunteerRegisterPage() {
           </div>
         ) : (
           <div style={{ 
-            background: 'var(--surface, #FFFFFF)', 
-            border: '1px solid var(--border, #E2E8F0)', 
+            background: 'var(--surface)', 
+            border: '1px solid var(--border)', 
             borderRadius: '24px', 
             padding: '2.5rem', 
             boxShadow: '0 4px 20px rgba(0,0,0,0.03)' 
@@ -252,8 +236,8 @@ export default function VolunteerRegisterPage() {
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
               
               {/* Photo Upload Section */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', background: 'var(--surface-alt, #F8FAFC)', padding: '1.25rem', borderRadius: '16px', border: '1px solid var(--border, #E2E8F0)' }}>
-                <div style={{ width: '76px', height: '76px', borderRadius: '50%', overflow: 'hidden', border: '2px solid #F59E0B', position: 'relative', background: '#0B1F3A', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', background: 'var(--bg-blush)', padding: '1.25rem', borderRadius: '16px', border: '1px solid var(--border)' }}>
+                <div style={{ width: '76px', height: '76px', borderRadius: '50%', overflow: 'hidden', border: '2px solid var(--gold-bright)', position: 'relative', background: 'linear-gradient(135deg, #F472B6, #BE185D)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   {photoPreview ? (
                     <img src={photoPreview} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   ) : (
@@ -264,14 +248,14 @@ export default function VolunteerRegisterPage() {
                 </div>
 
                 <div style={{ flex: 1 }}>
-                  <label className="form-label" style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.3rem', display: 'block' }}>
+                  <label className="form-label" style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.3rem', display: 'block' }}>
                     VOLUNTEER PASSPORT PHOTO (OPTIONAL)
                   </label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
                     <label style={{
-                      background: 'var(--surface, #FFFFFF)',
-                      color: 'var(--navy-900, #0B1F3A)',
-                      border: '1px solid var(--border, #E2E8F0)',
+                      background: 'var(--surface)',
+                      color: 'var(--burgundy)',
+                      border: '1px solid var(--border)',
                       padding: '0.45rem 1rem',
                       borderRadius: '50px',
                       fontSize: '0.8rem',
@@ -281,18 +265,18 @@ export default function VolunteerRegisterPage() {
                       alignItems: 'center',
                       gap: '0.4rem'
                     }}>
-                      <Camera size={14} style={{ color: '#D97706' }} />
+                      <Camera size={14} style={{ color: 'var(--accent-gold)' }} />
                       <span>Upload Photo</span>
                       <input type="file" accept="image/*" onChange={handlePhotoChange} style={{ display: 'none' }} />
                     </label>
-                    <span style={{ fontSize: '0.775rem', color: 'var(--muted, #475569)' }}>PNG, JPG or JPEG up to 2MB.</span>
+                    <span style={{ fontSize: '0.775rem', color: 'var(--muted)' }}>PNG, JPG or JPEG up to 2MB.</span>
                   </div>
                 </div>
               </div>
 
               <div className="row g-3">
                 <div className="col-md-6">
-                  <label className="form-label" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                  <label className="form-label" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--burgundy)' }}>
                     FULL NAME <span style={{ color: '#DC2626' }}>*</span>
                   </label>
                   <input
@@ -307,7 +291,7 @@ export default function VolunteerRegisterPage() {
                 </div>
 
                 <div className="col-md-6">
-                  <label className="form-label" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                  <label className="form-label" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--burgundy)' }}>
                     YOUR EMAIL ADDRESS (LOGIN ID) <span style={{ color: '#DC2626' }}>*</span>
                   </label>
                   <input
@@ -324,7 +308,7 @@ export default function VolunteerRegisterPage() {
 
               <div className="row g-3">
                 <div className="col-md-6">
-                  <label className="form-label" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                  <label className="form-label" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--burgundy)' }}>
                     MOBILE NUMBER <span style={{ color: '#DC2626' }}>*</span>
                   </label>
                   <input
@@ -339,7 +323,7 @@ export default function VolunteerRegisterPage() {
                 </div>
 
                 <div className="col-md-6">
-                  <label className="form-label" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                  <label className="form-label" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--burgundy)' }}>
                     NSIT ROLL NUMBER / REGISTRATION ID <span style={{ color: '#DC2626' }}>*</span>
                   </label>
                   <input
@@ -356,7 +340,7 @@ export default function VolunteerRegisterPage() {
 
               <div className="row g-3">
                 <div className="col-md-4">
-                  <label className="form-label" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                  <label className="form-label" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--burgundy)' }}>
                     COURSE <span style={{ color: '#DC2626' }}>*</span>
                   </label>
                   <select
@@ -375,7 +359,7 @@ export default function VolunteerRegisterPage() {
                 </div>
 
                 <div className="col-md-5">
-                  <label className="form-label" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                  <label className="form-label" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--burgundy)' }}>
                     BRANCH / DEPARTMENT <span style={{ color: '#DC2626' }}>*</span>
                   </label>
                   <select
@@ -395,7 +379,7 @@ export default function VolunteerRegisterPage() {
                 </div>
 
                 <div className="col-md-3">
-                  <label className="form-label" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                  <label className="form-label" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--burgundy)' }}>
                     SESSION <span style={{ color: '#DC2626' }}>*</span>
                   </label>
                   <select
@@ -413,7 +397,7 @@ export default function VolunteerRegisterPage() {
               </div>
 
               {/* NSIT Student Eligibility Declaration Checkbox */}
-              <div style={{ backgroundColor: 'var(--surface-alt, #F8FAFC)', padding: '1rem 1.25rem', borderRadius: '12px', border: '1px solid var(--border, #E2E8F0)', display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
+              <div style={{ backgroundColor: 'var(--bg-blush)', padding: '1rem 1.25rem', borderRadius: '12px', border: '1px solid var(--border)', display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
                 <input
                   type="checkbox"
                   id="nsit-check"
@@ -422,7 +406,7 @@ export default function VolunteerRegisterPage() {
                   onChange={e => setFormData({ ...formData, nsitDeclaration: e.target.checked })}
                   style={{ marginTop: '0.2rem', width: '18px', height: '18px', accentColor: '#D97706', cursor: 'pointer' }}
                 />
-                <label htmlFor="nsit-check" style={{ fontSize: '0.825rem', color: 'var(--navy-900, #0B1F3A)', cursor: 'pointer', lineHeight: 1.5, fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
+                <label htmlFor="nsit-check" style={{ fontSize: '0.825rem', color: 'var(--burgundy)', cursor: 'pointer', lineHeight: 1.5, fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
                   <strong>NSIT Student Declaration:</strong> I hereby declare that I am currently enrolled as a student at Netaji Subhas Institute of Technology (NSIT), Bihta, Patna, and agree to serve voluntarily during ETIMS 2027.
                 </label>
               </div>
@@ -431,8 +415,8 @@ export default function VolunteerRegisterPage() {
                 <button
                   type="submit"
                   style={{
-                    background: '#F59E0B',
-                    color: '#0F172A',
+                    background: 'linear-gradient(135deg, #F472B6, #BE185D)',
+                    color: '#FFFFFF',
                     padding: '0.85rem 2.5rem',
                     borderRadius: '50px',
                     fontWeight: 700,
@@ -443,7 +427,7 @@ export default function VolunteerRegisterPage() {
                     alignItems: 'center',
                     gap: '0.5rem',
                     fontFamily: '"Plus Jakarta Sans", sans-serif',
-                    boxShadow: '0 4px 15px rgba(245, 158, 11, 0.35)'
+                    boxShadow: '0 4px 15px rgba(190, 24, 93, 0.28)'
                   }}
                 >
                   <UserPlus size={17} />

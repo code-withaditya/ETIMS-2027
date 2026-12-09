@@ -2,195 +2,303 @@ import { Pool } from 'pg';
 import { ENV } from '../config/env';
 import { seedPostgresDatabase } from './seedPg';
 
+const needsSsl =
+  ENV.NODE_ENV === 'production' ||
+  Boolean(process.env.VERCEL) ||
+  ENV.DATABASE_URL.includes('neon.tech') ||
+  ENV.DATABASE_URL.includes('supabase') ||
+  ENV.DATABASE_URL.includes('sslmode=require');
+
 export const pool = new Pool({
   connectionString: ENV.DATABASE_URL,
-  ssl: ENV.NODE_ENV === 'production' || ENV.DATABASE_URL?.includes('neon.tech') || ENV.DATABASE_URL?.includes('supabase.co')
-    ? { rejectUnauthorized: false }
-    : undefined,
+  ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
 });
 
-export async function initDatabase() {
-  console.log(`[DB] Connecting to PostgreSQL database...`);
+let initPromise: Promise<void> | null = null;
 
-  const schema = `
-    -- Users (Staff and Delegates)
-    CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY,
-      email TEXT UNIQUE NOT NULL,
-      mobile TEXT UNIQUE,
-      password_hash TEXT NOT NULL,
-      role TEXT NOT NULL,
-      name TEXT NOT NULL,
-      is_verified INTEGER DEFAULT 0,
-      totp_secret TEXT,
-      totp_temp_secret TEXT,
-      totp_enabled INTEGER DEFAULT 0,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
+export async function initDatabase(): Promise<void> {
+  if (initPromise) return initPromise;
 
-    -- Delegate Profiles
-    CREATE TABLE IF NOT EXISTS delegate_profiles (
-      delegate_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      full_name TEXT NOT NULL,
-      email TEXT NOT NULL,
-      mobile TEXT NOT NULL,
-      delegate_type TEXT NOT NULL,
-      institution TEXT NOT NULL,
-      department TEXT,
-      designation TEXT,
-      id_card_number TEXT,
-      year_of_study TEXT,
-      address TEXT,
-      city TEXT,
-      state TEXT,
-      pincode TEXT,
-      gender TEXT,
-      dietary_preference TEXT,
-      is_complete INTEGER DEFAULT 1,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
+  initPromise = (async () => {
+    console.log('[DB] Connecting to PostgreSQL database...');
 
-    -- OTP verification table
-    CREATE TABLE IF NOT EXISTS otps (
-      identifier TEXT PRIMARY KEY,
-      otp_code TEXT NOT NULL,
-      expires_at BIGINT NOT NULL,
-      attempts INTEGER DEFAULT 0
-    );
+    const schema = `
+      -- Users (Staff and Delegates)
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        email TEXT UNIQUE NOT NULL,
+        mobile TEXT UNIQUE,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL,
+        name TEXT NOT NULL,
+        is_verified INTEGER DEFAULT 0,
+        totp_secret TEXT,
+        totp_temp_secret TEXT,
+        totp_enabled INTEGER DEFAULT 0,
+        must_change_password INTEGER DEFAULT 0,
+        login_failed_count INTEGER DEFAULT 0,
+        locked_until BIGINT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
 
-    -- Papers
-    CREATE TABLE IF NOT EXISTS papers (
-      id TEXT PRIMARY KEY,
-      delegate_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      track_id TEXT NOT NULL,
-      track_name TEXT NOT NULL,
-      title TEXT NOT NULL,
-      abstract TEXT NOT NULL,
-      keywords TEXT NOT NULL,
-      file_name TEXT,
-      file_path TEXT,
-      file_size INTEGER,
-      status TEXT NOT NULL,
-      screening_notes TEXT,
-      similarity_score REAL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password INTEGER DEFAULT 0;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS login_failed_count INTEGER DEFAULT 0;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until BIGINT;
 
-    -- Paper Co-Authors
-    CREATE TABLE IF NOT EXISTS paper_authors (
-      id TEXT PRIMARY KEY,
-      paper_id TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
-      name TEXT NOT NULL,
-      email TEXT NOT NULL,
-      affiliation TEXT NOT NULL,
-      is_corresponding INTEGER DEFAULT 0,
-      is_presenting INTEGER DEFAULT 0,
-      author_order INTEGER NOT NULL
-    );
+      -- Delegate Profiles
+      CREATE TABLE IF NOT EXISTS delegate_profiles (
+        delegate_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        full_name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        mobile TEXT NOT NULL,
+        delegate_type TEXT NOT NULL,
+        institution TEXT NOT NULL,
+        department TEXT,
+        designation TEXT,
+        id_card_number TEXT,
+        year_of_study TEXT,
+        address TEXT,
+        city TEXT,
+        state TEXT,
+        country TEXT DEFAULT 'India',
+        pincode TEXT,
+        gender TEXT,
+        dietary_preference TEXT,
+        fee_category_code TEXT,
+        profile_json TEXT,
+        is_complete INTEGER DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
 
-    -- Registrations and Payments
-    CREATE TABLE IF NOT EXISTS registrations (
-      id TEXT PRIMARY KEY,
-      delegate_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      category_code TEXT NOT NULL,
-      category_name TEXT NOT NULL,
-      is_early_bird INTEGER DEFAULT 1,
-      base_fee INTEGER NOT NULL,
-      amount_paid INTEGER NOT NULL,
-      payment_status TEXT NOT NULL,
-      payment_mode TEXT,
-      phonepe_txn_id TEXT,
-      bank_ref_no TEXT,
-      paid_at TEXT,
-      receipt_number TEXT,
-      qr_payload TEXT,
-      is_checked_in INTEGER DEFAULT 0,
-      checkin_timestamp TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
+      ALTER TABLE delegate_profiles ADD COLUMN IF NOT EXISTS country TEXT DEFAULT 'India';
+      ALTER TABLE delegate_profiles ADD COLUMN IF NOT EXISTS fee_category_code TEXT;
+      ALTER TABLE delegate_profiles ADD COLUMN IF NOT EXISTS profile_json TEXT;
 
-    -- Check-in Logs
-    CREATE TABLE IF NOT EXISTS checkin_logs (
-      id TEXT PRIMARY KEY,
-      registration_id TEXT NOT NULL REFERENCES registrations(id) ON DELETE CASCADE,
-      scanned_by TEXT NOT NULL,
-      scanned_at TEXT NOT NULL,
-      status TEXT NOT NULL,
-      raw_payload TEXT NOT NULL
-    );
+      -- OTP verification table
+      CREATE TABLE IF NOT EXISTS otps (
+        identifier TEXT PRIMARY KEY,
+        otp_code TEXT NOT NULL,
+        expires_at BIGINT NOT NULL,
+        attempts INTEGER DEFAULT 0
+      );
 
-    -- Announcements
-    CREATE TABLE IF NOT EXISTS announcements (
-      id TEXT PRIMARY KEY,
-      title TEXT NOT NULL,
-      content TEXT NOT NULL,
-      category TEXT NOT NULL,
-      date TEXT NOT NULL,
-      is_ticker INTEGER DEFAULT 0,
-      is_emergency INTEGER DEFAULT 0,
-      created_at TEXT NOT NULL
-    );
+      -- Papers
+      CREATE TABLE IF NOT EXISTS papers (
+        id TEXT PRIMARY KEY,
+        delegate_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        track_id TEXT NOT NULL,
+        track_name TEXT NOT NULL,
+        title TEXT NOT NULL,
+        abstract TEXT NOT NULL,
+        keywords TEXT NOT NULL,
+        file_name TEXT,
+        file_path TEXT,
+        file_size INTEGER,
+        status TEXT NOT NULL,
+        screening_notes TEXT,
+        similarity_score REAL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
 
-    -- Milestones
-    CREATE TABLE IF NOT EXISTS milestones (
-      id TEXT PRIMARY KEY,
-      title TEXT NOT NULL,
-      date TEXT NOT NULL,
-      date_formatted TEXT NOT NULL,
-      iso_date TEXT NOT NULL,
-      type TEXT NOT NULL,
-      description TEXT NOT NULL,
-      is_conference INTEGER DEFAULT 0,
-      sort_order INTEGER NOT NULL
-    );
+      -- Paper Co-Authors
+      CREATE TABLE IF NOT EXISTS paper_authors (
+        id TEXT PRIMARY KEY,
+        paper_id TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        affiliation TEXT NOT NULL,
+        is_corresponding INTEGER DEFAULT 0,
+        is_presenting INTEGER DEFAULT 0,
+        author_order INTEGER NOT NULL
+      );
 
-    -- Fee Structures
-    CREATE TABLE IF NOT EXISTS fee_structures (
-      id TEXT PRIMARY KEY,
-      category TEXT NOT NULL,
-      code TEXT UNIQUE NOT NULL,
-      early_inr INTEGER NOT NULL,
-      regular_inr INTEGER NOT NULL,
-      description TEXT NOT NULL,
-      sort_order INTEGER NOT NULL
-    );
+      -- Registrations and Payments
+      CREATE TABLE IF NOT EXISTS registrations (
+        id TEXT PRIMARY KEY,
+        delegate_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        category_code TEXT NOT NULL,
+        category_name TEXT NOT NULL,
+        is_early_bird INTEGER DEFAULT 1,
+        base_fee INTEGER NOT NULL,
+        amount_paid INTEGER NOT NULL,
+        payment_status TEXT NOT NULL,
+        payment_mode TEXT,
+        phonepe_txn_id TEXT,
+        bank_ref_no TEXT,
+        paid_at TEXT,
+        receipt_number TEXT,
+        qr_payload TEXT,
+        payment_screenshot TEXT,
+        verification_note TEXT,
+        verified_by TEXT,
+        is_checked_in INTEGER DEFAULT 0,
+        checkin_timestamp TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
 
-    -- Audit Logs
-    CREATE TABLE IF NOT EXISTS audit_logs (
-      id TEXT PRIMARY KEY,
-      timestamp TEXT NOT NULL,
-      user_id TEXT NOT NULL,
-      user_name TEXT NOT NULL,
-      role TEXT NOT NULL,
-      action TEXT NOT NULL,
-      details TEXT,
-      ip_address TEXT
-    );
+      ALTER TABLE registrations ADD COLUMN IF NOT EXISTS payment_screenshot TEXT;
+      ALTER TABLE registrations ADD COLUMN IF NOT EXISTS verification_note TEXT;
+      ALTER TABLE registrations ADD COLUMN IF NOT EXISTS verified_by TEXT;
 
-    -- Performance Indexes
-    CREATE INDEX IF NOT EXISTS idx_papers_delegate ON papers(delegate_id);
-    CREATE INDEX IF NOT EXISTS idx_papers_track ON papers(track_id);
-    CREATE INDEX IF NOT EXISTS idx_papers_status ON papers(status);
-    CREATE INDEX IF NOT EXISTS idx_registrations_delegate ON registrations(delegate_id);
-    CREATE INDEX IF NOT EXISTS idx_registrations_status ON registrations(payment_status);
-    CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_logs(timestamp);
-  `;
+      -- Check-in Logs
+      CREATE TABLE IF NOT EXISTS checkin_logs (
+        id TEXT PRIMARY KEY,
+        registration_id TEXT NOT NULL REFERENCES registrations(id) ON DELETE CASCADE,
+        scanned_by TEXT NOT NULL,
+        scanned_at TEXT NOT NULL,
+        status TEXT NOT NULL,
+        raw_payload TEXT NOT NULL
+      );
 
-  try {
+      -- Announcements
+      CREATE TABLE IF NOT EXISTS announcements (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        content TEXT NOT NULL,
+        category TEXT NOT NULL,
+        date TEXT NOT NULL,
+        is_ticker INTEGER DEFAULT 0,
+        is_emergency INTEGER DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+
+      -- Milestones
+      CREATE TABLE IF NOT EXISTS milestones (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        date TEXT NOT NULL,
+        date_formatted TEXT NOT NULL,
+        iso_date TEXT NOT NULL,
+        type TEXT NOT NULL,
+        description TEXT NOT NULL,
+        is_conference INTEGER DEFAULT 0,
+        sort_order INTEGER NOT NULL
+      );
+
+      -- Fee Structures
+      CREATE TABLE IF NOT EXISTS fee_structures (
+        id TEXT PRIMARY KEY,
+        category TEXT NOT NULL,
+        code TEXT UNIQUE NOT NULL,
+        early_inr INTEGER NOT NULL,
+        regular_inr INTEGER NOT NULL,
+        description TEXT NOT NULL,
+        sort_order INTEGER NOT NULL
+      );
+
+      -- Audit Logs
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id TEXT PRIMARY KEY,
+        timestamp TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        user_name TEXT NOT NULL,
+        role TEXT NOT NULL,
+        action TEXT NOT NULL,
+        details TEXT,
+        ip_address TEXT
+      );
+
+      -- Site & CMS Settings (Registration controls, Bank/UPI, Notices, Certificate Config, Awards, AI toggles)
+      CREATE TABLE IF NOT EXISTS site_settings (
+        key TEXT PRIMARY KEY,
+        value_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      -- Sponsors
+      CREATE TABLE IF NOT EXISTS sponsors (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        tier TEXT,
+        logo_url TEXT,
+        website_url TEXT,
+        display_order INTEGER DEFAULT 1,
+        is_active INTEGER DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      -- Student Volunteers
+      CREATE TABLE IF NOT EXISTS volunteers (
+        id TEXT PRIMARY KEY,
+        full_name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        mobile TEXT NOT NULL,
+        roll_number TEXT NOT NULL,
+        photo_url TEXT,
+        course TEXT NOT NULL,
+        branch TEXT NOT NULL,
+        session TEXT,
+        section TEXT,
+        status TEXT NOT NULL,
+        assigned_permissions_json TEXT,
+        password TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      -- Issued Certificates Registry
+      CREATE TABLE IF NOT EXISTS issued_certificates (
+        id TEXT PRIMARY KEY,
+        recipient_name TEXT NOT NULL,
+        recipient_email TEXT,
+        category TEXT NOT NULL,
+        institution TEXT NOT NULL,
+        reference_id TEXT,
+        issue_date TEXT NOT NULL,
+        verification_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      -- Rate-limit counters (per IP + endpoint window)
+      CREATE TABLE IF NOT EXISTS rate_limits (
+        id TEXT PRIMARY KEY,
+        key TEXT NOT NULL,
+        window_start BIGINT NOT NULL,
+        count INTEGER DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        UNIQUE(key, window_start)
+      );
+      CREATE INDEX IF NOT EXISTS idx_rate_limits_key_window ON rate_limits(key, window_start);
+
+      -- Performance Indexes
+      CREATE INDEX IF NOT EXISTS idx_users_email_lower ON users (LOWER(email));
+      CREATE INDEX IF NOT EXISTS idx_papers_delegate ON papers(delegate_id);
+      CREATE INDEX IF NOT EXISTS idx_papers_track ON papers(track_id);
+      CREATE INDEX IF NOT EXISTS idx_papers_status ON papers(status);
+      CREATE INDEX IF NOT EXISTS idx_registrations_delegate ON registrations(delegate_id);
+      CREATE INDEX IF NOT EXISTS idx_registrations_status ON registrations(payment_status);
+      CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_logs(timestamp);
+      CREATE INDEX IF NOT EXISTS idx_sponsors_order ON sponsors(display_order);
+      CREATE INDEX IF NOT EXISTS idx_volunteers_status ON volunteers(status);
+      CREATE INDEX IF NOT EXISTS idx_volunteers_email_lower ON volunteers(LOWER(email));
+      CREATE INDEX IF NOT EXISTS idx_certs_ref ON issued_certificates(reference_id);
+    `;
+
     const client = await pool.connect();
-    await client.query(schema);
-    client.release();
+    try {
+      await client.query(schema);
+    } finally {
+      client.release();
+    }
     console.log('[DB] PostgreSQL tables and indexes successfully initialized.');
+
     await seedPostgresDatabase(pool);
 
-    // Initialize Email Center tables
     const { createEmailTables } = await import('./emailDb');
     await createEmailTables(pool);
-  } catch (error) {
+  })().catch((error) => {
+    initPromise = null;
     console.error('[DB] Error initializing PostgreSQL database:', error);
-  }
+    throw error;
+  });
+
+  return initPromise;
 }

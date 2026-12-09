@@ -1,18 +1,18 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { MessageSquare, X, Send, Bot, User, ThumbsUp, ThumbsDown, Trash2, ExternalLink, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
+import { MessageSquare, X, Send, Bot, ThumbsUp, ThumbsDown, Trash2, ExternalLink, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
 import { AiService, ChatMessage } from '@/services/ai.service';
 import { STORE_KEYS } from '@/config/store-keys';
 import { StorageService } from '@/services/storage.service';
 import Link from 'next/link';
 
 const QUICK_CHIPS = [
-  "Registration fees?",
-  "Important dates?",
-  "List technical tracks",
-  "Abstract word limit?",
-  "Venue & contact?"
+  'Registration fees?',
+  'Important dates?',
+  'List technical tracks',
+  'Abstract word limit?',
+  'Venue & contact?',
 ];
 
 export const ChatWidget: React.FC = () => {
@@ -36,39 +36,34 @@ export const ChatWidget: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // Load chat history from localStorage
   useEffect(() => {
     const history = StorageService.get<ChatMessage[]>(STORE_KEYS.AI_CHAT_HISTORY, []);
     if (history.length > 0) {
       setMessages(history);
     } else {
-      // Welcome message
       setMessages([
         {
           id: 'welcome',
           sender: 'bot',
           text: 'Hello! Welcome to ETIMS 2027. How can I help you today?',
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
       ]);
     }
   }, []);
 
-  // Save chat history to localStorage
   useEffect(() => {
     if (messages.length > 0) {
       StorageService.set(STORE_KEYS.AI_CHAT_HISTORY, messages);
     }
   }, [messages]);
 
-  // Auto-scroll to bottom
   useEffect(() => {
     if (isOpen) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, isTyping, isOpen]);
 
-  // Handle escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
@@ -85,7 +80,7 @@ export const ChatWidget: React.FC = () => {
 
     const now = Date.now();
     if (textToSend.toLowerCase() === lastQueryRef.current.text.toLowerCase() && now - lastQueryRef.current.time < 2500) {
-      return; // prevent duplicate rapid-fire sends
+      return;
     }
     lastQueryRef.current = { text: textToSend, time: now };
 
@@ -93,10 +88,10 @@ export const ChatWidget: React.FC = () => {
       id: `usr-${Date.now()}`,
       sender: 'user',
       text: textToSend,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
-    setMessages(prev => [...prev, userMsg]);
+    setMessages((prev) => [...prev, userMsg]);
     if (!queryText) setInputText('');
     setIsTyping(true);
 
@@ -108,9 +103,9 @@ export const ChatWidget: React.FC = () => {
         text: result.text,
         sourceUrl: result.sourceUrl,
         sourceLabel: result.sourceLabel,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
-      setMessages(prev => [...prev, botMsg]);
+      setMessages((prev) => [...prev, botMsg]);
 
       if (voiceReplyOn && typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
@@ -120,7 +115,11 @@ export const ChatWidget: React.FC = () => {
         utterance.lang = speechLang === 'hi' ? 'hi-IN' : 'en-IN';
 
         const voices = window.speechSynthesis.getVoices();
-        const matchedVoice = voices.find(v => speechLang === 'hi' ? v.lang.toLowerCase().startsWith('hi') : (v.lang.toLowerCase().includes('en') || v.lang.toLowerCase().includes('in')));
+        const matchedVoice = voices.find((v) =>
+          speechLang === 'hi'
+            ? v.lang.toLowerCase().startsWith('hi')
+            : v.lang.toLowerCase().includes('en') || v.lang.toLowerCase().includes('in')
+        );
         if (matchedVoice) {
           utterance.voice = matchedVoice;
         }
@@ -128,14 +127,14 @@ export const ChatWidget: React.FC = () => {
         window.speechSynthesis.speak(utterance);
       }
     } catch {
-      setMessages(prev => [
+      setMessages((prev) => [
         ...prev,
         {
           id: `bot-err-${Date.now()}`,
           sender: 'bot',
           text: 'An error occurred while retrieving brochure information. Please contact Dr. Atif Hussain directly.',
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
       ]);
     } finally {
       setIsTyping(false);
@@ -150,15 +149,15 @@ export const ChatWidget: React.FC = () => {
       id: 'welcome',
       sender: 'bot',
       text: 'Hello! Welcome to ETIMS 2027. How can I help you today?',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
     setMessages([welcome]);
     StorageService.remove(STORE_KEYS.AI_CHAT_HISTORY);
   };
 
   const handleFeedback = (id: string, fb: 'like' | 'dislike') => {
-    setMessages(prev =>
-      prev.map(m => (m.id === id ? { ...m, feedback: m.feedback === fb ? undefined : fb } : m))
+    setMessages((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, feedback: m.feedback === fb ? undefined : fb } : m))
     );
   };
 
@@ -166,32 +165,30 @@ export const ChatWidget: React.FC = () => {
 
   return (
     <div style={{ position: 'fixed', bottom: '20px', right: '20px', zIndex: 9999, pointerEvents: 'auto' }}>
-      {/* Floating Chat Launcher Button */}
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button
           type="button"
           onClick={() => setIsOpen(!isOpen)}
-          aria-label={isOpen ? "Close AI Assistant" : "Open ETIMS 2027 AI Assistant"}
+          aria-label={isOpen ? 'Close AI Assistant' : 'Open ETIMS 2027 AI Assistant'}
           style={{
             width: '56px',
             height: '56px',
             borderRadius: '50%',
-            backgroundColor: 'var(--blue-600)',
+            background: 'linear-gradient(135deg, #F472B6, #BE185D)',
             color: '#FFFFFF',
-            border: 'none',
-            boxShadow: '0 8px 24px rgba(29, 78, 216, 0.4)',
+            border: '2px solid rgba(251, 191, 36, 0.7)',
+            boxShadow: '0 10px 26px rgba(190, 24, 93, 0.38)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
-            transition: 'transform 0.2s ease, background 0.2s ease'
+            transition: 'transform 0.2s ease, box-shadow 0.2s ease',
           }}
         >
           {isOpen ? <X size={24} /> : <MessageSquare size={24} />}
         </button>
       </div>
 
-      {/* Chatbot Window Panel */}
       {isOpen && (
         <div
           role="dialog"
@@ -199,82 +196,83 @@ export const ChatWidget: React.FC = () => {
           aria-modal="true"
           style={{
             position: 'fixed',
-            bottom: '9.5rem',
+            bottom: '5.5rem',
             right: '1.25rem',
             width: '380px',
             maxWidth: 'calc(100vw - 2.5rem)',
             height: '520px',
-            maxHeight: 'calc(100vh - 12rem)',
+            maxHeight: 'calc(100vh - 8rem)',
             backgroundColor: 'var(--surface)',
             borderRadius: 'var(--radius-xl)',
-            boxShadow: '0 12px 40px rgba(11, 31, 58, 0.25)',
-            border: '1px solid var(--border)',
+            boxShadow: 'var(--shadow-xl)',
+            border: '1px solid var(--border-strong)',
             display: 'flex',
             flexDirection: 'column',
             zIndex: 1045,
-            overflow: 'hidden'
+            overflow: 'hidden',
           }}
         >
           {/* Header */}
           <div
             style={{
-              backgroundColor: 'var(--navy-900)',
+              background: 'linear-gradient(135deg, #BE185D 0%, #7A1F3D 100%)',
               color: '#FFFFFF',
               padding: '1rem 1.25rem',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between'
+              justifyContent: 'space-between',
+              borderBottom: '2px solid rgba(251, 191, 36, 0.6)',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
               <div
                 style={{
-                  width: '32px',
-                  height: '32px',
+                  width: '34px',
+                  height: '34px',
                   borderRadius: '50%',
-                  backgroundColor: 'var(--blue-600)',
+                  backgroundColor: 'rgba(255, 255, 255, 0.16)',
+                  border: '1px solid rgba(251, 191, 36, 0.5)',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center'
+                  justifyContent: 'center',
                 }}
               >
                 <Bot size={18} color="#FFFFFF" />
               </div>
-               <div>
-                <h3 style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#FFFFFF', margin: 0 }}>
+              <div>
+                <h3 style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#FFFFFF', margin: 0, fontFamily: 'var(--font-sans)' }}>
                   ETIMS 2027 AI Assistant
                 </h3>
-                <span style={{ fontSize: '0.6875rem', color: 'var(--amber-500)', fontWeight: 600 }}>
+                <span style={{ fontSize: '0.6875rem', color: '#FDE68A', fontWeight: 600, fontFamily: 'var(--font-sans)' }}>
                   Live RAG-Grounded · ETIMS 2027
                 </span>
               </div>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
-              {/* Language Selector Toggle */}
               <button
                 type="button"
                 onClick={() => setSpeechLang(speechLang === 'en' ? 'hi' : 'en')}
                 title="Switch Language (EN / HI)"
                 style={{
-                  background: 'rgba(255, 255, 255, 0.1)',
-                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                  background: 'rgba(255, 255, 255, 0.14)',
+                  border: '1px solid rgba(255, 255, 255, 0.28)',
                   borderRadius: 'var(--radius-pill)',
                   padding: '0.15rem 0.5rem',
                   fontSize: '0.7rem',
                   fontWeight: 800,
                   color: '#FFFFFF',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
                 }}
               >
-                {speechLang === 'en' ? 'EN 🌐' : 'हिंदी 🌐'}
+                {speechLang === 'en' ? 'EN' : 'हिंदी'}
               </button>
 
               <button
                 type="button"
                 onClick={() => setVoiceReplyOn(!voiceReplyOn)}
-                title={voiceReplyOn ? "Voice Reply ON (Click to mute)" : "Voice Reply OFF (Click to unmute)"}
-                style={{ background: 'none', border: 'none', color: voiceReplyOn ? '#60A5FA' : '#94A3B8', cursor: 'pointer', padding: '0.25rem' }}
+                title={voiceReplyOn ? 'Voice Reply ON (Click to mute)' : 'Voice Reply OFF (Click to unmute)'}
+                style={{ background: 'none', border: 'none', color: voiceReplyOn ? '#FDE68A' : 'rgba(255,255,255,0.6)', cursor: 'pointer', padding: '0.25rem' }}
               >
                 {voiceReplyOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
               </button>
@@ -282,7 +280,7 @@ export const ChatWidget: React.FC = () => {
                 type="button"
                 onClick={clearChat}
                 title="Clear conversation"
-                style={{ background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer', padding: '0.25rem' }}
+                style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.75)', cursor: 'pointer', padding: '0.25rem' }}
               >
                 <Trash2 size={16} />
               </button>
@@ -300,13 +298,13 @@ export const ChatWidget: React.FC = () => {
           {/* Quick Query Chips */}
           <div
             style={{
-              padding: '0.5rem 0.75rem',
+              padding: '0.55rem 0.75rem',
               backgroundColor: 'var(--surface-alt)',
               borderBottom: '1px solid var(--border)',
               display: 'flex',
               gap: '0.375rem',
               overflowX: 'auto',
-              whiteSpace: 'nowrap'
+              whiteSpace: 'nowrap',
             }}
           >
             {QUICK_CHIPS.map((chip, idx) => (
@@ -316,14 +314,15 @@ export const ChatWidget: React.FC = () => {
                 onClick={() => handleSend(chip)}
                 style={{
                   backgroundColor: 'var(--surface)',
-                  border: '1px solid var(--border)',
+                  border: '1px solid var(--border-strong)',
                   borderRadius: 'var(--radius-pill)',
                   padding: '0.25rem 0.65rem',
                   fontSize: '0.75rem',
-                  fontWeight: 500,
-                  color: 'var(--navy-900)',
+                  fontWeight: 600,
+                  fontFamily: 'var(--font-sans)',
+                  color: 'var(--burgundy)',
                   cursor: 'pointer',
-                  flexShrink: 0
+                  flexShrink: 0,
                 }}
               >
                 {chip}
@@ -331,7 +330,7 @@ export const ChatWidget: React.FC = () => {
             ))}
           </div>
 
-          {/* Message History Region */}
+          {/* Message History */}
           <div
             aria-live="polite"
             style={{
@@ -341,16 +340,16 @@ export const ChatWidget: React.FC = () => {
               display: 'flex',
               flexDirection: 'column',
               gap: '0.875rem',
-              backgroundColor: '#FAFAFA'
+              backgroundColor: 'var(--bg)',
             }}
           >
-            {messages.map(msg => (
+            {messages.map((msg) => (
               <div
                 key={msg.id}
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
-                  alignItems: msg.sender === 'user' ? 'flex-end' : 'flex-start'
+                  alignItems: msg.sender === 'user' ? 'flex-end' : 'flex-start',
                 }}
               >
                 <div
@@ -360,16 +359,18 @@ export const ChatWidget: React.FC = () => {
                     borderRadius: 'var(--radius-lg)',
                     fontSize: '0.875rem',
                     lineHeight: 1.5,
-                    backgroundColor: msg.sender === 'user' ? 'var(--blue-600)' : 'var(--surface)',
+                    fontFamily: 'var(--font-sans)',
+                    background: msg.sender === 'user'
+                      ? 'linear-gradient(135deg, #F472B6, #BE185D)'
+                      : 'var(--surface)',
                     color: msg.sender === 'user' ? '#FFFFFF' : 'var(--text)',
-                    boxShadow: msg.sender === 'user' ? 'none' : 'var(--shadow-sm)',
+                    boxShadow: 'var(--shadow-sm)',
                     border: msg.sender === 'user' ? 'none' : '1px solid var(--border)',
-                    whiteSpace: 'pre-line'
+                    whiteSpace: 'pre-line',
                   }}
                 >
                   {msg.text}
 
-                  {/* Clickable Source Citation Link */}
                   {msg.sourceUrl && (
                     <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid var(--border)', fontSize: '0.75rem' }}>
                       <Link
@@ -379,9 +380,9 @@ export const ChatWidget: React.FC = () => {
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '0.25rem',
-                          color: 'var(--blue-600)',
-                          fontWeight: 600,
-                          textDecoration: 'none'
+                          color: 'var(--info-blue)',
+                          fontWeight: 700,
+                          textDecoration: 'none',
                         }}
                       >
                         <ExternalLink size={12} />
@@ -399,7 +400,7 @@ export const ChatWidget: React.FC = () => {
                     fontSize: '0.6875rem',
                     color: 'var(--muted)',
                     marginTop: '0.25rem',
-                    padding: '0 0.25rem'
+                    padding: '0 0.25rem',
                   }}
                 >
                   <span>{msg.timestamp}</span>
@@ -413,7 +414,7 @@ export const ChatWidget: React.FC = () => {
                           border: 'none',
                           cursor: 'pointer',
                           color: msg.feedback === 'like' ? 'var(--green-600)' : 'var(--muted)',
-                          padding: '0.1rem'
+                          padding: '0.1rem',
                         }}
                       >
                         <ThumbsUp size={12} />
@@ -426,7 +427,7 @@ export const ChatWidget: React.FC = () => {
                           border: 'none',
                           cursor: 'pointer',
                           color: msg.feedback === 'dislike' ? 'var(--red-600)' : 'var(--muted)',
-                          padding: '0.1rem'
+                          padding: '0.1rem',
                         }}
                       >
                         <ThumbsDown size={12} />
@@ -439,9 +440,9 @@ export const ChatWidget: React.FC = () => {
 
             {isTyping && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', padding: '0.5rem' }}>
-                <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--blue-600)', animation: 'bounce 1s infinite' }} />
-                <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--blue-600)', animation: 'bounce 1s infinite 0.2s' }} />
-                <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--blue-600)', animation: 'bounce 1s infinite 0.4s' }} />
+                <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--brand-rose)', animation: 'bounce 1s infinite' }} />
+                <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--brand-rose)', animation: 'bounce 1s infinite 0.2s' }} />
+                <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--brand-rose)', animation: 'bounce 1s infinite 0.4s' }} />
               </div>
             )}
 
@@ -450,7 +451,7 @@ export const ChatWidget: React.FC = () => {
 
           {/* Input Footer */}
           <form
-            onSubmit={e => {
+            onSubmit={(e) => {
               e.preventDefault();
               handleSend();
             }}
@@ -460,23 +461,25 @@ export const ChatWidget: React.FC = () => {
               borderTop: '1px solid var(--border)',
               display: 'flex',
               gap: '0.5rem',
-              alignItems: 'center'
+              alignItems: 'center',
             }}
           >
             <input
               type="text"
               value={inputText}
-              onChange={e => setInputText(e.target.value)}
-              placeholder={isListening ? "Listening... Speak now..." : (speechLang === 'hi' ? "ETIMS 2027 के बारे में पूछें..." : "Ask anything about ETIMS 2027...")}
+              onChange={(e) => setInputText(e.target.value)}
+              placeholder={isListening ? 'Listening... Speak now...' : speechLang === 'hi' ? 'ETIMS 2027 के बारे में पूछें...' : 'Ask anything about ETIMS 2027...'}
               aria-label="Message to ETIMS 2027 Assistant"
               style={{
                 flex: 1,
                 padding: '0.5rem 0.85rem',
                 fontSize: '0.875rem',
-                border: isListening ? '2px solid var(--blue-600)' : '1px solid var(--border)',
+                fontFamily: 'var(--font-sans)',
+                color: 'var(--text)',
+                border: isListening ? '2px solid var(--brand-rose)' : '1px solid var(--border-strong)',
                 borderRadius: 'var(--radius-pill)',
                 outline: 'none',
-                backgroundColor: isListening ? 'var(--blue-50)' : 'var(--surface)'
+                backgroundColor: isListening ? 'var(--brand-rose-soft)' : 'var(--bg)',
               }}
             />
             <button
@@ -553,18 +556,18 @@ export const ChatWidget: React.FC = () => {
                   setInputText('');
                 }
               }}
-              title={isListening ? "Listening... Click to stop" : "Voice input (Speak your query in EN or HI)"}
+              title={isListening ? 'Listening... Click to stop' : 'Voice input (Speak your query in EN or HI)'}
               style={{
                 width: '36px',
                 height: '36px',
                 borderRadius: '50%',
                 backgroundColor: isListening ? 'var(--red-500)' : 'var(--surface-alt)',
-                color: isListening ? '#FFFFFF' : 'var(--navy-900)',
+                color: isListening ? '#FFFFFF' : 'var(--burgundy)',
                 border: '1px solid var(--border)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                cursor: 'pointer'
+                cursor: 'pointer',
               }}
             >
               {isListening ? <MicOff size={16} /> : <Mic size={16} />}
@@ -580,17 +583,17 @@ export const ChatWidget: React.FC = () => {
               }}
               title="Stop Speech & Reset"
               style={{
-                padding: '0.4rem 0.75rem',
+                padding: '0.4rem 0.72rem',
                 backgroundColor: 'var(--red-50)',
                 color: 'var(--red-600)',
-                border: '1px solid #FECACA',
+                border: '1px solid rgba(220, 38, 38, 0.25)',
                 borderRadius: 'var(--radius-pill)',
                 fontSize: '0.75rem',
-                fontWeight: 750,
-                cursor: 'pointer'
+                fontWeight: 700,
+                cursor: 'pointer',
               }}
             >
-              Stop ⏹
+              Stop
             </button>
             <button
               type="submit"
@@ -600,13 +603,13 @@ export const ChatWidget: React.FC = () => {
                 width: '36px',
                 height: '36px',
                 borderRadius: '50%',
-                backgroundColor: inputText.trim() && !isTyping ? 'var(--blue-600)' : 'var(--border)',
+                background: inputText.trim() && !isTyping ? 'linear-gradient(135deg, #F472B6, #BE185D)' : 'var(--border)',
                 color: '#FFFFFF',
                 border: 'none',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                cursor: inputText.trim() && !isTyping ? 'pointer' : 'default'
+                cursor: inputText.trim() && !isTyping ? 'pointer' : 'default',
               }}
             >
               <Send size={15} />

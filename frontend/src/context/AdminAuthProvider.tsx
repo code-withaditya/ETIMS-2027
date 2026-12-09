@@ -2,15 +2,18 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { AdminSession } from '@/types';
-import { AdminRole, ROLES } from '@/config/roles';
+import { AdminRole } from '@/config/roles';
 import { AuthService } from '@/services/auth.service';
+import { api } from '@/services/apiClient';
+import { STORE_KEYS } from '@/config/store-keys';
+import { StorageService } from '@/services/storage.service';
 
 interface AdminAuthContextType {
   session: AdminSession | null;
   role: AdminRole | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string, role?: AdminRole) => { success: boolean; error?: string };
+  login: (email: string, password: string, role?: AdminRole) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   refreshSession: () => void;
   canAccessRoute: (route: string) => boolean;
@@ -36,17 +39,45 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setIsLoading(false);
   }, []);
 
-  const login = (email: string, password: string, role?: AdminRole) => {
-    const res = AuthService.login(email, password, role);
-    if (res.success && res.session) {
-      setSession(res.session);
+  const login = async (email: string, password: string, role?: AdminRole) => {
+    try {
+      const backendRes = await api.post<{ success: boolean; token?: string; user?: any; message?: string }>(
+        '/auth/staff-login',
+        { email: email.trim(), password },
+      );
+
+      if (!backendRes?.success || !backendRes?.token || !backendRes?.user) {
+        return { success: false, error: backendRes?.message || 'Invalid email or password.' };
+      }
+
+      const mappedRole: AdminRole =
+        String(backendRes.user.role).toUpperCase() === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'CUSTOM_ADMIN';
+      const backendSession: AdminSession & { token?: string } = {
+        email: backendRes.user.email,
+        role: mappedRole,
+        name: backendRes.user.name || 'Staff Admin',
+        loginTime: Date.now(),
+        expiresAt: Date.now() + 8 * 60 * 60 * 1000,
+        isLocked: false,
+        token: backendRes.token,
+      };
+
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('etims.admin_jwt_token', backendRes.token);
+        StorageService.set(STORE_KEYS.ADMIN_SESSION, backendSession);
+      }
+      setSession(backendSession);
       return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Staff login failed.' };
     }
-    return { success: false, error: res.error };
   };
 
   const logout = () => {
     AuthService.logout();
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('etims.admin_jwt_token');
+    }
     setSession(null);
   };
 

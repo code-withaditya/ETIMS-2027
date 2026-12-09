@@ -1,5 +1,8 @@
 'use client';
 
+import { api } from './apiClient';
+import { CmsService } from './cms.service';
+
 export interface VolunteerApplication {
   id: string;
   fullName: string;
@@ -150,5 +153,71 @@ export const VolunteerService = {
     const list = VolunteerService.getAll();
     const found = list.find(v => v.email.toLowerCase() === email.toLowerCase() && v.password === pass && v.status === 'approved');
     return found || null;
-  }
+  },
+
+  async fetchAll(): Promise<VolunteerApplication[]> {
+    const res = await api.get<{ success: boolean; volunteers: VolunteerApplication[] }>('/volunteers');
+    const list = res.volunteers || [];
+    VolunteerService.save(list);
+    return list;
+  },
+
+  async fetchPublicApproved(): Promise<{ volunteers: VolunteerApplication[]; totalCount: number }> {
+    const res = await api.get<{ success: boolean; volunteers: VolunteerApplication[]; totalCount: number }>('/volunteers/approved');
+    return { volunteers: res.volunteers || [], totalCount: res.totalCount || 0 };
+  },
+
+  async fetchControls(): Promise<{ isOpen: boolean; maxLimit: number; closedMsg: string; limitMsg: string; totalCount?: number }> {
+    const { settings, counts } = await CmsService.fetchPublicSettings();
+    const vc = settings?.volunteer_controls || {};
+    return {
+      isOpen: vc.isOpen !== false,
+      maxLimit: Number(vc.maxLimit) || 100,
+      closedMsg: vc.closedMsg || 'Student volunteer registrations have been temporarily closed by the Admin.',
+      limitMsg: vc.limitMsg || 'Maximum volunteer registration capacity has been reached.',
+      totalCount: counts?.volunteers ?? 0,
+    };
+  },
+
+  async saveControlsRemote(controls: { isOpen: boolean; maxLimit: number; closedMsg: string; limitMsg: string }): Promise<void> {
+    VolunteerService.saveControls(controls);
+    await CmsService.saveSetting('volunteer_controls', controls);
+  },
+
+  async registerRemote(
+    data: Omit<VolunteerApplication, 'id' | 'status' | 'assignedPermissions' | 'password' | 'createdAt'>
+  ): Promise<VolunteerApplication> {
+    const res = await api.post<{ success: boolean; volunteer: VolunteerApplication }>('/volunteers/register', data);
+    const list = VolunteerService.getAll();
+    VolunteerService.save([res.volunteer, ...list.filter((v) => v.id !== res.volunteer.id)]);
+    return res.volunteer;
+  },
+
+  async approveRemote(id: string, permissions: string[], customPassword?: string): Promise<VolunteerApplication> {
+    const res = await api.patch<{ success: boolean; volunteer: VolunteerApplication }>(`/volunteers/${id}/approve`, {
+      permissions,
+      password: customPassword,
+    });
+    const list = VolunteerService.getAll().map((v) => (v.id === id ? res.volunteer : v));
+    VolunteerService.save(list);
+    return res.volunteer;
+  },
+
+  async rejectRemote(id: string): Promise<void> {
+    await api.patch(`/volunteers/${id}/reject`, {});
+    const list = VolunteerService.getAll().map((v) => (v.id === id ? { ...v, status: 'rejected' as const } : v));
+    VolunteerService.save(list);
+  },
+
+  async loginRemote(email: string, pass: string): Promise<VolunteerApplication | null> {
+    try {
+      const res = await api.post<{ success: boolean; volunteer?: VolunteerApplication }>('/volunteers/login', {
+        email,
+        password: pass,
+      });
+      return res.volunteer || null;
+    } catch {
+      return null;
+    }
+  },
 };

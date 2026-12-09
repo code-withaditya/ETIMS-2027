@@ -57,16 +57,16 @@ export default function TracksPage() {
   });
 
   return (
-    <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg, #F8FAFC)' }}>
+    <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg)' }}>
       <div className="container-custom">
         
         {/* Header Block */}
         <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
           <div style={{ 
             display: 'inline-block',
-            background: 'var(--surface-alt, #F1F5F9)', 
-            color: 'var(--navy-900, #0B1F3A)', 
-            border: '1px solid var(--border, #E2E8F0)', 
+            background: 'var(--surface-alt)', 
+            color: 'var(--burgundy)', 
+            border: '1px solid var(--border)', 
             padding: '0.25rem 1rem', 
             borderRadius: '50px', 
             fontSize: '0.8rem', 
@@ -79,18 +79,18 @@ export default function TracksPage() {
             TECHNICAL DOMAINS
           </div>
           
-          <h1 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: 'clamp(2.5rem, 4vw, 3.5rem)', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
+          <h1 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: 'clamp(2.5rem, 4vw, 3.5rem)', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
             Conference Tracks & Subthemes
           </h1>
           
-          <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.2rem', color: 'var(--muted, #475569)', maxWidth: '800px', margin: '0 auto 1.5rem auto', fontStyle: 'italic', lineHeight: 1.5 }}>
+          <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.2rem', color: 'var(--muted)', maxWidth: '800px', margin: '0 auto 1.5rem auto', fontStyle: 'italic', lineHeight: 1.5 }}>
             ETIMS 2027 invites original, unpublished research papers across eight tracks. Related multidisciplinary contributions are also welcome.
           </p>
         </div>
 
         {/* Search Bar */}
         <div style={{ maxWidth: '620px', margin: '0 auto 3.5rem auto', position: 'relative' }}>
-          <Search size={18} style={{ position: 'absolute', left: '1.25rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--muted, #475569)' }} />
+          <Search size={18} style={{ position: 'absolute', left: '1.25rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)' }} />
           <input
             type="text"
             placeholder="Search tracks, subthemes, keywords (e.g., AI, VLSI, Smart Grid, ESG)..."
@@ -100,9 +100,9 @@ export default function TracksPage() {
               width: '100%',
               padding: '0.9rem 1.25rem 0.9rem 3.25rem',
               borderRadius: '50px',
-              border: '1px solid var(--border, #E2E8F0)',
-              backgroundColor: 'var(--surface, #FFFFFF)',
-              color: 'var(--text, #0F172A)',
+              border: '1px solid var(--border)',
+              backgroundColor: 'var(--surface)',
+              color: 'var(--text)',
               fontSize: '0.95rem',
               fontFamily: '"Plus Jakarta Sans", sans-serif',
               boxShadow: '0 4px 20px rgba(0,0,0,0.04)',
@@ -117,13 +117,13 @@ export default function TracksPage() {
                 right: '1rem',
                 top: '50%',
                 transform: 'translateY(-50%)',
-                background: 'var(--surface-alt, #F1F5F9)',
+                background: 'var(--surface-alt)',
                 border: 'none',
                 borderRadius: '50px',
                 padding: '0.25rem 0.75rem',
                 fontSize: '0.75rem',
                 fontWeight: 600,
-                color: 'var(--muted, #475569)',
+                color: 'var(--muted)',
                 cursor: 'pointer',
                 fontFamily: '"Plus Jakarta Sans", sans-serif'
               }}
@@ -135,18 +135,18 @@ export default function TracksPage() {
 
         {/* 2-Column Track Cards Grid */}
         {filteredTracks.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '4rem 1rem', background: 'var(--surface, #FFFFFF)', border: '1px solid var(--border, #E2E8F0)', borderRadius: '20px', maxWidth: '600px', margin: '0 auto', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
-            <h3 style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '1.5rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.5rem' }}>
+          <div style={{ textAlign: 'center', padding: '4rem 1rem', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '20px', maxWidth: '600px', margin: '0 auto', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
+            <h3 style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '1.5rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.5rem' }}>
               No matching tracks found
             </h3>
-            <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1rem', color: 'var(--muted, #475569)', marginBottom: '1.5rem' }}>
+            <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1rem', color: 'var(--muted)', marginBottom: '1.5rem' }}>
               No tracks or subthemes match &quot;{searchTerm}&quot;. Try adjusting your search query or clear the search to view all tracks.
             </p>
             <button
               onClick={() => setSearchTerm('')}
               style={{
-                background: '#F59E0B',
-                color: '#0F172A',
+                background: 'linear-gradient(135deg, #F472B6, #BE185D)',
+                color: '#FFFFFF',
                 border: 'none',
                 padding: '0.75rem 1.75rem',
                 borderRadius: '50px',
@@ -154,7 +154,7 @@ export default function TracksPage() {
                 fontSize: '0.875rem',
                 cursor: 'pointer',
                 fontFamily: '"Plus Jakarta Sans", sans-serif',
-                boxShadow: '0 4px 15px rgba(245, 158, 11, 0.3)'
+                boxShadow: '0 4px 15px rgba(190, 24, 93, 0.25)'
               }}
             >
               Clear Search
@@ -166,47 +166,32 @@ export default function TracksPage() {
               const detail = trackDetails[track.id] || { image: '/track/t1-cs-ai.png', countLabel: `${track.topics.length} official topics` };
               return (
                 <div key={track.id} id={track.id} className="col-lg-6">
-                  <div style={{ 
-                    background: 'var(--surface, #FFFFFF)', 
-                    border: '1px solid var(--border, #E2E8F0)', 
+                  <div className="live-card" style={{ 
                     borderRadius: '20px', 
                     overflow: 'hidden', 
                     height: '100%', 
                     display: 'flex', 
-                    flexDirection: 'column', 
-                    boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
-                    transition: 'transform 0.2s ease, box-shadow 0.2s ease'
+                    flexDirection: 'column',
                   }}>
                     
                     {/* Track Image Banner */}
-                    <div style={{ width: '100%', height: '180px', position: 'relative', backgroundColor: '#0B1F3A', overflow: 'hidden' }}>
+                    <div style={{ width: '100%', height: '180px', position: 'relative', backgroundColor: 'var(--surface-alt)', overflow: 'hidden' }}>
                       <Image 
                         src={detail.image} 
                         alt={track.title} 
                         fill 
-                        style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', opacity: 0.9 }} 
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', opacity: 0.92 }} 
                         onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
                       />
-                      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(11,31,58,0.85) 0%, rgba(11,31,58,0.2) 60%, transparent 100%)' }} />
+                      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(122, 31, 61, 0.88) 0%, rgba(122, 31, 61, 0.22) 60%, transparent 100%)' }} />
                       
                       {/* Floating Pill & Copy Button */}
                       <div style={{ position: 'absolute', bottom: '1rem', left: '1.25rem', right: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', zIndex: 2 }}>
-                        <div>
-                          <span style={{ 
-                            display: 'inline-block',
-                            background: '#F59E0B', 
-                            color: '#0F172A', 
-                            padding: '0.2rem 0.75rem', 
-                            borderRadius: '50px', 
-                            fontSize: '0.75rem', 
-                            fontWeight: 800, 
-                            fontFamily: '"Plus Jakarta Sans", sans-serif',
-                            letterSpacing: '0.05em',
-                            marginBottom: '0.3rem'
-                          }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                          <span className="track-badge-circle" style={{ width: '38px', height: '38px', fontSize: '0.82rem', border: '1.5px solid rgba(251, 191, 36, 0.7)' }}>
                             {track.code.replace('TRACK ', '')}
                           </span>
-                          <div style={{ fontSize: '0.75rem', color: '#E2E8F0', fontFamily: '"Plus Jakarta Sans", sans-serif', fontWeight: 600 }}>
+                          <div style={{ fontSize: '0.78rem', color: '#FDF2F8', fontFamily: 'var(--font-sans)', fontWeight: 700 }}>
                             {track.department}
                           </div>
                         </div>
@@ -221,13 +206,13 @@ export default function TracksPage() {
                             gap: '0.35rem',
                             padding: '0.35rem 0.65rem',
                             borderRadius: 'var(--radius-md, 8px)',
-                            backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                            backgroundColor: 'rgba(255, 255, 255, 0.94)',
                             border: 'none',
                             fontSize: '0.75rem',
-                            color: '#0F172A',
+                            color: '#1F1A1C',
                             cursor: 'pointer',
-                            fontWeight: 600,
-                            fontFamily: '"Plus Jakarta Sans", sans-serif'
+                            fontWeight: 700,
+                            fontFamily: 'var(--font-sans)'
                           }}
                         >
                           {copiedTrack === track.id ? (
@@ -250,44 +235,33 @@ export default function TracksPage() {
                       
                       {/* Title with Icon */}
                       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.875rem', marginBottom: '0.75rem' }}>
-                        <div style={{ 
-                          width: '40px', 
-                          height: '40px', 
-                          borderRadius: '12px', 
-                          background: 'rgba(245, 158, 11, 0.15)', 
-                          color: '#D97706', 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          justifyContent: 'center',
-                          flexShrink: 0,
-                          marginTop: '0.1rem'
-                        }}>
+                        <div className="icon-tile icon-tile-rose" style={{ marginTop: '0.1rem' }}>
                           {getIcon(track.icon)}
                         </div>
-                        <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.4rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', lineHeight: 1.25, margin: 0 }}>
+                        <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.35rem', fontWeight: 700, color: 'var(--burgundy)', lineHeight: 1.25, margin: 0 }}>
                           {track.title}
                         </h3>
                       </div>
 
-                      <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.95rem', color: 'var(--muted, #475569)', lineHeight: 1.6, marginBottom: '1.5rem' }}>
+                      <p style={{ fontFamily: 'var(--font-body)', fontSize: '0.96rem', color: 'var(--muted)', lineHeight: 1.6, marginBottom: '1.5rem' }}>
                         {track.description}
                       </p>
 
                       {/* Scope & Topics List */}
                       <div style={{ marginBottom: '1.75rem', flex: 1 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#D97706', fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--accent-gold)', fontFamily: 'var(--font-sans)' }}>
                             SCOPE & SUBTHEMES:
                           </span>
-                          <span className="tabular-nums" style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--muted, #475569)', backgroundColor: 'var(--surface-alt, #F1F5F9)', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
+                          <span className="tabular-nums" style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--burgundy)', backgroundColor: 'var(--surface-alt)', padding: '0.15rem 0.55rem', borderRadius: '999px' }}>
                             {detail.countLabel}
                           </span>
                         </div>
 
-                        <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.875rem', color: 'var(--text, #0F172A)' }}>
+                        <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.9rem', color: 'var(--text)' }}>
                           {track.topics.map((tp, idx) => (
-                            <li key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.625rem', fontFamily: '"Newsreader", Georgia, serif' }}>
-                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#D97706', marginTop: '0.45rem', flexShrink: 0 }} />
+                            <li key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.625rem', fontFamily: 'var(--font-body)' }}>
+                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--brand-rose)', marginTop: '0.45rem', flexShrink: 0 }} />
                               <span style={{ lineHeight: 1.5 }}>{tp}</span>
                             </li>
                           ))}
@@ -295,27 +269,15 @@ export default function TracksPage() {
                       </div>
 
                       {/* Card Footer */}
-                      <div style={{ borderTop: '1px solid var(--border, #E2E8F0)', paddingTop: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-                        <span className="tabular-nums" style={{ fontSize: '0.775rem', color: '#D97706', fontWeight: 700, fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
+                      <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                        <span className="tabular-nums" style={{ fontSize: '0.775rem', color: 'var(--accent-gold)', fontWeight: 700, fontFamily: 'var(--font-sans)' }}>
                           Submissions Open · ETIMS 2027
                         </span>
 
                         <Link
                           href={`/participant/submit-paper?track=${track.id}`}
-                          style={{
-                            background: '#0B1F3A',
-                            color: '#FFFFFF',
-                            padding: '0.5rem 1.1rem',
-                            borderRadius: '50px',
-                            fontWeight: 700,
-                            fontSize: '0.825rem',
-                            textDecoration: 'none',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.4rem',
-                            fontFamily: '"Plus Jakarta Sans", sans-serif',
-                            transition: 'background 0.2s ease'
-                          }}
+                          className="btn-primary"
+                          style={{ padding: '0.5rem 1.15rem', fontSize: '0.825rem' }}
                         >
                           <span>Submit to {track.id}</span>
                           <ArrowRight size={14} />

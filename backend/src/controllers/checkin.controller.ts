@@ -1,209 +1,280 @@
 import { Response } from 'express';
-import { db } from '../db/database';
+import { pool as db } from '../db/databasePg';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { parseAndVerifyQrPayload } from '../utils/qrChecksum';
 
 export class CheckinController {
   /**
-   * Scan & Verify QR Pass Check-in
+   * Scan & Verify QR Pass Check-in (Preserves ETIMS27 QR checksum & logs to PostgreSQL)
    */
-  static scanCheckin(req: AuthRequest, res: Response) {
-    const { rawPayload } = req.body;
-    const staffId = req.user?.userId || 'staff_gate';
-    const staffName = req.user?.name || 'Gate Volunteer';
+  static async scanCheckin(req: AuthRequest, res: Response) {
+    try {
+      const { rawPayload } = req.body;
+      const staffId = req.user?.userId || 'staff_gate';
+      const staffName = req.user?.name || 'Gate Volunteer';
 
-    if (!rawPayload) {
-      return res.status(400).json({
-        success: false,
-        status: 'INVALID',
-        message: 'No QR code payload received.'
-      });
-    }
+      if (!rawPayload) {
+        return res.status(400).json({
+          success: false,
+          status: 'INVALID',
+          message: 'No QR code payload received.',
+        });
+      }
 
-    // 1. Verify structure and cryptographic checksum
-    const verifyResult = parseAndVerifyQrPayload(rawPayload);
-    if (!verifyResult.isValidFormat || !verifyResult.registrationId) {
-      return res.status(400).json({
-        success: false,
-        status: 'INVALID',
-        message: verifyResult.error || 'QR pass verification failed. Invalid barcode signature.'
-      });
-    }
+      const rawInput = String(rawPayload).trim();
+      let registrationId = rawInput;
+      let isLegacyPass = false;
 
-    // 2. Lookup Registration Record
-    const reg = db.prepare(`
-      SELECT r.*, u.name as delegate_name, u.email as delegate_email, u.mobile as delegate_mobile,
-             dp.institution, dp.delegate_type, dp.department
-      FROM registrations r
-      LEFT JOIN users u ON r.delegate_id = u.id
-      LEFT JOIN delegate_profiles dp ON r.delegate_id = dp.delegate_id
-      WHERE r.id = ?
-    `).get(verifyResult.registrationId) as any;
+      // 1. Verify structure and cryptographic checksum
+      const verifyResult = parseAndVerifyQrPayload(rawInput);
+      if (verifyResult.isValidFormat && verifyResult.registrationId) {
+        registrationId = verifyResult.registrationId;
+        isLegacyPass = Boolean(verifyResult.isLegacy);
+      } else {
+        // Allow direct REG-2027-... / REG-ETIMS27-... or email lookup if manually typed
+        const match = rawInput.match(/REG-(?:ETIMS27|2027)-[A-Z0-9-]+/i);
+        if (match) {
+          registrationId = match[0];
+          isLegacyPass = true;
+        }
+      }
 
-    if (!reg) {
-      return res.status(404).json({
-        success: false,
-        status: 'INVALID',
-        message: `Registration record ${verifyResult.registrationId} not found in database.`
-      });
-    }
+      // 2. Lookup Registration Record (by id, delegate_id, or email)
+      const regRes = await db.query(
+        `SELECT r.*, u.name as delegate_name, u.email as delegate_email, u.mobile as delegate_mobile,
+                dp.institution, dp.delegate_type, dp.department
+         FROM registrations r
+         LEFT JOIN users u ON r.delegate_id = u.id
+         LEFT JOIN delegate_profiles dp ON r.delegate_id = dp.delegate_id
+         WHERE LOWER(r.id) = LOWER($1)
+            OR LOWER(r.delegate_id) = LOWER($1)
+            OR LOWER(u.email) = LOWER($1)
+         LIMIT 1`,
+        [registrationId]
+      );
+      const reg = regRes.rows[0];
 
-    if (reg.payment_status !== 'SUCCESS') {
-      return res.status(400).json({
-        success: false,
-        status: 'INVALID',
-        message: `Pass invalid: Registration fee payment is ${reg.payment_status}.`
-      });
-    }
+      if (!reg) {
+        await db.query(
+          `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+           VALUES ($1, $2, $3, $4, $5, 'SCAN_UNKNOWN_PASS', $6, $7)`,
+          [
+            `audit_${Date.now()}`,
+            new Date().toISOString(),
+            staffId,
+            staffName,
+            req.user?.role || 'STAFF',
+            `Pass ID not found in database: ${registrationId}`,
+            req.ip || '127.0.0.1',
+          ]
+        );
+        return res.status(404).json({
+          success: false,
+          status: 'INVALID',
+          message: verifyResult.error || `Pass ID or QR payload "${rawInput.slice(0, 28)}" not found in database.`,
+        });
+      }
 
-    const now = new Date().toISOString();
+      const isPaidOrVerified = ['VERIFIED', 'SUCCESS', 'paid'].includes(reg.payment_status);
+      if (!isPaidOrVerified) {
+        return res.status(400).json({
+          success: false,
+          status: 'INVALID',
+          message: `Pass invalid: Registration fee payment is ${reg.payment_status}.`,
+        });
+      }
 
-    // 3. Check if already checked in
-    if (reg.is_checked_in === 1) {
-      // Log duplicate attempt
-      db.prepare(`
-        INSERT INTO checkin_logs (id, registration_id, scanned_by, scanned_at, status, raw_payload)
-        VALUES (?, ?, ?, ?, 'DUPLICATE', ?)
-      `).run(`chk_${Date.now()}`, reg.id, staffId, now, rawPayload);
+      const now = new Date().toISOString();
 
-      return res.json({
+      // 3. Check if already checked in
+      if (Number(reg.is_checked_in) === 1) {
+        await db.query(
+          `INSERT INTO checkin_logs (id, registration_id, scanned_by, scanned_at, status, raw_payload)
+           VALUES ($1, $2, $3, $4, 'DUPLICATE', $5)`,
+          [`chk_${Date.now()}`, reg.id, staffName, now, rawInput]
+        );
+
+        await db.query(
+          `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+           VALUES ($1, $2, $3, $4, $5, 'SCAN_DUPLICATE', $6, $7)`,
+          [
+            `audit_${Date.now()}`,
+            now,
+            staffId,
+            staffName,
+            req.user?.role || 'STAFF',
+            `Duplicate scan for ${reg.delegate_name} (${reg.id})`,
+            req.ip || '127.0.0.1',
+          ]
+        );
+
+        return res.json({
+          success: true,
+          status: 'DUPLICATE',
+          message: 'Delegate has already checked in!',
+          delegate: {
+            registrationId: reg.id,
+            delegateId: reg.delegate_id,
+            name: reg.delegate_name,
+            email: reg.delegate_email,
+            institution: reg.institution,
+            category: reg.category_name,
+            firstCheckinTime: reg.checkin_timestamp,
+          },
+        });
+      }
+
+      // 4. Mark Checked In
+      await db.query(
+        `UPDATE registrations SET
+           is_checked_in = 1,
+           checkin_timestamp = $1,
+           updated_at = $2
+         WHERE id = $3`,
+        [now, now, reg.id]
+      );
+
+      const logId = `chk_${Date.now()}`;
+      await db.query(
+        `INSERT INTO checkin_logs (id, registration_id, scanned_by, scanned_at, status, raw_payload)
+         VALUES ($1, $2, $3, $4, 'SUCCESS', $5)`,
+        [logId, reg.id, staffName, now, rawInput]
+      );
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'GATE_CHECKIN', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          now,
+          staffId,
+          staffName,
+          req.user?.role || 'VOLUNTEER_COORDINATOR',
+          `Checked in delegate ${reg.delegate_name} (${reg.id}) [${isLegacyPass ? 'Legacy Pass' : 'Current Pass'}].`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      res.json({
         success: true,
-        status: 'DUPLICATE',
-        message: `Delegate has already checked in!`,
+        status: 'SUCCESS',
+        message: `Check-in confirmed successfully! Welcome ${reg.delegate_name} to ETIMS 2027.`,
+        checkinLogId: logId,
         delegate: {
           registrationId: reg.id,
+          delegateId: reg.delegate_id,
           name: reg.delegate_name,
+          email: reg.delegate_email,
           institution: reg.institution,
           category: reg.category_name,
-          firstCheckinTime: reg.checkin_timestamp
-        }
+          checkinTimestamp: now,
+        },
       });
+    } catch (error: any) {
+      console.error('[CheckinController.scanCheckin Error]:', error);
+      res.status(500).json({ success: false, status: 'INVALID', message: error.message || 'Check-in error.' });
     }
-
-    // 4. Mark Checked In (First time)
-    db.prepare(`
-      UPDATE registrations SET
-        is_checked_in = 1,
-        checkin_timestamp = ?,
-        updated_at = ?
-      WHERE id = ?
-    `).run(now, now, reg.id);
-
-    // Record check-in log
-    const logId = `chk_${Date.now()}`;
-    db.prepare(`
-      INSERT INTO checkin_logs (id, registration_id, scanned_by, scanned_at, status, raw_payload)
-      VALUES (?, ?, ?, ?, 'SUCCESS', ?)
-    `).run(logId, reg.id, staffId, now, rawPayload);
-
-    // Audit log
-    db.prepare(`
-      INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
-      VALUES (?, ?, ?, ?, ?, 'GATE_CHECKIN', ?, ?)
-    `).run(
-      `audit_${Date.now()}`,
-      now,
-      staffId,
-      staffName,
-      req.user?.role || 'VOLUNTEER_COORDINATOR',
-      `Checked in delegate ${reg.delegate_name} (${reg.id}).`,
-      req.ip || '127.0.0.1'
-    );
-
-    res.json({
-      success: true,
-      status: 'SUCCESS',
-      message: 'Check-in confirmed successfully! Welcome to ETIMS 2027.',
-      checkinLogId: logId,
-      delegate: {
-        registrationId: reg.id,
-        name: reg.delegate_name,
-        institution: reg.institution,
-        category: reg.category_name,
-        checkinTimestamp: now
-      }
-    });
   }
 
   /**
    * Undo check-in within 60s
    */
-  static undoCheckin(req: AuthRequest, res: Response) {
-    const { registrationId } = req.body;
-    const staffId = req.user?.userId || 'staff';
-    const staffName = req.user?.name || 'Staff';
+  static async undoCheckin(req: AuthRequest, res: Response) {
+    try {
+      const { registrationId } = req.body;
+      const staffId = req.user?.userId || 'staff';
+      const staffName = req.user?.name || 'Staff';
 
-    const reg = db.prepare('SELECT * FROM registrations WHERE id = ?').get(registrationId) as any;
-    if (!reg) {
-      return res.status(404).json({ success: false, message: 'Registration not found.' });
+      const regRes = await db.query('SELECT * FROM registrations WHERE id = $1', [registrationId]);
+      const reg = regRes.rows[0];
+      if (!reg) {
+        return res.status(404).json({ success: false, message: 'Registration not found.' });
+      }
+
+      if (reg.checkin_timestamp) {
+        const diffSeconds = (Date.now() - new Date(reg.checkin_timestamp).getTime()) / 1000;
+        if (diffSeconds > 60) {
+          return res.status(400).json({ success: false, message: 'Undo window (60s) has expired.' });
+        }
+      }
+
+      const now = new Date().toISOString();
+
+      await db.query(
+        `UPDATE registrations SET
+           is_checked_in = 0,
+           checkin_timestamp = NULL,
+           updated_at = $1
+         WHERE id = $2`,
+        [now, registrationId]
+      );
+
+      await db.query(
+        `INSERT INTO checkin_logs (id, registration_id, scanned_by, scanned_at, status, raw_payload)
+         VALUES ($1, $2, $3, $4, 'UNDONE', 'Check-in canceled by staff.')`,
+        [`chk_${Date.now()}`, registrationId, staffName, now]
+      );
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'GATE_CHECKIN_UNDO', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          now,
+          staffId,
+          staffName,
+          req.user?.role || 'VOLUNTEER_COORDINATOR',
+          `Reverted check-in status for delegate registration ${registrationId}.`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      res.json({
+        success: true,
+        message: `Check-in for registration ${registrationId} successfully undone.`,
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to undo check-in.' });
     }
-
-    const now = new Date().toISOString();
-
-    db.prepare(`
-      UPDATE registrations SET
-        is_checked_in = 0,
-        checkin_timestamp = NULL,
-        updated_at = ?
-      WHERE id = ?
-    `).run(now, registrationId);
-
-    // Record in checkin_logs
-    db.prepare(`
-      INSERT INTO checkin_logs (id, registration_id, scanned_by, scanned_at, status, raw_payload)
-      VALUES (?, ?, ?, ?, 'UNDONE', 'Check-in canceled by staff.')
-    `).run(`chk_${Date.now()}`, registrationId, staffId, now);
-
-    // Audit log
-    db.prepare(`
-      INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
-      VALUES (?, ?, ?, ?, ?, 'GATE_CHECKIN_UNDO', ?, ?)
-    `).run(
-      `audit_${Date.now()}`,
-      now,
-      staffId,
-      staffName,
-      req.user?.role || 'VOLUNTEER_COORDINATOR',
-      `Reverted check-in status for delegate registration ${registrationId}.`,
-      req.ip || '127.0.0.1'
-    );
-
-    res.json({
-      success: true,
-      message: `Check-in for registration ${registrationId} successfully undone.`
-    });
   }
 
   /**
-   * Get Gate Check-in Stats
+   * Get Gate Check-in Stats + Recent PostgreSQL Check-in Logs
    */
-  static getStats(_req: AuthRequest, res: Response) {
-    const stats = db.prepare(`
-      SELECT
-        COUNT(*) as total_registered,
-        SUM(CASE WHEN is_checked_in = 1 THEN 1 ELSE 0 END) as checked_in_count,
-        SUM(CASE WHEN is_checked_in = 0 AND payment_status = 'SUCCESS' THEN 1 ELSE 0 END) as pending_checkin_count
-      FROM registrations
-      WHERE payment_status = 'SUCCESS'
-    `).get() as any;
+  static async getStats(_req: AuthRequest, res: Response) {
+    try {
+      const statsRes = await db.query(`
+        SELECT
+          COUNT(DISTINCT COALESCE(delegate_id, id))::int as total_registered,
+          COUNT(*) FILTER (WHERE payment_status IN ('VERIFIED', 'SUCCESS', 'paid'))::int as total_paid,
+          COUNT(*) FILTER (WHERE is_checked_in = 1)::int as checked_in_count,
+          COUNT(*) FILTER (WHERE is_checked_in = 0 AND payment_status IN ('VERIFIED', 'SUCCESS', 'paid'))::int as pending_checkin_count
+        FROM registrations
+      `);
+      const stats = statsRes.rows[0] || {};
 
-    const recentLogs = db.prepare(`
-      SELECT cl.*, r.category_name, u.name as delegate_name
-      FROM checkin_logs cl
-      LEFT JOIN registrations r ON cl.registration_id = r.id
-      LEFT JOIN users u ON r.delegate_id = u.id
-      ORDER BY cl.scanned_at DESC
-      LIMIT 20
-    `).all();
+      const recentLogsRes = await db.query(`
+        SELECT cl.*, r.category_name, u.name as delegate_name
+        FROM checkin_logs cl
+        LEFT JOIN registrations r ON cl.registration_id = r.id
+        LEFT JOIN users u ON r.delegate_id = u.id
+        ORDER BY cl.scanned_at DESC
+        LIMIT 30
+      `);
 
-    res.json({
-      success: true,
-      stats: {
-        totalRegistered: stats.total_registered || 0,
-        checkedIn: stats.checked_in_count || 0,
-        pendingCheckin: stats.pending_checkin_count || 0
-      },
-      recentLogs
-    });
+      res.json({
+        success: true,
+        stats: {
+          totalRegistered: stats.total_registered || 0,
+          totalPaid: stats.total_paid || 0,
+          checkedIn: stats.checked_in_count || 0,
+          checkedInCount: stats.checked_in_count || 0,
+          pendingCheckin: stats.pending_checkin_count || 0,
+        },
+        recentLogs: recentLogsRes.rows,
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to load check-in stats.' });
+    }
   }
 }

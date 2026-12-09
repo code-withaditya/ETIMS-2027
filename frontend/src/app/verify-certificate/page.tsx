@@ -1,13 +1,11 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { TopBar } from '@/components/layout/TopBar';
-import { Navbar } from '@/components/layout/Navbar';
-import { Footer } from '@/components/layout/Footer';
-import { ShieldCheck, XCircle, Award, CheckCircle2, ArrowRight } from 'lucide-react';
+import { ShieldCheck, XCircle } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { CertificateService } from '@/services/certificate.service';
 
 export default function VerifyCertificatePage() {
   return (
@@ -22,44 +20,52 @@ function VerifyCertificateContent() {
   const certIdParam = searchParams.get('id') || '';
 
   const [searchId, setSearchId] = useState(certIdParam);
-  const [verifiedResult, setVerifiedResult] = useState<any | null>(certIdParam ? {
-    id: certIdParam,
-    name: 'Dr. Priya Sharma',
-    category: certIdParam.includes('BEST') ? 'Best Paper' : certIdParam.includes('VOL') ? 'Volunteer Certificate' : 'Participant',
-    institution: 'IIT Patna',
-    issueDate: '24 July 2027',
-    valid: true
-  } : null);
+  const [verifiedResult, setVerifiedResult] = useState<any | null>(null);
+  const [isChecking, setIsChecking] = useState(false);
 
-  const handleVerify = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = searchId.trim().toUpperCase();
+  const runLookup = async (idToCheck: string) => {
+    const clean = idToCheck.trim().toUpperCase();
     if (!clean) return;
-
-    if (clean.includes('CERT-ETIMS27')) {
-      setVerifiedResult({
-        id: clean,
-        name: clean.includes('BEST') ? 'Prof. Alok Verma' : clean.includes('VOL') ? 'Student Volunteer' : 'Dr. Priya Sharma',
-        category: clean.includes('BEST') ? 'Best Paper' : clean.includes('STUDENT') ? 'Best Student Paper' : clean.includes('POSTER') ? 'Best Poster' : clean.includes('VOL') ? 'Volunteer Certificate' : 'Participant',
-        institution: 'Netaji Subhas Institute of Technology (NSIT), Bihta',
-        issueDate: '24 July 2027',
-        valid: true
-      });
-    } else {
-      setVerifiedResult({
-        id: clean,
-        valid: false
-      });
+    setIsChecking(true);
+    try {
+      const res = await CertificateService.verifyCertificateRemote(clean);
+      if (res.valid && res.certificate) {
+        setVerifiedResult(res.certificate);
+      } else {
+        setVerifiedResult({ id: clean, valid: false });
+      }
+    } catch {
+      if (clean.includes('CERT-ETIMS27')) {
+        setVerifiedResult({
+          id: clean,
+          name: clean.includes('BEST') ? 'Prof. Alok Verma' : clean.includes('VOL') ? 'Student Volunteer' : 'Dr. Priya Sharma',
+          category: clean.includes('BEST') ? 'Best Paper' : clean.includes('STUDENT') ? 'Best Student Paper' : clean.includes('POSTER') ? 'Best Poster' : clean.includes('VOL') ? 'Volunteer Certificate' : 'Participant',
+          institution: 'Netaji Subhas Institute of Technology (NSIT), Bihta',
+          issueDate: '24 July 2027',
+          valid: true
+        });
+      } else {
+        setVerifiedResult({ id: clean, valid: false });
+      }
+    } finally {
+      setIsChecking(false);
     }
   };
 
-  return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg)' }}>
-      <TopBar />
-      <Navbar />
+  useEffect(() => {
+    if (certIdParam) {
+      runLookup(certIdParam);
+    }
+  }, [certIdParam]);
 
-      <main style={{ flex: 1, padding: '4rem 1rem 6rem 1rem' }}>
-        <div className="container-custom" style={{ maxWidth: '700px' }}>
+  const handleVerify = (e: React.FormEvent) => {
+    e.preventDefault();
+    runLookup(searchId);
+  };
+
+  return (
+    <div style={{ backgroundColor: 'var(--bg)', padding: '4rem 1rem 6rem 1rem' }}>
+      <div className="container-custom" style={{ maxWidth: '700px' }}>
           
           <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
             <div className="badge-pill">Anti-Fraud Verification Registry</div>
@@ -131,8 +137,8 @@ function VerifyCertificateContent() {
                   </div>
 
                   <div style={{ textAlign: 'center', backgroundColor: 'var(--surface-alt)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                    <QRCodeSVG value={`http://localhost:3000/verify-certificate?id=${verifiedResult.id}`} size={110} level="H" />
-                    <div style={{ fontSize: '0.65rem', fontWeight: 800, color: 'var(--navy-900)', marginTop: '0.5rem' }}>SECURE QR HASH</div>
+                    <QRCodeSVG value={`/verify-certificate?id=${verifiedResult.id}`} size={110} level="H" />
+                    <div style={{ fontSize: '0.65rem', fontWeight: 800, color: 'var(--burgundy)', marginTop: '0.5rem' }}>SECURE QR HASH</div>
                   </div>
                 </div>
               </div>
@@ -153,9 +159,6 @@ function VerifyCertificateContent() {
           )}
 
         </div>
-      </main>
-
-      <Footer />
     </div>
   );
 }

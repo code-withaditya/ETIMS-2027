@@ -1,346 +1,495 @@
 import { Response } from 'express';
 import fs from 'fs';
-import { db } from '../db/database';
+import { pool as db } from '../db/databasePg';
 import { AuthRequest } from '../middleware/auth.middleware';
-import { validateAbstractWordCount } from '../utils/wordCount';
+import { countWords } from '../utils/wordCount';
+import { validateUploadedFile } from '../utils/fileValidation';
+import { ENV } from '../config/env';
 import { BROCHURE_DATA } from '../config/brochureData';
-import { MailService } from '../services/mail.service';
+import { uploadFile } from '../services/storage.service';
+import { sendMail } from '../services/mail.service';
+
+function normalizePaperStatus(status?: string): string {
+  const upper = String(status || '').trim().toUpperCase();
+  if (upper === 'UNDER_SCREENING') return 'UNDER_REVIEW';
+  return upper;
+}
 
 export class PapersController {
   /**
-   * Submit a new paper
+   * Submit a new paper (PostgreSQL + Paper Received Email)
    */
-  static submitPaper(req: AuthRequest, res: Response) {
-    const delegateId = req.user?.userId;
-    if (!delegateId) {
-      return res.status(401).json({ success: false, message: 'Unauthorized' });
-    }
-
-    const { trackId, title, abstract, keywords, coAuthors } = req.body;
-
-    if (!trackId || !title || !abstract) {
-      return res.status(400).json({ success: false, message: 'Track ID, title, and abstract are required.' });
-    }
-
-    // Validate abstract word count (250–300 words)
-    const wordValidation = validateAbstractWordCount(abstract);
-    if (!wordValidation.isValid) {
-      return res.status(400).json({
-        success: false,
-        message: wordValidation.message,
-        wordCount: wordValidation.count
-      });
-    }
-
-    // Resolve Track Name
-    const track = BROCHURE_DATA.tracks.find(t => t.id === trackId.toUpperCase());
-    const trackName = track ? track.title : `Track ${trackId}`;
-
-    // Generate unique Paper ID (e.g. ETIMS27-T1-015)
-    const countRow = db.prepare('SELECT COUNT(*) as count FROM papers WHERE track_id = ?').get(trackId.toUpperCase()) as { count: number };
-    const seq = String(countRow.count + 1).padStart(3, '0');
-    const paperId = `ETIMS27-${trackId.toUpperCase()}-${seq}`;
-
-    const now = new Date().toISOString();
-    const uploadedFile = req.file;
-
-    const insertPaper = db.prepare(`
-      INSERT INTO papers (
-        id, delegate_id, track_id, track_name, title, abstract, keywords,
-        file_name, file_path, file_size, status, screening_notes, similarity_score,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED', 'Awaiting initial technical screening.', NULL, ?, ?)
-    `);
-
-    insertPaper.run(
-      paperId,
-      delegateId,
-      trackId.toUpperCase(),
-      trackName,
-      title.trim(),
-      abstract.trim(),
-      keywords || '',
-      uploadedFile ? uploadedFile.originalname : null,
-      uploadedFile ? uploadedFile.path : null,
-      uploadedFile ? uploadedFile.size : null,
-      now,
-      now
-    );
-
-    // Save corresponding author (current delegate)
-    const user = db.prepare('SELECT name, email, mobile FROM users WHERE id = ?').get(delegateId) as any;
-    const profile = db.prepare('SELECT institution FROM delegate_profiles WHERE delegate_id = ?').get(delegateId) as any;
-
-    const insertAuthor = db.prepare(`
-      INSERT INTO paper_authors (id, paper_id, name, email, affiliation, is_corresponding, is_presenting, author_order)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    insertAuthor.run(
-      `auth_${Date.now()}_1`,
-      paperId,
-      user.name,
-      user.email,
-      profile?.institution || 'Author Institution',
-      1,
-      1,
-      1
-    );
-
-    // Save additional co-authors if provided
-    if (coAuthors) {
-      let parsedAuthors: any[] = [];
-      try {
-        parsedAuthors = typeof coAuthors === 'string' ? JSON.parse(coAuthors) : coAuthors;
-      } catch (err) {
-        // Ignore invalid json
+  static async submitPaper(req: AuthRequest, res: Response) {
+    try {
+      const delegateId = req.user?.userId;
+      if (!delegateId) {
+        return res.status(401).json({ success: false, message: 'Unauthorized' });
       }
 
-      parsedAuthors.forEach((a, idx) => {
-        if (a.name && a.email) {
-          insertAuthor.run(
-            `auth_${Date.now()}_${idx + 2}`,
-            paperId,
-            a.name,
-            a.email,
-            a.affiliation || 'Co-Author Affiliation',
-            0,
-            a.isPresenting ? 1 : 0,
-            idx + 2
-          );
+      const {
+        trackId,
+        title,
+        abstract,
+        abstractText,
+        keywords,
+        coAuthors,
+        fileName,
+        fileSize,
+      } = req.body;
+
+      const resolvedAbstract = (abstract || abstractText || '').trim();
+
+      if (!trackId || !title || !resolvedAbstract) {
+        return res.status(400).json({
+          success: false,
+          message: 'Track ID, title, and abstract are required.',
+        });
+      }
+
+      const cleanTrackId = String(trackId).trim().toUpperCase();
+      const wordCount = countWords(resolvedAbstract);
+      const track = BROCHURE_DATA.tracks.find((t) => t.id === cleanTrackId);
+      const trackName = track ? track.title : `Track ${cleanTrackId}`;
+
+      const countRes = await db.query('SELECT COUNT(*) as count FROM papers WHERE track_id = $1', [
+        cleanTrackId,
+      ]);
+      let seqNum = parseInt(countRes.rows[0]?.count || '0', 10) + 1;
+      let paperId = `ETIMS27-${cleanTrackId}-${String(seqNum).padStart(3, '0')}`;
+
+      // Guard against collisions if concurrent inserts happen
+      const dupCheck = await db.query('SELECT id FROM papers WHERE id = $1', [paperId]);
+      if (dupCheck.rows.length > 0) {
+        paperId = `ETIMS27-${cleanTrackId}-${String(seqNum).padStart(3, '0')}-${Date.now().toString(36).slice(-3).toUpperCase()}`;
+      }
+
+      const now = new Date().toISOString();
+      const uploadedFile = req.file;
+      const keywordsText = Array.isArray(keywords) ? keywords.join(', ') : String(keywords || '');
+      const screeningDefault =
+        wordCount >= 250 && wordCount <= 300
+          ? 'Awaiting initial technical screening.'
+          : `Awaiting initial technical screening (abstract: ${wordCount} words).`;
+
+      let fileUrl: string | null = null;
+      let fileNameStored: string | null = null;
+      let fileSizeStored: number | null = null;
+
+      if (uploadedFile) {
+        const validation = validateUploadedFile(
+          uploadedFile,
+          ENV.MAX_FILE_SIZE_MB * 1024 * 1024,
+        );
+        if (!validation.valid) {
+          return res.status(400).json({ success: false, message: validation.error });
         }
-      });
-    }
-
-    // Audit log
-    db.prepare(`
-      INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
-      VALUES (?, ?, ?, ?, 'DELEGATE', 'PAPER_SUBMITTED', ?, ?)
-    `).run(
-      `audit_${Date.now()}`,
-      now,
-      delegateId,
-      user.name,
-      `Submitted manuscript ${paperId} under Track ${trackId}.`,
-      req.ip || '127.0.0.1'
-    );
-
-    const savedPaper = db.prepare('SELECT * FROM papers WHERE id = ?').get(paperId) as any;
-    const savedAuthors = db.prepare('SELECT * FROM paper_authors WHERE paper_id = ?').all(paperId);
-
-    // Send paper submission email
-    if (user && user.email) {
-      MailService.sendPaperSubmitted(user.email, {
-        name: user.name || 'Delegate',
-        paperId,
-        paperTitle: title.trim(),
-        trackName,
-        submittedDate: new Date(now).toLocaleDateString('en-IN', { dateStyle: 'medium' })
-      }).catch(err => console.error('[Paper Submission Email Error]', err));
-    }
-
-    res.status(201).json({
-      success: true,
-      message: `Paper submitted successfully. Your submission ID is ${paperId}.`,
-      paper: {
-        ...(savedPaper || {}),
-        authors: savedAuthors
+        const blob = await uploadFile(uploadedFile.buffer, uploadedFile.originalname, uploadedFile.mimetype);
+        fileUrl = blob.url;
+        fileNameStored = uploadedFile.originalname;
+        fileSizeStored = uploadedFile.size;
+      } else if (fileName) {
+        fileNameStored = fileName;
+        fileSizeStored = fileSize ? Number(fileSize) : null;
       }
-    });
+
+      await db.query(
+        `INSERT INTO papers (
+           id, delegate_id, track_id, track_name, title, abstract, keywords,
+           file_name, file_path, file_size, status, screening_notes, similarity_score,
+           created_at, updated_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'SUBMITTED', $11, NULL, $12, $13)`,
+        [
+          paperId,
+          delegateId,
+          cleanTrackId,
+          trackName,
+          String(title).trim(),
+          resolvedAbstract,
+          keywordsText,
+          fileNameStored,
+          fileUrl,
+          fileSizeStored,
+          screeningDefault,
+          now,
+          now,
+        ]
+      );
+
+      const userRes = await db.query('SELECT name, email, mobile FROM users WHERE id = $1', [delegateId]);
+      const user = userRes.rows[0];
+      const profileRes = await db.query(
+        'SELECT institution, email, full_name FROM delegate_profiles WHERE delegate_id = $1',
+        [delegateId]
+      );
+      const profile = profileRes.rows[0];
+
+      const authorEmail = user?.email || profile?.email || req.user?.email;
+      const authorName = user?.name || profile?.full_name || 'Delegate';
+
+      await db.query(
+        `INSERT INTO paper_authors (id, paper_id, name, email, affiliation, is_corresponding, is_presenting, author_order)
+         VALUES ($1, $2, $3, $4, $5, 1, 1, 1)`,
+        [
+          `auth_${Date.now()}_1`,
+          paperId,
+          authorName,
+          authorEmail || '',
+          profile?.institution || 'Author Institution',
+        ]
+      );
+
+      if (coAuthors) {
+        let parsedAuthors: any[] = [];
+        try {
+          parsedAuthors = typeof coAuthors === 'string' ? JSON.parse(coAuthors) : coAuthors;
+        } catch {
+          parsedAuthors = [];
+        }
+
+        for (let idx = 0; idx < parsedAuthors.length; idx++) {
+          const a = parsedAuthors[idx];
+          if (a?.name && a?.email) {
+            await db.query(
+              `INSERT INTO paper_authors (id, paper_id, name, email, affiliation, is_corresponding, is_presenting, author_order)
+               VALUES ($1, $2, $3, $4, $5, 0, $6, $7)`,
+              [
+                `auth_${Date.now()}_${idx + 2}`,
+                paperId,
+                a.name,
+                a.email,
+                a.affiliation || a.institution || 'Co-Author Affiliation',
+                a.isPresenting || a.presentingInPerson ? 1 : 0,
+                idx + 2,
+              ]
+            );
+          }
+        }
+      }
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, 'DELEGATE', 'PAPER_SUBMITTED', $5, $6)`,
+        [
+          `audit_${Date.now()}`,
+          now,
+          delegateId,
+          authorName,
+          `Submitted manuscript ${paperId} under Track ${cleanTrackId}.`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      const savedPaperRes = await db.query('SELECT * FROM papers WHERE id = $1', [paperId]);
+      const savedAuthorsRes = await db.query(
+        'SELECT * FROM paper_authors WHERE paper_id = $1 ORDER BY author_order ASC',
+        [paperId]
+      );
+
+      let mailResult: { success: boolean; error?: string } = { success: false };
+      if (authorEmail) {
+        mailResult = await sendMail('paper_submitted', {
+          to: authorEmail,
+          name: authorName,
+          paperId,
+          paperTitle: String(title).trim(),
+          trackId: cleanTrackId,
+          trackName,
+          submittedDate: new Date(now).toLocaleDateString('en-IN', { dateStyle: 'medium' }),
+        });
+      }
+
+      res.status(201).json({
+        success: true,
+        message: `Paper submitted successfully. Your submission ID is ${paperId}.`,
+        emailSent: mailResult.success,
+        emailError: mailResult.error,
+        paper: {
+          ...(savedPaperRes.rows[0] || {}),
+          authors: savedAuthorsRes.rows,
+        },
+      });
+    } catch (error: any) {
+      console.error('[PapersController.submitPaper Error]:', error);
+      res.status(500).json({ success: false, message: error.message || 'Failed to submit paper.' });
+    }
   }
 
   /**
    * Get papers submitted by logged-in delegate
    */
-  static getMyPapers(req: AuthRequest, res: Response) {
-    const delegateId = req.user?.userId;
-    const papers = db.prepare('SELECT * FROM papers WHERE delegate_id = ? ORDER BY created_at DESC').all(delegateId) as any[];
+  static async getMyPapers(req: AuthRequest, res: Response) {
+    try {
+      const delegateId = req.user?.userId;
+      const papersRes = await db.query(
+        'SELECT * FROM papers WHERE delegate_id = $1 ORDER BY created_at DESC',
+        [delegateId]
+      );
 
-    const withAuthors = papers.map(p => {
-      const authors = db.prepare('SELECT * FROM paper_authors WHERE paper_id = ? ORDER BY author_order ASC').all(p.id);
-      return { ...p, authors };
-    });
+      const withAuthors = await Promise.all(
+        papersRes.rows.map(async (p) => {
+          const authorsRes = await db.query(
+            'SELECT * FROM paper_authors WHERE paper_id = $1 ORDER BY author_order ASC',
+            [p.id]
+          );
+          return { ...p, authors: authorsRes.rows };
+        })
+      );
 
-    res.json({
-      success: true,
-      papers: withAuthors
-    });
+      res.json({
+        success: true,
+        papers: withAuthors,
+      });
+    } catch (error: any) {
+      console.error('[PapersController.getMyPapers Error]:', error);
+      res.status(500).json({ success: false, message: error.message || 'Failed to fetch papers.' });
+    }
   }
 
   /**
    * List papers for Staff Admin
    */
-  static listPapers(req: AuthRequest, res: Response) {
-    const { track, status, search } = req.query;
+  static async listPapers(req: AuthRequest, res: Response) {
+    try {
+      const { track, status, search } = req.query;
 
-    let query = `
-      SELECT p.*, u.name as author_name, u.email as author_email, dp.institution as author_institution
-      FROM papers p
-      LEFT JOIN users u ON p.delegate_id = u.id
-      LEFT JOIN delegate_profiles dp ON p.delegate_id = dp.delegate_id
-      WHERE 1=1
-    `;
+      let query = `
+        SELECT p.*, u.name as author_name, u.email as author_email, dp.institution as author_institution
+        FROM papers p
+        LEFT JOIN users u ON p.delegate_id = u.id
+        LEFT JOIN delegate_profiles dp ON p.delegate_id = dp.delegate_id
+        WHERE 1=1
+      `;
 
-    const params: any[] = [];
+      const params: any[] = [];
 
-    if (track) {
-      query += ` AND p.track_id = ?`;
-      params.push(track);
+      if (track) {
+        params.push(String(track).toUpperCase());
+        query += ` AND p.track_id = $${params.length}`;
+      }
+
+      if (status) {
+        params.push(normalizePaperStatus(String(status)));
+        query += ` AND p.status = $${params.length}`;
+      }
+
+      if (search) {
+        const term = `%${String(search)}%`;
+        params.push(term, term, term);
+        const idx = params.length;
+        query += ` AND (p.title ILIKE $${idx - 2} OR p.id ILIKE $${idx - 1} OR u.name ILIKE $${idx})`;
+      }
+
+      query += ` ORDER BY p.created_at DESC`;
+
+      const papersRes = await db.query(query, params);
+
+      res.json({
+        success: true,
+        count: papersRes.rows.length,
+        papers: papersRes.rows,
+      });
+    } catch (error: any) {
+      console.error('[PapersController.listPapers Error]:', error);
+      res.status(500).json({ success: false, message: error.message || 'Failed to list papers.' });
     }
-
-    if (status) {
-      query += ` AND p.status = ?`;
-      params.push(status);
-    }
-
-    if (search) {
-      query += ` AND (p.title LIKE ? OR p.id LIKE ? OR u.name LIKE ?)`;
-      const term = `%${search}%`;
-      params.push(term, term, term);
-    }
-
-    query += ` ORDER BY p.created_at DESC`;
-
-    const papers = db.prepare(query).all(...params);
-
-    res.json({
-      success: true,
-      count: papers.length,
-      papers
-    });
   }
 
   /**
    * Get single paper with authors
    */
-  static getPaper(req: AuthRequest, res: Response) {
-    const { id } = req.params;
+  static async getPaper(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
 
-    const paper = db.prepare(`
-      SELECT p.*, u.name as author_name, u.email as author_email, dp.institution as author_institution
-      FROM papers p
-      LEFT JOIN users u ON p.delegate_id = u.id
-      LEFT JOIN delegate_profiles dp ON p.delegate_id = dp.delegate_id
-      WHERE p.id = ?
-    `).get(id) as any;
+      const paperRes = await db.query(
+        `SELECT p.*, u.name as author_name, u.email as author_email, dp.institution as author_institution
+         FROM papers p
+         LEFT JOIN users u ON p.delegate_id = u.id
+         LEFT JOIN delegate_profiles dp ON p.delegate_id = dp.delegate_id
+         WHERE p.id = $1`,
+        [id]
+      );
+      const paper = paperRes.rows[0];
 
-    if (!paper) {
-      return res.status(404).json({ success: false, message: 'Paper not found.' });
-    }
-
-    // Access check: Only paper owner or staff can view
-    if (req.user?.role === 'DELEGATE' && req.user.userId !== paper.delegate_id) {
-      return res.status(403).json({ success: false, message: 'Access denied.' });
-    }
-
-    const authors = db.prepare('SELECT * FROM paper_authors WHERE paper_id = ? ORDER BY author_order ASC').all(id);
-
-    res.json({
-      success: true,
-      paper: {
-        ...paper,
-        authors
+      if (!paper) {
+        return res.status(404).json({ success: false, message: 'Paper not found.' });
       }
-    });
+
+      if (req.user?.role === 'DELEGATE' && req.user.userId !== paper.delegate_id) {
+        return res.status(403).json({ success: false, message: 'Access denied.' });
+      }
+
+      const authorsRes = await db.query(
+        'SELECT * FROM paper_authors WHERE paper_id = $1 ORDER BY author_order ASC',
+        [id]
+      );
+
+      res.json({
+        success: true,
+        paper: {
+          ...paper,
+          authors: authorsRes.rows,
+        },
+      });
+    } catch (error: any) {
+      console.error('[PapersController.getPaper Error]:', error);
+      res.status(500).json({ success: false, message: error.message || 'Failed to fetch paper.' });
+    }
   }
 
   /**
-   * Update paper screening status (Staff Admin only)
+   * Update paper screening / reviewer decision (Staff Admin only + Email Author)
    */
-  static updateStatus(req: AuthRequest, res: Response) {
-    const { id } = req.params;
-    const { status, screeningNotes, similarityScore } = req.body;
+  static async updateStatus(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { status, screeningNotes, note, similarityScore } = req.body;
+      const reviewNote = screeningNotes !== undefined ? screeningNotes : note;
 
-    const validStatuses = ['SUBMITTED', 'UNDER_REVIEW', 'ACCEPTED', 'REVISE', 'REJECTED'];
-    if (!status || !validStatuses.includes(status)) {
-      return res.status(400).json({ success: false, message: 'Valid status required.' });
-    }
-
-    const paper = db.prepare('SELECT * FROM papers WHERE id = ?').get(id) as any;
-    if (!paper) {
-      return res.status(404).json({ success: false, message: 'Paper not found.' });
-    }
-
-    const now = new Date().toISOString();
-
-    db.prepare(`
-      UPDATE papers SET
-        status = ?,
-        screening_notes = COALESCE(?, screening_notes),
-        similarity_score = COALESCE(?, similarity_score),
-        updated_at = ?
-      WHERE id = ?
-    `).run(
-      status,
-      screeningNotes || null,
-      similarityScore !== undefined ? similarityScore : null,
-      now,
-      id
-    );
-
-    // Audit log
-    db.prepare(`
-      INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
-      VALUES (?, ?, ?, ?, ?, 'PAPER_SCREENING_UPDATE', ?, ?)
-    `).run(
-      `audit_${Date.now()}`,
-      now,
-      req.user?.userId || 'staff',
-      req.user?.name || 'Staff Admin',
-      req.user?.role || 'PAPER_COORDINATOR',
-      `Updated status of paper ${id} to ${status}. Notes: ${screeningNotes || 'None'}`,
-      req.ip || '127.0.0.1'
-    );
-
-    const updated = db.prepare('SELECT * FROM papers WHERE id = ?').get(id) as any;
-    const authorUser = db.prepare('SELECT email, name FROM users WHERE id = ?').get(updated.delegate_id) as any;
-
-    if (authorUser && authorUser.email) {
-      if (status === 'ACCEPTED') {
-        MailService.sendPaperAccepted(authorUser.email, {
-          name: authorUser.name || 'Delegate',
-          paperId: id,
-          paperTitle: updated.title,
-          trackName: updated.track_name
-        }).catch(err => console.error('[Paper Acceptance Email Error]', err));
-      } else {
-        MailService.sendPaperReviewNotification(authorUser.email, {
-          name: authorUser.name || 'Delegate',
-          paperId: id,
-          paperTitle: updated.title,
-          reviewStatus: status,
-          reviewComments: screeningNotes || 'Your paper review status has been updated by the committee.'
-        }).catch(err => console.error('[Paper Review Email Error]', err));
+      const normalizedStatus = normalizePaperStatus(status);
+      const validStatuses = ['SUBMITTED', 'UNDER_REVIEW', 'PEER_REVIEW', 'ACCEPTED', 'REVISE', 'REJECTED'];
+      if (!normalizedStatus || !validStatuses.includes(normalizedStatus)) {
+        return res.status(400).json({ success: false, message: 'Valid status required.' });
       }
-    }
 
-    res.json({
-      success: true,
-      message: `Paper status updated to ${status}.`,
-      paper: updated
-    });
+      const paperRes = await db.query('SELECT * FROM papers WHERE id = $1', [id]);
+      const paper = paperRes.rows[0];
+      if (!paper) {
+        return res.status(404).json({ success: false, message: 'Paper not found.' });
+      }
+
+      const now = new Date().toISOString();
+
+      await db.query(
+        `UPDATE papers SET
+           status = $1,
+           screening_notes = COALESCE($2, screening_notes),
+           similarity_score = COALESCE($3, similarity_score),
+           updated_at = $4
+         WHERE id = $5`,
+        [
+          normalizedStatus,
+          reviewNote || null,
+          similarityScore !== undefined ? similarityScore : null,
+          now,
+          id,
+        ]
+      );
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'PAPER_SCREENING_UPDATE', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          now,
+          req.user?.userId || 'staff',
+          req.user?.name || 'Staff Admin',
+          req.user?.role || 'PAPER_COORDINATOR',
+          `Updated status of paper ${id} to ${normalizedStatus}. Notes: ${reviewNote || 'None'}`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      const updatedRes = await db.query('SELECT * FROM papers WHERE id = $1', [id]);
+      const updated = updatedRes.rows[0];
+
+      const authorRes = await db.query(
+        `SELECT u.email, u.name, dp.email as profile_email, dp.full_name as profile_name
+         FROM users u
+         LEFT JOIN delegate_profiles dp ON dp.delegate_id = u.id
+         WHERE u.id = $1`,
+        [updated.delegate_id]
+      );
+      const authorRow = authorRes.rows[0];
+      const authorEmail = authorRow?.email || authorRow?.profile_email;
+      const authorName = authorRow?.name || authorRow?.profile_name || 'Delegate';
+
+      let mailResult: { success: boolean; error?: string } = { success: false };
+      if (authorEmail) {
+        mailResult = await sendMail('paper_review', {
+          to: authorEmail,
+          name: authorName,
+          paperId: id,
+          paperTitle: updated.title,
+          trackId: updated.track_id,
+          trackName: updated.track_name,
+          reviewStatus: normalizedStatus,
+          reviewComments:
+            reviewNote || 'Your paper review decision has been updated by the committee.',
+        });
+      }
+
+      res.json({
+        success: true,
+        message: `Paper status updated to ${normalizedStatus}.`,
+        emailSent: mailResult.success,
+        emailError: mailResult.error,
+        paper: updated,
+      });
+    } catch (error: any) {
+      console.error('[PapersController.updateStatus Error]:', error);
+      res.status(500).json({ success: false, message: error.message || 'Failed to update paper status.' });
+    }
+  }
+
+  /**
+   * Public paper review status lookup by Paper ID (no private email/file exposed)
+   */
+  static async getPublicStatus(req: AuthRequest, res: Response) {
+    try {
+      const cleanId = decodeURIComponent(req.params.id || '').trim().toUpperCase();
+      if (!cleanId) {
+        return res.status(400).json({ success: false, message: 'Paper ID is required.' });
+      }
+      const paperRes = await db.query(
+        `SELECT p.id, p.track_id, p.track_name, p.title, p.keywords, p.status, p.screening_notes,
+                p.created_at, p.updated_at, u.name as author_name, dp.institution as author_institution
+         FROM papers p
+         LEFT JOIN users u ON p.delegate_id = u.id
+         LEFT JOIN delegate_profiles dp ON p.delegate_id = dp.delegate_id
+         WHERE UPPER(p.id) = $1
+         LIMIT 1`,
+        [cleanId]
+      );
+      if (paperRes.rows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Paper ID not found.' });
+      }
+      res.json({ success: true, paper: paperRes.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to lookup paper status.' });
+    }
   }
 
   /**
    * Download manuscript file
    */
-  static downloadFile(req: AuthRequest, res: Response) {
-    const { id } = req.params;
-    const paper = db.prepare('SELECT * FROM papers WHERE id = ?').get(id) as any;
+  static async downloadFile(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const paperRes = await db.query('SELECT * FROM papers WHERE id = $1', [id]);
+      const paper = paperRes.rows[0];
 
-    if (!paper || !paper.file_path) {
-      return res.status(404).json({ success: false, message: 'Manuscript file not found.' });
+      if (!paper || !paper.file_path) {
+        return res.status(404).json({ success: false, message: 'Manuscript file not found.' });
+      }
+
+      if (req.user?.role === 'DELEGATE' && req.user.userId !== paper.delegate_id) {
+        return res.status(403).json({ success: false, message: 'Access denied.' });
+      }
+
+      // Serve from Vercel Blob (public URL) or legacy local path
+      if (String(paper.file_path).startsWith('http')) {
+        return res.redirect(paper.file_path);
+      }
+
+      if (!fs.existsSync(paper.file_path)) {
+        return res.status(404).json({ success: false, message: 'File not found on storage disk.' });
+      }
+
+      res.download(paper.file_path, paper.file_name || `${id}-manuscript.pdf`);
+    } catch (error: any) {
+      console.error('[PapersController.downloadFile Error]:', error);
+      res.status(500).json({ success: false, message: error.message || 'Failed to download manuscript.' });
     }
-
-    // Access check: Owner or staff
-    if (req.user?.role === 'DELEGATE' && req.user.userId !== paper.delegate_id) {
-      return res.status(403).json({ success: false, message: 'Access denied.' });
-    }
-
-    if (!fs.existsSync(paper.file_path)) {
-      return res.status(404).json({ success: false, message: 'File not found on storage disk.' });
-    }
-
-    res.download(paper.file_path, paper.file_name || `${id}-manuscript.pdf`);
   }
 }

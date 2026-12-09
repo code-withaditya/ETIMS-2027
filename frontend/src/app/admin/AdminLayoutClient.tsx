@@ -66,7 +66,7 @@ export default function AdminLayoutClient({ children }: { children: React.ReactN
                     position: 'fixed',
                     inset: 0,
                     zIndex: 2000,
-                    backgroundColor: 'rgba(11, 31, 58, 0.5)',
+                    backgroundColor: 'rgba(122, 31, 61, 0.35)',
                     backdropFilter: 'blur(4px)',
                     display: 'flex',
                     justifyContent: 'flex-start'

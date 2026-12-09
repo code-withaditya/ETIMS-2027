@@ -1,11 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { DelegateGate } from '@/components/delegate/DelegateGate';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 import { PaperService } from '@/services/paper.service';
 import { PaymentService } from '@/services/payment.service';
+import { api } from '@/services/apiClient';
 import { CheckCircle2, Clock, AlertCircle, ArrowLeft, ArrowRight, ShieldCheck, QrCode } from 'lucide-react';
 
 export default function DelegateStatusPage() {
@@ -18,16 +19,59 @@ export default function DelegateStatusPage() {
 
 function DelegateStatusTimelineContent() {
   const { session, profile } = useDelegateAuth();
+  const [remotePapers, setRemotePapers] = useState<any[] | null>(null);
+  const [remoteReg, setRemoteReg] = useState<any | null>(null);
 
-  const userPapers = session ? PaperService.getByDelegateId(session.delegateId) : [];
+  useEffect(() => {
+    if (!session?.delegateId) return;
+    api
+      .get<{ success: boolean; papers: any[] }>('/papers/my')
+      .then((res) => {
+        if (res?.papers) {
+          setRemotePapers(
+            res.papers.map((p) => {
+              const up = String(p.status || '').toUpperCase();
+              return {
+                ...p,
+                trackId: p.track_id,
+                uploadedAt: p.created_at,
+                statusNote: p.screening_notes,
+                status:
+                  up === 'ACCEPTED' ? 'accepted'
+                  : up === 'REJECTED' ? 'rejected'
+                  : up === 'PEER_REVIEW' ? 'peer_review'
+                  : up === 'UNDER_REVIEW' || up === 'UNDER_SCREENING' ? 'under_screening'
+                  : 'submitted',
+              };
+            })
+          );
+        }
+      })
+      .catch(() => {});
+
+    api
+      .get<{ success: boolean; registration: any }>('/payments/my')
+      .then((res) => {
+        if (res?.registration) {
+          setRemoteReg({
+            ...res.registration,
+            paymentStatus: res.registration.payment_status,
+            isCheckedIn: Boolean(res.registration.is_checked_in),
+          });
+        }
+      })
+      .catch(() => {});
+  }, [session?.delegateId]);
+
+  const userPapers = remotePapers && remotePapers.length > 0 ? remotePapers : (session ? PaperService.getByDelegateId(session.delegateId) : []);
   const latestPaper = userPapers.length > 0 ? userPapers[0] : null;
-  const userReg = session ? PaymentService.getByDelegateId(session.delegateId) : null;
+  const userReg = remoteReg || (session ? PaymentService.getByDelegateId(session.delegateId) : null);
 
   // Stages calculation
   const isAccountVerified = true;
   const isProfileComplete = !!profile;
   const isPaperSubmitted = !!latestPaper;
-  const isPaymentPaid = userReg?.paymentStatus === 'paid';
+  const isPaymentPaid = userReg?.paymentStatus === 'paid' || userReg?.paymentStatus === 'VERIFIED' || userReg?.paymentStatus === 'SUCCESS';
   const isCheckedIn = !!userReg?.isCheckedIn;
 
   const getPaperStageIndex = (status?: string) => {

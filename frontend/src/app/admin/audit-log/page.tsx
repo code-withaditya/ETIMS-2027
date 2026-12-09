@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { AuthService } from '@/services/auth.service';
+import { api } from '@/services/apiClient';
 import { AuditLogEntry } from '@/types';
 import { Activity, Search, Shield, Clock } from 'lucide-react';
 
@@ -11,6 +12,23 @@ export default function AdminAuditLogPage() {
 
   useEffect(() => {
     setLogs(AuthService.getAuditLogs());
+    api
+      .get<{ success: boolean; logs: any[] }>('/audit-log?limit=200')
+      .then((res) => {
+        if (Array.isArray(res?.logs)) {
+          const mapped: AuditLogEntry[] = res.logs.map((l) => ({
+            id: l.id,
+            timestamp: l.timestamp,
+            role: l.role,
+            actor: l.user_name || l.actor || 'Staff',
+            action: l.action,
+            details: l.details || '',
+            targetId: l.user_id,
+          }));
+          setLogs(mapped);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const filtered = logs.filter(l => {

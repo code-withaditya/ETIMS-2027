@@ -35,13 +35,30 @@ export default function AdminVolunteersPage() {
     setMaxLimit(ctrl.maxLimit);
     setClosedMsg(ctrl.closedMsg);
     setLimitMsg(ctrl.limitMsg);
+
+    VolunteerService.fetchAll()
+      .then((list) => setVolunteers(list))
+      .catch(() => {});
+
+    VolunteerService.fetchControls()
+      .then((remote) => {
+        setRegOpen(remote.isOpen);
+        setMaxLimit(remote.maxLimit);
+        setClosedMsg(remote.closedMsg);
+        setLimitMsg(remote.limitMsg);
+      })
+      .catch(() => {});
   }, []);
 
-  const handleSaveControls = (e: React.FormEvent) => {
+  const handleSaveControls = async (e: React.FormEvent) => {
     e.preventDefault();
-    VolunteerService.saveControls({ isOpen: regOpen, maxLimit, closedMsg, limitMsg });
-    setSavedSettings(true);
-    setTimeout(() => setSavedSettings(false), 3000);
+    try {
+      await VolunteerService.saveControlsRemote({ isOpen: regOpen, maxLimit, closedMsg, limitMsg });
+      setSavedSettings(true);
+      setTimeout(() => setSavedSettings(false), 3000);
+    } catch (err: any) {
+      alert(err?.message || 'Failed to save volunteer controls to server.');
+    }
   };
 
   const handleOpenModal = (v: VolunteerApplication) => {
@@ -58,31 +75,36 @@ export default function AdminVolunteersPage() {
     }
   };
 
-  const handleSaveApproval = (e: React.FormEvent) => {
+  const handleSaveApproval = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedVol) return;
 
     const finalPass = editPassword.trim() || selectedVol.password;
-    VolunteerService.approve(selectedVol.id, editPermissions, finalPass);
-    
-    const updatedList = VolunteerService.getAll();
-    setVolunteers(updatedList);
-    
-    const approvedObj = updatedList.find(x => x.id === selectedVol.id) || selectedVol;
-    setSelectedVol(null);
+    try {
+      const approvedObj = await VolunteerService.approveRemote(selectedVol.id, editPermissions, finalPass);
+      const updatedList = await VolunteerService.fetchAll().catch(() => VolunteerService.getAll());
+      setVolunteers(updatedList);
+      setSelectedVol(null);
 
-    // Trigger email preview dispatch notification
-    setEmailPreviewModal({ vol: approvedObj, pass: finalPass });
-    setSuccessMsg(`Volunteer "${approvedObj.fullName}" successfully approved! Approval email dispatched to ${approvedObj.email}.`);
-    setTimeout(() => setSuccessMsg(null), 4000);
+      setEmailPreviewModal({ vol: approvedObj, pass: finalPass });
+      setSuccessMsg(`Volunteer "${approvedObj.fullName}" approved and saved to database!`);
+      setTimeout(() => setSuccessMsg(null), 4000);
+    } catch (err: any) {
+      alert(err?.message || 'Failed to approve volunteer.');
+    }
   };
 
-  const handleReject = (id: string) => {
+  const handleReject = async (id: string) => {
     if (confirm('Are you sure you want to reject this volunteer application?')) {
-      VolunteerService.reject(id);
-      setVolunteers(VolunteerService.getAll());
-      setSuccessMsg('Volunteer application rejected.');
-      setTimeout(() => setSuccessMsg(null), 3500);
+      try {
+        await VolunteerService.rejectRemote(id);
+        const updatedList = await VolunteerService.fetchAll().catch(() => VolunteerService.getAll());
+        setVolunteers(updatedList);
+        setSuccessMsg('Volunteer application rejected.');
+        setTimeout(() => setSuccessMsg(null), 3500);
+      } catch (err: any) {
+        alert(err?.message || 'Failed to reject volunteer.');
+      }
     }
   };
 
@@ -451,8 +473,8 @@ export default function AdminVolunteersPage() {
               <strong>Assigned Password:</strong> {emailPreviewModal.pass}<br />
               <strong>Assigned Duties:</strong> {emailPreviewModal.vol.assignedPermissions.join(', ')}<br /><br />
               Sign in at the admin portal login page:<br />
-              <a href="http://localhost:3000/admin/login/" target="_blank" rel="noreferrer" style={{ color: '#2563EB', wordBreak: 'break-all' }}>
-                http://localhost:3000/admin/login/
+              <a href="/admin/login/" target="_blank" rel="noreferrer" style={{ color: 'var(--info-blue)', wordBreak: 'break-all' }}>
+                /admin/login/
               </a><br /><br />
               Regards,<br />
               Conference Secretariat, ETIMS 2027

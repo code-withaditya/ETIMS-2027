@@ -5,6 +5,9 @@ import { uploadManuscript } from '../middleware/upload.middleware';
 
 const router = Router();
 
+// Public status lookup (non-sensitive fields only)
+router.get('/public/:id', PapersController.getPublicStatus);
+
 // Delegate routes
 router.post('/', requireAuth, uploadManuscript.single('manuscript'), PapersController.submitPaper);
 router.get('/my', requireAuth, PapersController.getMyPapers);

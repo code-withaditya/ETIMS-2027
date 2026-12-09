@@ -1,6 +1,7 @@
 import { CertificateService, CertificateCategoryConfig } from './certificate.service';
 import { PaymentService } from '@/services/payment.service';
 import { PaperService } from '@/services/paper.service';
+import { api } from './apiClient';
 
 export interface AwardAssignment {
   bestPaperId?: string;       // Registration ID or Delegate ID
@@ -60,5 +61,17 @@ export const CertificateServiceExtended = {
     } catch {
       return [];
     }
-  }
+  },
+
+  async fetchConfigRemote() {
+    const { categories, awards } = await CertificateService.fetchConfig();
+    this.saveAwardAssignments(awards || {});
+    return { categories, awards: awards || {} };
+  },
+
+  async saveAwardsRemote(assignments: AwardAssignment): Promise<AwardAssignment> {
+    this.saveAwardAssignments(assignments);
+    const res = await api.put<{ success: boolean; awards: AwardAssignment }>('/certificates/awards', { awards: assignments });
+    return res.awards || assignments;
+  },
 };

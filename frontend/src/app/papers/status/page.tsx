@@ -4,17 +4,59 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Search, FileText, CheckCircle2, Clock, AlertCircle, ArrowLeft } from 'lucide-react';
 import { PaperService } from '@/services/paper.service';
+import { api } from '@/services/apiClient';
 import { PaperSubmission } from '@/types';
 
 export default function PaperStatusLookupPage() {
   const [paperId, setPaperId] = useState('');
   const [searchedPaper, setSearchedPaper] = useState<PaperSubmission | null | 'NOT_FOUND'>(null);
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!paperId.trim()) return;
+    const cleanId = paperId.trim();
+    if (!cleanId) return;
 
-    const paper = PaperService.getById(paperId.trim());
+    try {
+      const res = await api.get<{ success: boolean; paper: any }>(`/papers/public/${encodeURIComponent(cleanId)}`);
+      const p = res.paper;
+      if (p) {
+        const up = String(p.status || '').toUpperCase();
+        const mappedStatus =
+          up === 'ACCEPTED' ? 'accepted'
+          : up === 'REJECTED' ? 'rejected'
+          : up === 'PEER_REVIEW' ? 'peer_review'
+          : up === 'UNDER_REVIEW' || up === 'UNDER_SCREENING' ? 'under_screening'
+          : 'submitted';
+        setSearchedPaper({
+          id: p.id,
+          delegateId: '',
+          trackId: p.track_id,
+          title: p.title,
+          abstractText: '',
+          wordCount: 0,
+          keywords: String(p.keywords || '').split(',').map((k: string) => k.trim()).filter(Boolean),
+          correspondingAuthor: {
+            name: p.author_name || 'Author',
+            email: '',
+            mobile: '',
+            institution: p.author_institution || '',
+            presentingInPerson: true,
+          },
+          coAuthors: [],
+          fileName: '',
+          fileSize: 0,
+          status: mappedStatus as any,
+          statusNote: p.screening_notes || '',
+          uploadedAt: p.created_at,
+          updatedAt: p.updated_at,
+        });
+        return;
+      }
+    } catch {
+      // fallback to local cache if backend returns 404
+    }
+
+    const paper = PaperService.getById(cleanId);
     if (paper) {
       setSearchedPaper(paper);
     } else {

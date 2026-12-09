@@ -6,6 +6,7 @@ import { DelegateRegistration } from '@/types';
 import { Search, Download, CheckCircle2, Clock, XCircle, CreditCard, ShieldCheck } from 'lucide-react';
 import { useAdminAuth } from '@/context/AdminAuthProvider';
 import { AuthService } from '@/services/auth.service';
+import { api } from '@/services/apiClient';
 
 export default function AdminRegistrationsPage() {
   const { session } = useAdminAuth();
@@ -21,9 +22,41 @@ export default function AdminRegistrationsPage() {
   const [reconPreview, setReconPreview] = useState<{ fileName: string; fileContent: string; matchedRegIds: string[]; totalRows: number } | null>(null);
   const [reconSuccessMsg, setReconSuccessMsg] = useState<string | null>(null);
 
-  const refreshList = () => {
-    setRegistrations(PaymentService.getAll());
+  const refreshList = async () => {
+    const localRegs = PaymentService.getAll();
     setReconAudits(PaymentService.getReconAudits());
+    try {
+      const res = await api.get<{ success: boolean; registrations: any[] }>('/payments');
+      const dbRegs: DelegateRegistration[] = (res.registrations || []).map((r) => ({
+        id: r.id,
+        delegateId: r.delegate_id,
+        delegateName: r.delegate_name || 'Delegate',
+        delegateEmail: r.delegate_email || '',
+        delegateMobile: r.delegate_mobile || '',
+        delegateType: 'student',
+        institution: r.delegate_institution || 'NSIT Bihta',
+        categoryCode: r.category_code,
+        categoryLabel: r.category_name,
+        slab: r.is_early_bird ? 'early' : 'regular',
+        amountInr: Number(r.amount_paid) || Number(r.base_fee) || 0,
+        paymentStatus: r.payment_status as any,
+        paymentMethod: (r.payment_mode || 'bank_transfer') as any,
+        transactionId: r.bank_ref_no || r.phonepe_txn_id || '',
+        screenshotUrl: r.payment_screenshot || undefined,
+        verificationNote: r.verification_note || undefined,
+        verifiedBy: r.verified_by || undefined,
+        receiptNumber: r.receipt_number || undefined,
+        qrPayload: r.qr_payload || undefined,
+        paidAt: r.paid_at || undefined,
+        isCheckedIn: Boolean(r.is_checked_in),
+        checkedInAt: r.checkin_timestamp || undefined,
+        createdAt: r.created_at,
+      }));
+      const seen = new Set(dbRegs.map((d) => d.id));
+      setRegistrations([...dbRegs, ...localRegs.filter((lr) => !seen.has(lr.id))]);
+    } catch {
+      setRegistrations(localRegs);
+    }
   };
 
   useEffect(() => {
@@ -77,12 +110,28 @@ export default function AdminRegistrationsPage() {
     if (!reconPreview) return;
     const actor = session?.name || 'Super Admin';
 
-    reconPreview.matchedRegIds.forEach(regId => {
+    for (const regId of reconPreview.matchedRegIds) {
       const reg = PaymentService.getById(regId);
       if (reg && reg.paymentStatus !== 'VERIFIED') {
-        PaymentService.adminVerifyPayment(regId, actor);
+        const verified = PaymentService.adminVerifyPayment(regId, actor);
+        if (verified?.delegateEmail) {
+          api.post('/admin/email/send', {
+            type: 'payment_approved',
+            to: verified.delegateEmail,
+            data: {
+              name: verified.delegateName,
+              delegateId: verified.delegateId,
+              registrationId: verified.id,
+              receiptNumber: verified.receiptNumber,
+              transactionId: verified.transactionId || 'Verified',
+              amount: verified.amountInr,
+              paymentMethod: verified.paymentMethod || 'Bank Transfer / UTR',
+              paymentDate: new Date().toLocaleDateString('en-IN', { dateStyle: 'medium' }),
+            }
+          }).catch(() => {});
+        }
       }
-    });
+    }
 
     PaymentService.saveReconAudit({
       fileName: reconPreview.fileName,
@@ -131,18 +180,64 @@ export default function AdminRegistrationsPage() {
 
   const [verificationNoteInput, setVerificationNoteInput] = useState('');
 
-  const handleApprove = (regId: string) => {
+  const handleApprove = async (regId: string) => {
     const actor = session?.name || 'Staff Admin';
-    PaymentService.adminVerifyPayment(regId, actor, verificationNoteInput);
+    const note = verificationNoteInput;
+    const verified = PaymentService.adminVerifyPayment(regId, actor, note);
+
+    try {
+      let emailSent = false;
+      try {
+        const res = await api.post<{ success: boolean; emailSent?: boolean }>('/payments/verify', {
+          registrationId: regId,
+          paymentMode: verified?.paymentMethod,
+          note: note || undefined,
+        });
+        emailSent = Boolean(res?.emailSent);
+      } catch (err: any) {
+        if (verified?.delegateEmail) {
+          const fallbackRes = await api.post<{ success: boolean }>('/admin/email/send', {
+            type: 'payment_approved',
+            to: verified.delegateEmail,
+            data: {
+              name: verified.delegateName,
+              delegateId: verified.delegateId,
+              registrationId: verified.id,
+              receiptNumber: verified.receiptNumber,
+              transactionId: verified.transactionId || 'Verified',
+              amount: verified.amountInr,
+              paymentMethod: verified.paymentMethod || 'UPI / Bank Transfer',
+              paymentDate: new Date().toLocaleDateString('en-IN', { dateStyle: 'medium' }),
+              note: note || undefined,
+            },
+          });
+          emailSent = Boolean(fallbackRes?.success);
+        } else {
+          throw err;
+        }
+      }
+      setReconSuccessMsg(
+        emailSent
+          ? `Payment approved for ${regId}! Approval & pass email sent to ${verified?.delegateEmail}.`
+          : `Payment approved for ${regId}. (Email logged with delivery status in /admin/email).`
+      );
+    } catch (err: any) {
+      setReconSuccessMsg(
+        `Payment approved for ${regId}, but approval email failed: ${err?.message || 'Check /admin/email logs.'}`
+      );
+    }
+
     refreshList();
     setActiveModalReg(null);
     setVerificationNoteInput('');
+    setTimeout(() => setReconSuccessMsg(null), 6000);
   };
 
-  const handleMarkNotVerified = (regId: string) => {
+  const handleMarkNotVerified = async (regId: string) => {
     const actor = session?.name || 'Staff Admin';
     PaymentService.adminMarkNotVerified(regId, actor, verificationNoteInput);
-    refreshList();
+    await api.post('/payments/reject', { registrationId: regId, reason: verificationNoteInput }).catch(() => {});
+    await refreshList();
     setActiveModalReg(null);
     setVerificationNoteInput('');
   };

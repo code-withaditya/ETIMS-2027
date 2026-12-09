@@ -3,10 +3,11 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Mail, Phone, Lock, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ArrowRight } from 'lucide-react';
 import { PasswordField } from '@/components/delegate/PasswordField';
-import { DelegateService } from '@/services/delegate.service';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
+import { api } from '@/services/apiClient';
+import { DelegateProfile } from '@/types';
 
 const FAILED_LOGIN_KEY = 'etims.delegate_failed_logins';
 const MAX_FAILS = 5;
@@ -23,33 +24,35 @@ export default function DelegateLoginPage() {
 function DelegateLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get('redirect') || '/delegate';
-  const { login } = useDelegateAuth();
+  const redirectUrl = searchParams.get('redirect') || '/participant';
+  const resetSuccess = searchParams.get('reset') === 'success';
+  const { loginWithToken } = useDelegateAuth();
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLockedOut, setIsLockedOut] = useState(false);
   const [lockoutRemaining, setLockoutRemaining] = useState(0);
 
-  // Check lockout
   useEffect(() => {
     const raw = localStorage.getItem(FAILED_LOGIN_KEY);
     if (raw) {
-      const data = JSON.parse(raw);
-      if (data.lockedUntil && Date.now() < data.lockedUntil) {
-        setIsLockedOut(true);
-        setLockoutRemaining(Math.ceil((data.lockedUntil - Date.now()) / 1000));
-      }
+      try {
+        const data = JSON.parse(raw);
+        if (data.lockedUntil && Date.now() < data.lockedUntil) {
+          setIsLockedOut(true);
+          setLockoutRemaining(Math.ceil((data.lockedUntil - Date.now()) / 1000));
+        }
+      } catch {}
     }
   }, []);
 
-  // Countdown timer for lockout
   useEffect(() => {
     if (!isLockedOut || lockoutRemaining <= 0) return;
     const timer = setInterval(() => {
-      setLockoutRemaining(prev => {
+      setLockoutRemaining((prev) => {
         if (prev <= 1) {
           setIsLockedOut(false);
           localStorage.removeItem(FAILED_LOGIN_KEY);
@@ -63,7 +66,10 @@ function DelegateLoginForm() {
 
   const recordFailedAttempt = () => {
     const raw = localStorage.getItem(FAILED_LOGIN_KEY);
-    const data = raw ? JSON.parse(raw) : { count: 0, lockedUntil: null };
+    let data = { count: 0, lockedUntil: null as number | null };
+    if (raw) {
+      try { data = JSON.parse(raw); } catch {}
+    }
     data.count += 1;
     if (data.count >= MAX_FAILS) {
       data.lockedUntil = Date.now() + LOCKOUT_MS;
@@ -73,7 +79,7 @@ function DelegateLoginForm() {
     localStorage.setItem(FAILED_LOGIN_KEY, JSON.stringify(data));
   };
 
-  const handlePasswordLogin = (e: React.FormEvent) => {
+  const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -83,36 +89,50 @@ function DelegateLoginForm() {
     }
 
     const cleanId = identifier.trim().toLowerCase();
-    const account = DelegateService.getAccountByIdentifier(cleanId);
+    setIsSubmitting(true);
 
-    if (!account || account.password !== password) {
-      recordFailedAttempt();
-      setErrorMsg('Invalid email/mobile or password.');
-      return;
-    }
+    try {
+      const res = await api.post<{
+        success: boolean;
+        token: string;
+        user: { id: string; email: string; mobile: string; name: string; hasProfile?: boolean; createdAt?: string };
+        profile?: DelegateProfile | null;
+        message?: string;
+      }>('/auth/delegate-login', {
+        identifier: cleanId,
+        password,
+      });
 
-    // Clear failed logins
-    localStorage.removeItem(FAILED_LOGIN_KEY);
-    const profile = DelegateService.getProfileByDelegateId(account.id);
+      if (!res.success || !res.token || !res.user) {
+        recordFailedAttempt();
+        setErrorMsg(res.message || 'Invalid email/mobile or password.');
+        return;
+      }
 
-    login(account, profile?.fullName);
+      localStorage.removeItem(FAILED_LOGIN_KEY);
+      loginWithToken(res.token, res.user, res.profile || null);
 
-    if (!account.profileCompleted) {
-      router.push('/delegate/register');
-    } else {
-      router.push(redirectUrl);
+      if (!res.user.hasProfile) {
+        router.push('/participant/register');
+      } else {
+        router.push(redirectUrl);
+      }
+    } catch (err: any) {
+      if (err?.status === 401) {
+        recordFailedAttempt();
+      }
+      setErrorMsg(err.message || 'Invalid email/mobile or password.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   return (
     <div style={{ minHeight: '80vh', padding: '3.5rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--bg)' }}>
-      <div
-        className="card-form"
-        style={{ width: '100%', maxWidth: '480px', padding: '2.5rem' }}
-      >
+      <div className="live-card" style={{ width: '100%', maxWidth: '480px', padding: '2.5rem' }}>
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
           <div className="badge-pill">Delegate Portal</div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '0.35rem' }}>
+          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--burgundy)', marginBottom: '0.35rem' }}>
             Delegate Sign In
           </h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--muted)', margin: 0 }}>
@@ -120,8 +140,14 @@ function DelegateLoginForm() {
           </p>
         </div>
 
+        {resetSuccess && (
+          <div style={{ backgroundColor: 'var(--green-50)', border: '1px solid var(--green-200)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', color: 'var(--green-700)', fontSize: '0.8125rem', marginBottom: '1.5rem' }}>
+            Password updated successfully. Please sign in with your new password.
+          </div>
+        )}
+
         {errorMsg && (
-          <div style={{ backgroundColor: 'var(--red-50)', border: '1px solid #FECACA', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', color: 'var(--red-600)', fontSize: '0.8125rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ backgroundColor: 'var(--red-50)', border: '1px solid rgba(220, 38, 38, 0.3)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', color: 'var(--red-600)', fontSize: '0.8125rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <AlertCircle size={16} style={{ flexShrink: 0 }} />
             <span>{errorMsg}</span>
           </div>
@@ -139,7 +165,7 @@ function DelegateLoginForm() {
               disabled={isLockedOut}
               placeholder="author@institution.edu or 9876543210"
               value={identifier}
-              onChange={e => setIdentifier(e.target.value)}
+              onChange={(e) => setIdentifier(e.target.value)}
               className="form-control-custom"
             />
           </div>
@@ -147,7 +173,7 @@ function DelegateLoginForm() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
               <span className="form-label" style={{ margin: 0 }}>Password</span>
-              <Link href="/delegate/forgot-password" style={{ fontSize: '0.8125rem', color: 'var(--blue-600)', fontWeight: 600 }}>
+              <Link href="/participant/forgot-password" style={{ fontSize: '0.8125rem', color: 'var(--brand-rose)', fontWeight: 600 }}>
                 Forgot password?
               </Link>
             </div>
@@ -161,18 +187,18 @@ function DelegateLoginForm() {
 
           <button
             type="submit"
-            disabled={isLockedOut || !identifier || !password}
+            disabled={isLockedOut || isSubmitting || !identifier || !password}
             className="btn-primary"
             style={{ width: '100%', padding: '0.75rem', marginTop: '0.5rem' }}
           >
-            <span>{isLockedOut ? `Locked (${lockoutRemaining}s)` : 'Sign In'}</span>
+            <span>{isLockedOut ? `Locked (${lockoutRemaining}s)` : isSubmitting ? 'Signing In...' : 'Sign In'}</span>
             <ArrowRight size={16} />
           </button>
         </form>
 
         <div style={{ marginTop: '2rem', textAlign: 'center', borderTop: '1px solid var(--border)', paddingTop: '1.25rem', fontSize: '0.875rem', color: 'var(--muted)' }}>
           Don&apos;t have a delegate account?{' '}
-          <Link href="/delegate/signup" style={{ fontWeight: 700, color: 'var(--blue-600)' }}>
+          <Link href="/participant/signup" style={{ fontWeight: 700, color: 'var(--brand-rose)' }}>
             Sign up now
           </Link>
         </div>

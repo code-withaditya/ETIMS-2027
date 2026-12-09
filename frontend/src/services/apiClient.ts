@@ -1,7 +1,9 @@
 /**
  * Enterprise API Client for ETIMS 2027 Backend REST API
- * Automatically detects backend availability and handles authentication headers.
+ * Uses NEXT_PUBLIC_API_URL in production and localhost:5000/api in local development.
  */
+
+import { STORE_KEYS } from '@/config/store-keys';
 
 const rawEnvUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 const API_BASE_URL = rawEnvUrl.trim().replace(/\/+$/, '');
@@ -13,43 +15,58 @@ class ApiClient {
     this.baseUrl = baseUrl;
   }
 
+  getBaseUrl(): string {
+    return this.baseUrl;
+  }
+
   private getAuthToken(): string | null {
     if (typeof window === 'undefined') return null;
 
-    // Check staff admin session
-    const adminSession = localStorage.getItem('etims.admin_session');
-    if (adminSession) {
+    const isAdminRoute = window.location.pathname.startsWith('/admin');
+    const orderedKeys = isAdminRoute
+      ? [
+          'etims.admin_jwt_token',
+          STORE_KEYS.ADMIN_SESSION,
+          'etims.admin_session',
+          'etims.jwt_token',
+          STORE_KEYS.DELEGATE_SESSION,
+          'etims.delegate_session',
+        ]
+      : [
+          'etims.jwt_token',
+          STORE_KEYS.DELEGATE_SESSION,
+          'etims.delegate_session',
+          'etims.admin_jwt_token',
+          STORE_KEYS.ADMIN_SESSION,
+          'etims.admin_session',
+        ];
+
+    for (const key of orderedKeys) {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      if (key === 'etims.jwt_token' || key === 'etims.admin_jwt_token') {
+        return raw;
+      }
       try {
-        const parsed = JSON.parse(adminSession);
-        if (parsed.token) return parsed.token;
-      } catch (e) {
-        // ignore
+        const parsed = JSON.parse(raw);
+        if (parsed?.token) return parsed.token;
+      } catch {
+        // ignore malformed storage entry
       }
     }
 
-    // Check delegate session
-    const delegateSession = localStorage.getItem('etims.delegate_session');
-    if (delegateSession) {
-      try {
-        const parsed = JSON.parse(delegateSession);
-        if (parsed.token) return parsed.token;
-      } catch (e) {
-        // ignore
-      }
-    }
-
-    return localStorage.getItem('etims.jwt_token');
+    return null;
   }
 
   async isBackendReachable(): Promise<boolean> {
     try {
       const res = await fetch(`${this.baseUrl}/health`, {
         method: 'GET',
-        headers: { 'Accept': 'application/json' },
-        cache: 'no-store'
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
       });
       return res.ok;
-    } catch (err) {
+    } catch {
       return false;
     }
   }
@@ -57,14 +74,24 @@ class ApiClient {
   async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const rawBase = this.baseUrl || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
     const cleanBase = rawBase.trim().replace(/\/+$/, '') || 'http://localhost:5000/api';
+
+    if (
+      typeof window !== 'undefined' &&
+      !process.env.NEXT_PUBLIC_API_URL &&
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1' &&
+      cleanBase.includes('localhost')
+    ) {
+      throw new Error('NEXT_PUBLIC_API_URL is not configured for this deployment.');
+    }
+
     const cleanEndpoint = endpoint.trim().startsWith('/') ? endpoint.trim() : `/${endpoint.trim()}`;
     const url = `${cleanBase}${cleanEndpoint}`;
-    console.log('[API Request URL]:', url);
     const token = this.getAuthToken();
 
     const headers: Record<string, string> = {
-      'Accept': 'application/json',
-      ...(options.headers as Record<string, string> || {})
+      Accept: 'application/json',
+      ...((options.headers as Record<string, string>) || {}),
     };
 
     if (!(options.body instanceof FormData)) {
@@ -77,22 +104,24 @@ class ApiClient {
 
     const response = await fetch(url, {
       ...options,
-      headers
+      headers,
     });
 
     const text = await response.text();
     let data: any;
     try {
       data = text ? JSON.parse(text) : {};
-    } catch (e) {
+    } catch {
       if (!response.ok) {
-        throw new Error(`API request failed with status ${response.status}: ${text.slice(0, 100)}`);
+        throw new Error(`API request failed with status ${response.status}: ${text.slice(0, 120)}`);
       }
-      throw new Error(`Unexpected non-JSON response from server (status ${response.status}). Ensure the backend API server is running at ${this.baseUrl}.`);
+      throw new Error(`Unexpected non-JSON response from server (status ${response.status}).`);
     }
 
     if (!response.ok) {
-      throw new Error(data.message || `API request failed with status ${response.status}`);
+      const err: any = new Error(data.message || `API request failed with status ${response.status}`);
+      err.status = response.status;
+      throw err;
     }
 
     return data;
@@ -106,7 +135,7 @@ class ApiClient {
     return this.request<T>(endpoint, {
       ...options,
       method: 'POST',
-      body: body instanceof FormData ? body : JSON.stringify(body)
+      body: body instanceof FormData ? body : JSON.stringify(body),
     });
   }
 
@@ -114,7 +143,7 @@ class ApiClient {
     return this.request<T>(endpoint, {
       ...options,
       method: 'PUT',
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
     });
   }
 
@@ -122,7 +151,7 @@ class ApiClient {
     return this.request<T>(endpoint, {
       ...options,
       method: 'PATCH',
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
     });
   }
 

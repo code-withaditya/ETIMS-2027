@@ -17,7 +17,7 @@ export default function DelegateProfilePage() {
 }
 
 function DelegateProfileEditor() {
-  const { session, profile, refreshProfile } = useDelegateAuth();
+  const { session, profile, setProfileState, refreshProfile } = useDelegateAuth();
   const userReg = session ? PaymentService.getByDelegateId(session.delegateId) : null;
   const isPaid = userReg?.paymentStatus === 'paid';
 
@@ -30,7 +30,7 @@ function DelegateProfileEditor() {
   const [accommodationNeeded, setAccommodationNeeded] = useState(profile?.accommodationNeeded || false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile) return;
 
@@ -46,10 +46,16 @@ function DelegateProfileEditor() {
       updatedAt: new Date().toISOString()
     };
 
-    DelegateService.saveProfile(updatedProfile);
-    refreshProfile();
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
+    try {
+      const saved = await DelegateService.saveProfileRemote(updatedProfile);
+      setProfileState(saved);
+      DelegateService.saveProfile(saved);
+      await refreshProfile();
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 3000);
+    } catch (err: any) {
+      alert(err.message || 'Failed to update profile.');
+    }
   };
 
   return (

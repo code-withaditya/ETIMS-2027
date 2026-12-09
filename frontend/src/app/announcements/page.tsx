@@ -5,6 +5,7 @@ import { Bell, Calendar, Tag, AlertTriangle } from 'lucide-react';
 import { BROCHURE_DATA } from '@/data/brochureData';
 import { STORE_KEYS } from '@/config/store-keys';
 import { StorageService } from '@/services/storage.service';
+import { CmsService } from '@/services/cms.service';
 import { Announcement } from '@/types';
 
 export default function AnnouncementsPage() {
@@ -15,6 +16,11 @@ export default function AnnouncementsPage() {
     if (stored.length > 0) {
       setAnnouncements(stored);
     }
+    CmsService.fetchAnnouncements()
+      .then((list) => {
+        if (list.length > 0) setAnnouncements(list);
+      })
+      .catch(() => {});
   }, []);
 
   return (

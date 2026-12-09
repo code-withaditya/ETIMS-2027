@@ -1,14 +1,23 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { DelegateGate } from '@/components/delegate/DelegateGate';
-import { BROCHURE_DATA } from '@/data/brochureData';
+import { BROCHURE_DATA, Milestone } from '@/data/brochureData';
+import { CmsService } from '@/services/cms.service';
 import { generateAllMilestonesIcs, downloadIcs } from '@/utils/ics';
 import { ArrowLeft, Download, Calendar, CheckCircle2 } from 'lucide-react';
 
 export default function DelegateImportantDatesPage() {
-  const milestones = BROCHURE_DATA.milestones;
+  const [milestones, setMilestones] = useState<Milestone[]>(BROCHURE_DATA.milestones);
+
+  useEffect(() => {
+    CmsService.fetchMilestones()
+      .then((list) => {
+        if (list.length > 0) setMilestones(list);
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <DelegateGate>

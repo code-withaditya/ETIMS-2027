@@ -29,16 +29,16 @@ export default function AdminStaffPage() {
 
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
-  const [password, setPassword] = useState('Etims@2027');
+  const [password, setPassword] = useState('');
   const [selectedRoutes, setSelectedRoutes] = useState<string[]>(ALL_FEATURES.map(f => f.route));
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   // Super Admin Credential Change States
   const [superEmail, setSuperEmail] = useState(() => {
     if (typeof window !== 'undefined') {
-      return localStorage.getItem('etims_super_admin_email') || 'superadmin@etims.demo';
+      return localStorage.getItem('etims_super_admin_email') || '';
     }
-    return 'superadmin@etims.demo';
+    return '';
   });
   const [currentPass, setCurrentPass] = useState('');
   const [newSuperPass, setNewSuperPass] = useState('');
@@ -79,7 +79,7 @@ export default function AdminStaffPage() {
     const newAdmin: CustomAdminAccount = {
       email: cleanEmail,
       name: name.trim(),
-      password: password.trim() || 'Etims@2027',
+      password: password.trim() || undefined,
       allowedRoutes: Array.from(new Set(['/admin', ...selectedRoutes])),
       createdAt: new Date().toISOString()
     };
@@ -96,7 +96,7 @@ export default function AdminStaffPage() {
 
     setEmail('');
     setName('');
-    setPassword('Etims@2027');
+    setPassword('');
     setSelectedRoutes(ALL_FEATURES.map(f => f.route));
     setSuccessMsg(`Staff admin "${newAdmin.name}" (${cleanEmail}) created successfully!`);
     setTimeout(() => setSuccessMsg(null), 3500);
@@ -305,7 +305,7 @@ export default function AdminStaffPage() {
               Create New Staff Admin
             </h3>
             <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-              Assigned admins sign in using their Email ID (Default Password: <code>Etims@2027</code>)
+              Assigned admins sign in using their Email ID and chosen password.
             </span>
           </div>
         </div>
@@ -346,7 +346,7 @@ export default function AdminStaffPage() {
                 required
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="Etims@2027"
+                placeholder="Enter password"
                 className="form-control-custom"
               />
             </div>

@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../db/databasePg';
-import { MailService } from '../services/mail.service';
+import { MailService, sendMail, MailTemplateType } from '../services/mail.service';
 import { AuthService } from '../services/auth.service';
 
 export const EmailController = {
@@ -76,16 +76,16 @@ export const EmailController = {
       `;
 
       for (const email of uniqueEmails) {
-        try {
-          await MailService.sendMail({
-            to: email,
-            subject: `[ETIMS 2027] ${subject}`,
-            text: messageBody,
-            html: htmlBody
-          });
+        const result = await sendMail('broadcast', {
+          to: email,
+          subject: `[ETIMS 2027] ${subject}`,
+          text: messageBody,
+          html: htmlBody,
+        });
+        if (result.success) {
           sentCount++;
-        } catch (mailErr) {
-          console.error(`[Broadcast Error] Failed to send to ${email}:`, mailErr);
+        } else {
+          console.error(`[Broadcast Error] Failed to send to ${email}:`, result.error);
           failedCount++;
         }
       }
@@ -227,12 +227,15 @@ export const EmailController = {
         </div>
       `;
 
-      await MailService.sendMail({
+      const replyResult = await sendMail('inquiry_reply', {
         to: recipientEmail,
         subject: `Re: ${inquiry.subject} [ETIMS 2027 Support]`,
         text: replyMessage,
-        html: emailHtml
+        html: emailHtml,
       });
+      if (!replyResult.success) {
+        throw new Error(replyResult.error || 'Failed to deliver reply email.');
+      }
 
       const repliedAt = new Date().toISOString();
       await pool.query(
@@ -263,6 +266,91 @@ export const EmailController = {
       res.json({ success: true, message: 'Inquiry status updated.' });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message || 'Failed to update status.' });
+    }
+  },
+
+  // 3. Send Typed Email (Used by Staff Admin actions & templates)
+  async sendTypedEmail(req: Request, res: Response): Promise<void> {
+    try {
+      const { type, recipientEmail, to, subject, text, html, htmlBody, data } = req.body;
+      const targetEmail = (recipientEmail || to || data?.to || '').trim();
+
+      if (!targetEmail) {
+        res.status(400).json({ success: false, message: 'Recipient email is required.' });
+        return;
+      }
+
+      const templateType: MailTemplateType = (type || 'custom') as MailTemplateType;
+      const mailResult = await sendMail(templateType, {
+        ...(data || {}),
+        to: targetEmail,
+        subject: subject || data?.subject,
+        text: text || data?.text,
+        html: html || htmlBody || data?.html,
+      });
+
+      if (!mailResult.success) {
+        res.status(502).json({
+          success: false,
+          message: mailResult.error || 'Email delivery failed.',
+          logId: mailResult.logId,
+        });
+        return;
+      }
+
+      res.json({
+        success: true,
+        message: `Email (${templateType}) sent to ${targetEmail}.`,
+        logId: mailResult.logId,
+        messageId: mailResult.messageId,
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to send email.' });
+    }
+  },
+
+  // 4. Fetch Email Delivery & Failure Audit Logs
+  async getEmailLogs(req: Request, res: Response): Promise<void> {
+    try {
+      const { status, type, limit } = req.query;
+      const maxRows = Math.min(Math.max(parseInt(String(limit || '200'), 10) || 200, 1), 500);
+
+      let query = 'SELECT * FROM email_logs WHERE 1=1';
+      const params: any[] = [];
+
+      if (status && String(status).toUpperCase() !== 'ALL') {
+        params.push(String(status).toUpperCase());
+        query += ` AND status = $${params.length}`;
+      }
+
+      if (type && String(type).toLowerCase() !== 'all') {
+        params.push(String(type).toLowerCase());
+        query += ` AND LOWER(type) = $${params.length}`;
+      }
+
+      params.push(maxRows);
+      query += ` ORDER BY created_at DESC LIMIT $${params.length}`;
+
+      const [logsRes, summaryRes] = await Promise.all([
+        pool.query(query, params),
+        pool.query(`
+          SELECT
+            COUNT(*)::int as total,
+            COUNT(*) FILTER (WHERE status = 'SENT')::int as sent,
+            COUNT(*) FILTER (WHERE status = 'FAILED')::int as failed
+          FROM email_logs
+        `),
+      ]);
+
+      const counts = summaryRes.rows[0] || { total: 0, sent: 0, failed: 0 };
+
+      res.json({
+        success: true,
+        logs: logsRes.rows,
+        counts,
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to fetch email logs.' });
     }
   }
 };

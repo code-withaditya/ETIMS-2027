@@ -31,9 +31,25 @@ export async function createEmailTables(pool: Pool) {
       replied_by TEXT
     );
 
+    -- Email Delivery & Failure Audit Logs Table
+    CREATE TABLE IF NOT EXISTS email_logs (
+      id TEXT PRIMARY KEY,
+      type TEXT NOT NULL,
+      recipient TEXT NOT NULL,
+      subject TEXT,
+      status TEXT NOT NULL, -- 'SENT' | 'FAILED'
+      error TEXT,
+      metadata_json TEXT,
+      message_id TEXT,
+      created_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_email_broadcasts_created ON email_broadcasts(created_at);
     CREATE INDEX IF NOT EXISTS idx_delegate_inquiries_email ON delegate_inquiries(sender_email);
     CREATE INDEX IF NOT EXISTS idx_delegate_inquiries_status ON delegate_inquiries(status);
+    CREATE INDEX IF NOT EXISTS idx_email_logs_status ON email_logs(status);
+    CREATE INDEX IF NOT EXISTS idx_email_logs_type ON email_logs(type);
+    CREATE INDEX IF NOT EXISTS idx_email_logs_created ON email_logs(created_at);
   `;
   try {
     await pool.query(query);

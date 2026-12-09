@@ -5,6 +5,7 @@ import { useAdminAuth } from '@/context/AdminAuthProvider';
 import { Shield, Key, Trash2, AlertTriangle, CheckCircle2, Lock, Unlock, Users, Award, Plus, Edit2, Check, X } from 'lucide-react';
 import { AuthService } from '@/services/auth.service';
 import { SponsorsService, SponsorItem } from '@/components/home/SponsorsSection';
+import { CmsService } from '@/services/cms.service';
 
 export default function AdminSettingsPage() {
   const { session, logout } = useAdminAuth();
@@ -56,13 +57,46 @@ export default function AdminSettingsPage() {
     if (storedQr) setQrCodeUrl(storedQr);
 
     setSponsors(SponsorsService.getAll());
+
+    CmsService.fetchPublicSettings()
+      .then(({ settings }) => {
+        if (settings.registration_controls) {
+          setRegOpen(settings.registration_controls.isOpen ?? true);
+          setMaxRegLimit(Number(settings.registration_controls.maxLimit) || 500);
+          if (settings.registration_controls.closedMsg) {
+            setClosedMessage(settings.registration_controls.closedMsg);
+          }
+        }
+        if (settings.bank_upi_settings) {
+          if (settings.bank_upi_settings.bankName) setBankName(settings.bank_upi_settings.bankName);
+          if (settings.bank_upi_settings.bankAccNo) setBankAccNo(settings.bank_upi_settings.bankAccNo);
+          if (settings.bank_upi_settings.bankIfsc) setBankIfsc(settings.bank_upi_settings.bankIfsc);
+          if (settings.bank_upi_settings.upiId) setUpiId(settings.bank_upi_settings.upiId);
+          if (settings.bank_upi_settings.qrCodeUrl !== undefined) setQrCodeUrl(settings.bank_upi_settings.qrCodeUrl || '');
+        }
+      })
+      .catch(() => {});
+
+    SponsorsService.fetchAll()
+      .then((list) => setSponsors(list))
+      .catch(() => {});
   }, []);
 
-  const handleSaveRegistrationSettings = (e: React.FormEvent) => {
+  const handleSaveRegistrationSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     localStorage.setItem('etims_reg_open', String(regOpen));
     localStorage.setItem('etims_reg_limit', String(maxRegLimit));
     localStorage.setItem('etims_reg_closed_msg', closedMessage);
+    try {
+      await CmsService.saveSetting('registration_controls', {
+        isOpen: regOpen,
+        maxLimit: Number(maxRegLimit) || 500,
+        closedMsg: closedMessage,
+      });
+    } catch (err: any) {
+      alert(err?.message || 'Failed to save registration controls to server.');
+      return;
+    }
     setSavedSettings(true);
     AuthService.logAudit(
       session?.role || 'SUPER_ADMIN',
@@ -73,7 +107,7 @@ export default function AdminSettingsPage() {
     setTimeout(() => setSavedSettings(false), 3000);
   };
 
-  const handleSavePaymentSettings = (e: React.FormEvent) => {
+  const handleSavePaymentSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     localStorage.setItem('etims_gateway_mode', 'bank_transfer');
     localStorage.setItem('etims_bank_name', bankName);
@@ -82,6 +116,19 @@ export default function AdminSettingsPage() {
     localStorage.setItem('etims_bank_upi', upiId);
     if (qrCodeUrl) {
       localStorage.setItem('etims_bank_qr', qrCodeUrl);
+    }
+    try {
+      await CmsService.saveSetting('bank_upi_settings', {
+        gatewayMode: 'bank_transfer',
+        bankName,
+        bankAccNo,
+        bankIfsc,
+        upiId,
+        qrCodeUrl,
+      });
+    } catch (err: any) {
+      alert(err?.message || 'Failed to save bank/UPI settings to server.');
+      return;
     }
     setSavedPaymentSettings(true);
     AuthService.logAudit(
@@ -93,31 +140,38 @@ export default function AdminSettingsPage() {
     setTimeout(() => setSavedPaymentSettings(false), 3000);
   };
 
-  const handleSaveSponsor = (e: React.FormEvent) => {
+  const handleSaveSponsor = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!spName.trim()) return;
 
-    if (editingSpId) {
-      SponsorsService.update(editingSpId, {
-        name: spName.trim(),
-        tier: spTier,
-        logoUrl: spLogo.trim(),
-        websiteUrl: spWebsite.trim() || undefined,
-        displayOrder: Number(spOrder) || 1,
-        isActive: spActive
-      });
-      AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Admin', 'UPDATE_SPONSOR', `Updated sponsor: ${spName}`);
-      setEditingSpId(null);
-    } else {
-      SponsorsService.add({
-        name: spName.trim(),
-        tier: spTier,
-        logoUrl: spLogo.trim(),
-        websiteUrl: spWebsite.trim() || undefined,
-        displayOrder: Number(spOrder) || 1,
-        isActive: spActive
-      });
-      AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Admin', 'ADD_SPONSOR', `Added sponsor: ${spName}`);
+    try {
+      if (editingSpId) {
+        await SponsorsService.updateRemote(editingSpId, {
+          name: spName.trim(),
+          tier: spTier,
+          logoUrl: spLogo.trim(),
+          websiteUrl: spWebsite.trim() || undefined,
+          displayOrder: Number(spOrder) || 1,
+          isActive: spActive,
+        });
+        AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Admin', 'UPDATE_SPONSOR', `Updated sponsor: ${spName}`);
+        setEditingSpId(null);
+      } else {
+        await SponsorsService.createRemote({
+          name: spName.trim(),
+          tier: spTier,
+          logoUrl: spLogo.trim(),
+          websiteUrl: spWebsite.trim() || undefined,
+          displayOrder: Number(spOrder) || 1,
+          isActive: spActive,
+        });
+        AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Admin', 'ADD_SPONSOR', `Added sponsor: ${spName}`);
+      }
+      const latest = await SponsorsService.fetchAll();
+      setSponsors(latest);
+    } catch (err: any) {
+      alert(err?.message || 'Failed to save sponsor to server.');
+      return;
     }
 
     setSpName('');
@@ -125,7 +179,6 @@ export default function AdminSettingsPage() {
     setSpWebsite('');
     setSpOrder(sponsors.length + 1);
     setSpActive(true);
-    setSponsors(SponsorsService.getAll());
   };
 
   const handleEditSponsor = (sp: SponsorItem) => {
@@ -138,20 +191,28 @@ export default function AdminSettingsPage() {
     setSpActive(sp.isActive);
   };
 
-  const handleToggleSponsor = (id: string) => {
+  const handleToggleSponsor = async (id: string) => {
     const sp = sponsors.find(s => s.id === id);
     if (!sp) return;
-    SponsorsService.update(id, { isActive: !sp.isActive });
-    setSponsors(SponsorsService.getAll());
-    AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Admin', 'TOGGLE_SPONSOR', `Toggled sponsor status: ${sp.name}`);
+    try {
+      await SponsorsService.updateRemote(id, { isActive: !sp.isActive });
+      setSponsors(await SponsorsService.fetchAll());
+      AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Admin', 'TOGGLE_SPONSOR', `Toggled sponsor status: ${sp.name}`);
+    } catch (err: any) {
+      alert(err?.message || 'Failed to toggle sponsor.');
+    }
   };
 
-  const handleDeleteSponsor = (id: string) => {
+  const handleDeleteSponsor = async (id: string) => {
     const sp = sponsors.find(s => s.id === id);
     if (confirm(`Are you sure you want to remove sponsor "${sp?.name || id}"?`)) {
-      SponsorsService.remove(id);
-      setSponsors(SponsorsService.getAll());
-      AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Admin', 'REMOVE_SPONSOR', `Removed sponsor ID: ${id}`);
+      try {
+        await SponsorsService.removeRemote(id);
+        setSponsors(await SponsorsService.fetchAll());
+        AuthService.logAudit(session?.role || 'SUPER_ADMIN', session?.name || 'Admin', 'REMOVE_SPONSOR', `Removed sponsor ID: ${id}`);
+      } catch (err: any) {
+        alert(err?.message || 'Failed to remove sponsor.');
+      }
     }
   };
 

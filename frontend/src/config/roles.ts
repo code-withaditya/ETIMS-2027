@@ -73,11 +73,3 @@ export interface CustomAdminAccount {
   allowedRoutes: string[];
   createdAt: string;
 }
-
-export const DEFAULT_SUPER_ADMIN = {
-  email: 'superadmin@etims.demo',
-  role: 'SUPER_ADMIN' as AdminRole,
-  name: 'Prof. Super Admin'
-};
-
-export const DEMO_ADMIN_PASSWORD = 'Etims@2027';

@@ -58,10 +58,21 @@ export interface InquiryItem {
   } | null;
 }
 
+export interface EmailLogItem {
+  id: string;
+  type: string;
+  recipient: string;
+  subject?: string;
+  status: 'SENT' | 'FAILED';
+  error?: string | null;
+  message_id?: string | null;
+  created_at: string;
+}
+
 export default function SuperAdminEmailCenterPage() {
   const { session } = useAdminAuth();
 
-  const [activeTab, setActiveTab] = useState<'broadcast' | 'inbox' | 'history'>('broadcast');
+  const [activeTab, setActiveTab] = useState<'broadcast' | 'inbox' | 'history' | 'logs'>('broadcast');
 
   // Broadcast state
   const [subject, setSubject] = useState('');
@@ -73,9 +84,17 @@ export default function SuperAdminEmailCenterPage() {
   const [broadcastSuccess, setBroadcastSuccess] = useState('');
   const [broadcastError, setBroadcastError] = useState('');
 
-  // History & Inbox state
+  // History, Logs & Inbox state
   const [broadcasts, setBroadcasts] = useState<BroadcastItem[]>([]);
   const [inquiries, setInquiries] = useState<InquiryItem[]>([]);
+  const [emailLogs, setEmailLogs] = useState<EmailLogItem[]>([]);
+  const [emailLogCounts, setEmailLogCounts] = useState<{ total: number; sent: number; failed: number }>({
+    total: 0,
+    sent: 0,
+    failed: 0,
+  });
+  const [logStatusFilter, setLogStatusFilter] = useState<'ALL' | 'FAILED' | 'SENT'>('ALL');
+  const [logTypeFilter, setLogTypeFilter] = useState<string>('all');
   const [isLoading, setIsLoading] = useState(true);
 
   // Delegate Emails list for live rotation card
@@ -103,16 +122,28 @@ export default function SuperAdminEmailCenterPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [bcRes, inqRes] = await Promise.all([
+      const [bcRes, inqRes, logsRes] = await Promise.all([
         api.get<{ success: boolean; broadcasts: BroadcastItem[] }>('/admin/email/broadcasts').catch(() => ({ broadcasts: [] })),
-        api.get<{ success: boolean; inquiries: InquiryItem[] }>('/admin/email/inquiries').catch(() => ({ inquiries: [] }))
+        api.get<{ success: boolean; inquiries: InquiryItem[] }>('/admin/email/inquiries').catch(() => ({ inquiries: [] })),
+        api
+          .get<{ success: boolean; logs: EmailLogItem[]; counts?: { total: number; sent: number; failed: number } }>(
+            `/admin/email/logs?status=${encodeURIComponent(logStatusFilter)}&type=${encodeURIComponent(logTypeFilter)}`
+          )
+          .catch(() => ({ logs: [], counts: { total: 0, sent: 0, failed: 0 } })),
       ]);
       setBroadcasts(bcRes.broadcasts || []);
       setInquiries(inqRes.inquiries || []);
+      setEmailLogs(logsRes.logs || []);
+      if (logsRes.counts) setEmailLogCounts(logsRes.counts);
 
-      // Load registered delegate emails dynamically
+      // Load registered delegate & volunteer emails dynamically from PostgreSQL (with local fallback)
+      const [delRes, volList] = await Promise.all([
+        api.get<{ success: boolean; delegates: any[] }>('/delegates').catch(() => null),
+        VolunteerService.fetchAll().catch(() => VolunteerService.getAll()),
+      ]);
+
       const accounts = DelegateService.getAllAccounts();
-      const profiles = DelegateService.getAllProfiles();
+      const profiles = delRes?.delegates || DelegateService.getAllProfiles();
       const payments = PaymentService.getAll();
       const papers = PaperService.getAll();
 
@@ -137,9 +168,8 @@ export default function SuperAdminEmailCenterPage() {
       setDelegateEmails(filteredEmails);
 
       // Load registered student volunteer emails
-      const vols = VolunteerService.getAll();
       let volEmailsSet = new Set<string>();
-      vols.forEach(v => {
+      (volList || []).forEach(v => {
         if (v.email) volEmailsSet.add(v.email.trim().toLowerCase());
       });
       setVolunteerEmails(Array.from(volEmailsSet));
@@ -153,7 +183,7 @@ export default function SuperAdminEmailCenterPage() {
 
   useEffect(() => {
     loadData();
-  }, [recipientFilter]);
+  }, [recipientFilter, logStatusFilter, logTypeFilter]);
 
   // 10-Second Batch Rotation Effect for Registered Delegate Emails Card
   useEffect(() => {
@@ -447,6 +477,33 @@ export default function SuperAdminEmailCenterPage() {
           <History size={16} />
           <span>Sent Broadcast History ({broadcasts.length})</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('logs')}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            padding: '0.75rem 1.25rem',
+            borderRadius: 'var(--radius-md) var(--radius-md) 0 0',
+            fontWeight: activeTab === 'logs' ? 800 : 600,
+            fontSize: '0.875rem',
+            backgroundColor: activeTab === 'logs' ? 'var(--blue-600)' : 'var(--surface-alt)',
+            color: activeTab === 'logs' ? '#FFFFFF' : 'var(--text)',
+            border: 'none',
+            cursor: 'pointer',
+            transition: 'all 0.2s'
+          }}
+        >
+          <AlertCircle size={16} />
+          <span>Delivery &amp; Failure Logs ({emailLogCounts.total})</span>
+          {emailLogCounts.failed > 0 && (
+            <span style={{ backgroundColor: 'var(--red-600)', color: '#FFFFFF', fontSize: '0.6875rem', fontWeight: 800, padding: '0.1rem 0.45rem', borderRadius: 'var(--radius-pill)', marginLeft: '0.2rem' }}>
+              {emailLogCounts.failed} Failed
+            </span>
+          )}
+        </button>
       </div>
 
       {/* TAB 1: COMPOSE & BROADCAST */}
@@ -675,6 +732,12 @@ export default function SuperAdminEmailCenterPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem' }}>
                   <span style={{ color: 'var(--muted)' }}>Delegate Inquiries Inbox:</span>
                   <span style={{ fontWeight: 800, color: 'var(--navy-900)' }}>{inquiries.length}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem' }}>
+                  <span style={{ color: 'var(--muted)' }}>Logged Emails (Sent / Failed):</span>
+                  <span style={{ fontWeight: 800, color: emailLogCounts.failed > 0 ? 'var(--red-600)' : 'var(--green-700)' }}>
+                    {emailLogCounts.sent} / {emailLogCounts.failed}
+                  </span>
                 </div>
               </div>
             </div>
@@ -1317,6 +1380,147 @@ export default function SuperAdminEmailCenterPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: EMAIL DELIVERY & FAILURE LOGS */}
+      {activeTab === 'logs' && (
+        <div className="card-academic" style={{ padding: '2rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <div className="icon-tile" style={{ backgroundColor: emailLogCounts.failed > 0 ? 'var(--red-50)' : 'var(--green-50)', color: emailLogCounts.failed > 0 ? 'var(--red-600)' : 'var(--green-600)' }}>
+                <AlertCircle size={20} />
+              </div>
+              <div>
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+                  Transactional Email Delivery &amp; Failure Logs
+                </h3>
+                <span style={{ fontSize: '0.775rem', color: 'var(--muted)' }}>
+                  Every OTP, payment approval, paper submission receipt, review decision, reply, and broadcast logged in PostgreSQL.
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <span className="badge-pill" style={{ margin: 0 }}>Total: {emailLogCounts.total}</span>
+              <span className="badge-pill badge-green" style={{ margin: 0 }}>Sent: {emailLogCounts.sent}</span>
+              <span className="badge-pill" style={{ margin: 0, backgroundColor: 'var(--red-50)', color: 'var(--red-600)' }}>
+                Failed: {emailLogCounts.failed}
+              </span>
+            </div>
+          </div>
+
+          {emailLogCounts.failed > 0 && logStatusFilter !== 'SENT' && (
+            <div style={{ backgroundColor: 'var(--red-50)', border: '1px solid #FECACA', color: 'var(--red-600)', borderRadius: 'var(--radius-md)', padding: '0.85rem 1rem', marginBottom: '1.25rem', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <span>⚠ {emailLogCounts.failed} email delivery failure(s) recorded. Check SMTP environment credentials or recipient addresses below.</span>
+              <button
+                type="button"
+                onClick={() => setLogStatusFilter('FAILED')}
+                style={{ backgroundColor: 'var(--red-600)', color: '#FFFFFF', border: 'none', borderRadius: 'var(--radius-sm)', padding: '0.35rem 0.75rem', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Show Failures Only
+              </button>
+            </div>
+          )}
+
+          {/* Filters */}
+          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '1.25rem' }}>
+            <div style={{ display: 'flex', gap: '0.35rem' }}>
+              {(['ALL', 'FAILED', 'SENT'] as const).map(st => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setLogStatusFilter(st)}
+                  style={{
+                    padding: '0.4rem 0.85rem',
+                    borderRadius: 'var(--radius-pill)',
+                    fontSize: '0.775rem',
+                    fontWeight: 750,
+                    border: logStatusFilter === st ? '1px solid var(--blue-600)' : '1px solid var(--border)',
+                    backgroundColor: logStatusFilter === st ? 'var(--blue-600)' : 'var(--surface-alt)',
+                    color: logStatusFilter === st ? '#FFFFFF' : 'var(--text)',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {st === 'ALL' ? 'All Logs' : st === 'FAILED' ? 'Failures Only' : 'Sent Only'}
+                </button>
+              ))}
+            </div>
+
+            <select
+              value={logTypeFilter}
+              onChange={e => setLogTypeFilter(e.target.value)}
+              className="form-control-custom"
+              style={{ width: 'auto', fontSize: '0.8125rem', padding: '0.35rem 0.75rem' }}
+            >
+              <option value="all">All Email Types</option>
+              <option value="registration_otp">Registration OTP</option>
+              <option value="forgot_password_otp">Forgot Password OTP</option>
+              <option value="registration_success">Registration Success</option>
+              <option value="payment_approved">Payment Approved &amp; Pass</option>
+              <option value="paper_submitted">Paper Submitted Receipt</option>
+              <option value="paper_review">Paper Review Decision</option>
+              <option value="broadcast">Broadcast</option>
+              <option value="inquiry_reply">Inquiry Reply</option>
+              <option value="custom">Custom / Manual</option>
+            </select>
+          </div>
+
+          {emailLogs.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--muted)', fontSize: '0.875rem' }}>
+              No email logs matching the selected filters.
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '760px' }}>
+                <thead>
+                  <tr style={{ backgroundColor: 'var(--surface-alt)', borderBottom: '1px solid var(--border)', fontSize: '0.72rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    <th style={{ padding: '0.7rem 0.9rem' }}>Timestamp</th>
+                    <th style={{ padding: '0.7rem 0.9rem' }}>Type</th>
+                    <th style={{ padding: '0.7rem 0.9rem' }}>Recipient</th>
+                    <th style={{ padding: '0.7rem 0.9rem' }}>Subject</th>
+                    <th style={{ padding: '0.7rem 0.9rem' }}>Status</th>
+                    <th style={{ padding: '0.7rem 0.9rem' }}>Error Details</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {emailLogs.map(log => {
+                    const isFailed = log.status === 'FAILED';
+                    return (
+                      <tr key={log.id} style={{ borderBottom: '1px solid var(--border)', fontSize: '0.8125rem', backgroundColor: isFailed ? 'rgba(220, 38, 38, 0.04)' : 'transparent' }}>
+                        <td style={{ padding: '0.75rem 0.9rem', whiteSpace: 'nowrap', color: 'var(--muted)', fontSize: '0.75rem' }}>
+                          {new Date(log.created_at).toLocaleString('en-IN')}
+                        </td>
+                        <td style={{ padding: '0.75rem 0.9rem' }}>
+                          <span className="mono-track-pill" style={{ fontSize: '0.7rem' }}>{log.type}</span>
+                        </td>
+                        <td style={{ padding: '0.75rem 0.9rem', fontFamily: 'monospace', fontWeight: 600 }}>
+                          {log.recipient}
+                        </td>
+                        <td style={{ padding: '0.75rem 0.9rem', maxWidth: '240px', color: 'var(--navy-900)' }}>
+                          {log.subject || '—'}
+                        </td>
+                        <td style={{ padding: '0.75rem 0.9rem' }}>
+                          {isFailed ? (
+                            <span className="badge-pill" style={{ margin: 0, fontSize: '0.7rem', backgroundColor: 'var(--red-50)', color: 'var(--red-600)' }}>
+                              FAILED
+                            </span>
+                          ) : (
+                            <span className="badge-pill badge-green" style={{ margin: 0, fontSize: '0.7rem' }}>
+                              SENT
+                            </span>
+                          )}
+                        </td>
+                        <td style={{ padding: '0.75rem 0.9rem', maxWidth: '280px', color: isFailed ? 'var(--red-600)' : 'var(--muted)', fontSize: '0.75rem' }}>
+                          {log.error || (log.message_id ? `Delivered (${log.message_id})` : 'OK')}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>

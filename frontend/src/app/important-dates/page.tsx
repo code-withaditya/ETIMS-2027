@@ -1,11 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Calendar, Clock, ArrowRight, Layers, CheckCircle2 } from 'lucide-react';
+import { CmsService } from '@/services/cms.service';
 
 export default function ImportantDatesPage() {
-  const scheduleItems = [
+  const defaultItems = [
     {
       phase: 'PHASE 01',
       title: 'Call for Papers Announcement',
@@ -45,7 +46,7 @@ export default function ImportantDatesPage() {
       subtitle: 'Deadline for submitting final revised manuscripts with copyright clearance forms.',
       dateText: '20 June 2027',
       targetText: 'Target: 20 Jun 2027',
-      link: 'http://localhost:3000/participant/login/',
+      link: '/participant/login',
       linkLabel: 'Submission Portal',
       isDeadline: false,
       isConference: false
@@ -67,7 +68,7 @@ export default function ImportantDatesPage() {
       subtitle: 'Final date for delegate registration to confirm attendance and certificates.',
       dateText: '10 July 2027',
       targetText: 'Target: 10 Jul 2027',
-      link: 'http://localhost:3000/participant/signup/',
+      link: '/participant/signup',
       linkLabel: 'Register Now',
       isDeadline: false,
       isConference: false
@@ -78,21 +79,45 @@ export default function ImportantDatesPage() {
       subtitle: 'Inaugural Ceremony, Keynote Addresses & Technical Tracks at NSIT Campus, Bihta, Patna.',
       dateText: '23 - 24 July 2027',
       targetText: 'Target: 23 Jul 2027',
-      link: 'http://localhost:3000/participant/signup/',
+      link: '/participant/signup',
       linkLabel: 'Register for Conference',
       isDeadline: false,
       isConference: true
     }
   ];
 
+  const [scheduleItems, setScheduleItems] = useState(defaultItems);
+
+  useEffect(() => {
+    CmsService.fetchMilestones()
+      .then((remote) => {
+        if (remote && remote.length > 0) {
+          setScheduleItems(
+            remote.map((m, i) => ({
+              phase: `PHASE ${String(i + 1).padStart(2, '0')}`,
+              title: m.title,
+              subtitle: m.description,
+              dateText: m.date || m.dateFormatted,
+              targetText: `Target: ${m.dateFormatted}`,
+              link: m.isConference ? '/participant/signup' : '/important-dates',
+              linkLabel: m.isConference ? 'Register for Conference' : 'View Details',
+              isDeadline: m.type === 'PROVISIONAL' && i % 2 === 1,
+              isConference: Boolean(m.isConference),
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   return (
-    <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg, #F8FAFC)' }}>
+    <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg)' }}>
       <div className="container-custom">
         
         {/* Page Hero Banner */}
         <div style={{ 
-          background: 'var(--surface, #FFFFFF)', 
-          border: '1px solid var(--border, #E2E8F0)', 
+          background: 'var(--surface)', 
+          border: '1px solid var(--border)', 
           borderRadius: '24px', 
           padding: '3rem 2.5rem', 
           marginBottom: '3rem', 
@@ -101,9 +126,9 @@ export default function ImportantDatesPage() {
         }}>
           <div style={{ 
             display: 'inline-block',
-            background: 'var(--surface-alt, #F1F5F9)', 
-            color: 'var(--navy-900, #0B1F3A)', 
-            border: '1px solid var(--border, #E2E8F0)', 
+            background: 'var(--surface-alt)', 
+            color: 'var(--burgundy)', 
+            border: '1px solid var(--border)', 
             padding: '0.25rem 1rem', 
             borderRadius: '50px', 
             fontSize: '0.8rem', 
@@ -116,19 +141,19 @@ export default function ImportantDatesPage() {
             CONFERENCE CALENDAR & OFFICIAL TIMELINE
           </div>
           
-          <h1 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: 'clamp(2.5rem, 4vw, 3.5rem)', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
+          <h1 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: 'clamp(2.5rem, 4vw, 3.5rem)', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
             Important Dates & Milestones
           </h1>
           
-          <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.2rem', color: 'var(--muted, #475569)', maxWidth: '800px', margin: '0 auto', fontStyle: 'italic', lineHeight: 1.5 }}>
+          <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.2rem', color: 'var(--muted)', maxWidth: '800px', margin: '0 auto', fontStyle: 'italic', lineHeight: 1.5 }}>
             Official timeline sanctioned by the organising committee. All homepage countdowns and registration gateways synchronize with these dates.
           </p>
         </div>
 
         {/* Official Conference Timeline Container Card */}
         <div style={{ 
-          background: 'var(--surface, #FFFFFF)', 
-          border: '1px solid var(--border, #E2E8F0)', 
+          background: 'var(--surface)', 
+          border: '1px solid var(--border)', 
           borderRadius: '24px', 
           padding: '2.5rem', 
           marginBottom: '3rem', 
@@ -143,7 +168,7 @@ export default function ImportantDatesPage() {
             flexWrap: 'wrap', 
             gap: '1rem', 
             paddingBottom: '1.75rem', 
-            borderBottom: '1px solid var(--border, #E2E8F0)', 
+            borderBottom: '1px solid var(--border)', 
             marginBottom: '2.5rem' 
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.875rem' }}>
@@ -151,8 +176,8 @@ export default function ImportantDatesPage() {
                 width: '42px', 
                 height: '42px', 
                 borderRadius: '12px', 
-                background: 'rgba(245, 158, 11, 0.15)', 
-                color: '#D97706', 
+                background: 'var(--amber-50)', 
+                color: 'var(--accent-gold)', 
                 display: 'flex', 
                 alignItems: 'center', 
                 justifyContent: 'center',
@@ -161,23 +186,23 @@ export default function ImportantDatesPage() {
                 <Clock size={22} />
               </div>
               <div>
-                <h2 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.5rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', margin: 0 }}>
+                <h2 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.5rem', fontWeight: 700, color: 'var(--burgundy)', margin: 0 }}>
                   Official Conference Timeline
                 </h2>
-                <div style={{ fontSize: '0.85rem', color: 'var(--muted, #475569)', fontFamily: '"Newsreader", Georgia, serif' }}>
+                <div style={{ fontSize: '0.85rem', color: 'var(--muted)', fontFamily: '"Newsreader", Georgia, serif' }}>
                   key academic & registration milestones
                 </div>
               </div>
             </div>
 
             <div style={{ 
-              background: 'var(--surface-alt, #F8FAFC)', 
-              border: '1px solid var(--border, #E2E8F0)', 
+              background: 'var(--bg-blush)', 
+              border: '1px solid var(--border)', 
               padding: '0.5rem 1.1rem', 
               borderRadius: '50px', 
               fontSize: '0.8rem', 
               fontWeight: 700, 
-              color: 'var(--navy-900, #0B1F3A)', 
+              color: 'var(--burgundy)', 
               fontFamily: '"Plus Jakarta Sans", sans-serif' 
             }}>
               Countdown Target: Conference Dates (Physical Mode) (23 - 24 July 2027)
@@ -194,7 +219,7 @@ export default function ImportantDatesPage() {
               top: '1.5rem', 
               bottom: '1.5rem', 
               width: '2px', 
-              backgroundColor: 'var(--border, #E2E8F0)' 
+              backgroundColor: 'var(--border)' 
             }} />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
@@ -221,7 +246,7 @@ export default function ImportantDatesPage() {
                       fontSize: '0.75rem', 
                       fontWeight: 800, 
                       fontFamily: '"Plus Jakarta Sans", sans-serif',
-                      boxShadow: '0 0 0 4px var(--surface, #FFFFFF)',
+                      boxShadow: '0 0 0 4px var(--surface)',
                       zIndex: 2
                     }}>
                       {isGold ? <Calendar size={12} /> : stepNum}
@@ -229,8 +254,8 @@ export default function ImportantDatesPage() {
 
                     {/* Milestone Horizontal Card */}
                     <div style={{ 
-                      background: isGold ? 'rgba(245, 158, 11, 0.03)' : 'var(--surface-alt, #F8FAFC)', 
-                      border: isGold ? '1.5px solid #F59E0B' : '1px solid var(--border, #E2E8F0)', 
+                      background: isGold ? 'rgba(245, 158, 11, 0.03)' : 'var(--bg-blush)', 
+                      border: isGold ? '1.5px solid #F59E0B' : '1px solid var(--border)', 
                       borderRadius: '16px', 
                       padding: '1.5rem 1.75rem', 
                       display: 'flex', 
@@ -285,11 +310,11 @@ export default function ImportantDatesPage() {
                           )}
                         </div>
 
-                        <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.35rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.25rem' }}>
+                        <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.35rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.25rem' }}>
                           {item.title}
                         </h3>
 
-                        <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.95rem', color: 'var(--muted, #475569)', margin: 0, lineHeight: 1.5 }}>
+                        <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.95rem', color: 'var(--muted)', margin: 0, lineHeight: 1.5 }}>
                           {item.subtitle}
                         </p>
                       </div>
@@ -297,10 +322,10 @@ export default function ImportantDatesPage() {
                       {/* Right Side: Date, Target line & Action Button */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                         <div style={{ textAlign: 'right' }}>
-                          <div className="tabular-nums" style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.25rem', fontWeight: 700, color: isGold ? '#D97706' : 'var(--navy-900, #0B1F3A)' }}>
+                          <div className="tabular-nums" style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.25rem', fontWeight: 700, color: isGold ? '#D97706' : 'var(--burgundy)' }}>
                             {item.dateText}
                           </div>
-                          <div className="tabular-nums" style={{ fontSize: '0.775rem', color: 'var(--muted, #475569)', fontFamily: '"Plus Jakarta Sans", sans-serif', fontWeight: 600 }}>
+                          <div className="tabular-nums" style={{ fontSize: '0.775rem', color: 'var(--muted)', fontFamily: '"Plus Jakarta Sans", sans-serif', fontWeight: 600 }}>
                             {item.targetText}
                           </div>
                         </div>
@@ -308,9 +333,9 @@ export default function ImportantDatesPage() {
                         <Link
                           href={item.link}
                           style={{
-                            backgroundColor: isGold ? '#F59E0B' : 'var(--surface, #FFFFFF)',
-                            color: isGold ? '#0F172A' : 'var(--navy-900, #0B1F3A)',
-                            border: isGold ? 'none' : '1px solid var(--border, #E2E8F0)',
+                            backgroundColor: isGold ? '#F59E0B' : 'var(--surface)',
+                            color: isGold ? '#0F172A' : 'var(--burgundy)',
+                            border: isGold ? 'none' : '1px solid var(--border)',
                             padding: '0.6rem 1.25rem',
                             borderRadius: '50px',
                             fontWeight: 700,
@@ -320,7 +345,7 @@ export default function ImportantDatesPage() {
                             alignItems: 'center',
                             gap: '0.4rem',
                             fontFamily: '"Plus Jakarta Sans", sans-serif',
-                            boxShadow: isGold ? '0 4px 15px rgba(245, 158, 11, 0.3)' : '0 2px 8px rgba(0,0,0,0.02)',
+                            boxShadow: isGold ? '0 4px 15px rgba(190, 24, 93, 0.25)' : '0 2px 8px rgba(0,0,0,0.02)',
                             whiteSpace: 'nowrap'
                           }}
                         >
@@ -342,9 +367,9 @@ export default function ImportantDatesPage() {
           <div style={{ 
             marginTop: '2.5rem', 
             paddingTop: '1.5rem', 
-            borderTop: '1px solid var(--border, #E2E8F0)', 
+            borderTop: '1px solid var(--border)', 
             fontSize: '0.8rem', 
-            color: 'var(--muted, #475569)', 
+            color: 'var(--muted)', 
             fontFamily: '"Newsreader", Georgia, serif', 
             lineHeight: 1.6,
             fontStyle: 'italic'
@@ -355,70 +380,34 @@ export default function ImportantDatesPage() {
         </div>
 
         {/* Ready to submit or register? Action Bar */}
-        <div style={{ 
-          background: 'linear-gradient(135deg, #0B1F3A 0%, #101D30 100%)', 
-          border: '1.5px solid rgba(245, 158, 11, 0.4)', 
+        <div className="cream-note-box live-card" style={{ 
           borderRadius: '20px', 
           padding: '2.25rem 2.5rem', 
-          color: '#FFFFFF', 
           display: 'flex', 
           justifyContent: 'space-between', 
           alignItems: 'center', 
           flexWrap: 'wrap', 
           gap: '1.5rem',
-          boxShadow: '0 8px 25px rgba(11, 31, 58, 0.25)' 
         }}>
           <div>
-            <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.25rem', color: '#FFFFFF' }}>
+            <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.25rem', color: 'var(--burgundy)' }}>
               Ready to submit or register?
             </h3>
-            <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1rem', color: '#FCD34D', margin: 0, fontStyle: 'italic' }}>
+            <p style={{ fontFamily: 'var(--font-body)', fontSize: '1rem', color: 'var(--muted)', margin: 0, fontStyle: 'italic' }}>
               Avail early registration discounts before deadlines close.
             </p>
           </div>
 
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-            <Link
-              href="/call-for-papers"
-              style={{
-                backgroundColor: 'transparent',
-                color: '#FFFFFF',
-                border: '1.5px solid rgba(255, 255, 255, 0.3)',
-                padding: '0.75rem 1.5rem',
-                borderRadius: '50px',
-                fontWeight: 700,
-                fontSize: '0.875rem',
-                textDecoration: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                fontFamily: '"Plus Jakarta Sans", sans-serif'
-              }}
-            >
-              <span>CALL FOR PAPERS</span>
+            <Link href="/call-for-papers" className="btn-secondary">
+              <span>Call for Papers</span>
               <ArrowRight size={15} />
             </Link>
 
-            <a
-              href="http://localhost:3000/participant/signup/"
-              style={{
-                backgroundColor: '#F59E0B',
-                color: '#0F172A',
-                padding: '0.75rem 1.75rem',
-                borderRadius: '50px',
-                fontWeight: 700,
-                fontSize: '0.875rem',
-                textDecoration: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                fontFamily: '"Plus Jakarta Sans", sans-serif',
-                boxShadow: '0 4px 15px rgba(245, 158, 11, 0.35)'
-              }}
-            >
-              <span>REGISTER NOW</span>
+            <Link href="/participant/signup" className="btn-primary">
+              <span>Register Now</span>
               <ArrowRight size={15} />
-            </a>
+            </Link>
           </div>
         </div>
 

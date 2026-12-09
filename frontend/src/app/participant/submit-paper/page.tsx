@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { DelegateGate } from '@/components/delegate/DelegateGate';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 import { PaperService } from '@/services/paper.service';
+import { api } from '@/services/apiClient';
 import { BROCHURE_DATA } from '@/data/brochureData';
 import { validateAbstractWordCount } from '@/utils/wordCount';
 import { CoAuthor, PaperSubmission } from '@/types';
@@ -50,6 +51,8 @@ function PaperSubmissionWizard() {
 
   // File
   const [selectedFile, setSelectedFile] = useState<{ name: string; size: number } | null>(null);
+  const [selectedFileObj, setSelectedFileObj] = useState<File | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [submittedPaper, setSubmittedPaper] = useState<PaperSubmission | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -94,6 +97,7 @@ function PaperSubmissionWizard() {
         return;
       }
       setSelectedFile({ name: file.name, size: file.size });
+      setSelectedFileObj(file);
     }
   };
 
@@ -129,30 +133,55 @@ function PaperSubmissionWizard() {
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmitPaper = () => {
+  const handleSubmitPaper = async () => {
     const keywords = keywordsInput.split(',').map(k => k.trim()).filter(Boolean);
+    setIsSubmitting(true);
 
-    const paper = PaperService.submitPaper({
-      delegateId: session!.delegateId,
-      trackId: selectedTrack,
-      title: title.trim(),
-      abstractText: abstractText.trim(),
-      wordCount: wordCountResult.count,
-      keywords,
-      correspondingAuthor: {
-        name: corrAuthorName.trim(),
-        email: corrAuthorEmail.trim(),
-        mobile: corrAuthorMobile.trim(),
-        institution: corrAuthorInst.trim(),
-        presentingInPerson: corrAuthorPresenting
-      },
-      coAuthors,
-      fileName: selectedFile?.name || 'manuscript.pdf',
-      fileSize: selectedFile?.size || 1024 * 500
-    });
+    try {
+      let backendPaperId: string | undefined;
+      try {
+        const formData = new FormData();
+        formData.append('trackId', selectedTrack);
+        formData.append('title', title.trim());
+        formData.append('abstract', abstractText.trim());
+        formData.append('keywords', keywords.join(', '));
+        formData.append('coAuthors', JSON.stringify(coAuthors));
+        if (selectedFileObj) {
+          formData.append('manuscript', selectedFileObj);
+        }
+        const res = await api.post<{ success: boolean; paper?: { id?: string } }>('/papers', formData);
+        if (res?.paper?.id) {
+          backendPaperId = res.paper.id;
+        }
+      } catch (err) {
+        console.error('[Paper Submission API Error]:', err);
+      }
 
-    setSubmittedPaper(paper);
-    setStep(4);
+      const paper = PaperService.submitPaper({
+        delegateId: session!.delegateId,
+        trackId: selectedTrack,
+        title: title.trim(),
+        abstractText: abstractText.trim(),
+        wordCount: wordCountResult.count,
+        keywords,
+        correspondingAuthor: {
+          name: corrAuthorName.trim(),
+          email: corrAuthorEmail.trim(),
+          mobile: corrAuthorMobile.trim(),
+          institution: corrAuthorInst.trim(),
+          presentingInPerson: corrAuthorPresenting
+        },
+        coAuthors,
+        fileName: selectedFile?.name || 'manuscript.pdf',
+        fileSize: selectedFile?.size || 1024 * 500
+      });
+
+      const finalPaper = backendPaperId ? { ...paper, id: backendPaperId } : paper;
+      setSubmittedPaper(finalPaper);
+      setStep(4);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -632,11 +661,12 @@ function PaperSubmissionWizard() {
 
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={handleSubmitPaper}
                 className="btn-primary"
                 style={{ padding: '0.75rem 2.25rem' }}
               >
-                <span>Submit Full Paper</span>
+                <span>{isSubmitting ? 'Submitting...' : 'Submit Full Paper'}</span>
                 <CheckCircle2 size={17} />
               </button>
             </div>

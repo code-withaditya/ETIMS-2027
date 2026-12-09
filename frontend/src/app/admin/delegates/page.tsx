@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { DelegateService } from '@/services/delegate.service';
 import { PaymentService } from '@/services/payment.service';
+import { api } from '@/services/apiClient';
 import { DelegateProfile, DelegateType } from '@/types';
 import { Search, Download, Filter, Eye, User, CheckCircle2, AlertCircle } from 'lucide-react';
 
@@ -14,6 +15,14 @@ export default function AdminDelegatesPage() {
 
   useEffect(() => {
     setProfiles(DelegateService.getAllProfiles());
+    api
+      .get<{ success: boolean; delegates: DelegateProfile[] }>('/delegates')
+      .then((res) => {
+        if (Array.isArray(res?.delegates) && res.delegates.length > 0) {
+          setProfiles(res.delegates);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const filtered = profiles.filter(p => {

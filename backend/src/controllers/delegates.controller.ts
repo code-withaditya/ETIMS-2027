@@ -1,223 +1,340 @@
 import { Response } from 'express';
-import { db } from '../db/database';
+import { pool as db } from '../db/databasePg';
 import { AuthRequest } from '../middleware/auth.middleware';
+
+function mapProfileRow(row: any) {
+  if (!row) return null;
+  let parsed: Record<string, any> = {};
+  if (row.profile_json) {
+    try {
+      parsed = JSON.parse(row.profile_json);
+    } catch {
+      parsed = {};
+    }
+  }
+  return {
+    ...parsed,
+    id: parsed.id || `PROF-${row.delegate_id}`,
+    delegateId: row.delegate_id,
+    fullName: row.full_name || parsed.fullName,
+    email: row.email || parsed.email,
+    mobile: row.mobile || parsed.mobile,
+    delegateType: row.delegate_type || parsed.delegateType || 'student',
+    institution: row.institution || parsed.institution || '',
+    city: row.city || parsed.city || '',
+    state: row.state || parsed.state || '',
+    country: row.country || parsed.country || 'India',
+    feeCategoryCode: row.fee_category_code || parsed.feeCategoryCode || 'UG_STUDENT',
+    mealPreference: row.dietary_preference || parsed.mealPreference || 'veg',
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
 
 export class DelegatesController {
   /**
    * Get current delegate profile
    */
-  static getMyProfile(req: AuthRequest, res: Response) {
-    const delegateId = req.user?.userId;
-    const profile = db.prepare('SELECT * FROM delegate_profiles WHERE delegate_id = ?').get(delegateId);
+  static async getMyProfile(req: AuthRequest, res: Response) {
+    try {
+      const delegateId = req.user?.userId;
+      const result = await db.query('SELECT * FROM delegate_profiles WHERE delegate_id = $1', [delegateId]);
 
-    res.json({
-      success: true,
-      profile: profile || null
-    });
+      res.json({
+        success: true,
+        profile: mapProfileRow(result.rows[0]),
+      });
+    } catch (error: any) {
+      console.error('[Get My Profile Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to retrieve profile.' });
+    }
   }
 
   /**
-   * Upsert delegate profile
+   * Upsert delegate profile in PostgreSQL
    */
-  static saveProfile(req: AuthRequest, res: Response) {
-    const delegateId = req.user?.userId;
-    if (!delegateId) {
-      return res.status(401).json({ success: false, message: 'Unauthorized' });
+  static async saveProfile(req: AuthRequest, res: Response) {
+    try {
+      const delegateId = req.user?.userId;
+      if (!delegateId) {
+        return res.status(401).json({ success: false, message: 'Unauthorized' });
+      }
+
+      const body = req.body || {};
+      const {
+        fullName,
+        email,
+        mobile,
+        delegateType,
+        institution,
+        department,
+        designation,
+        idCardNumber,
+        yearOfStudy,
+        address,
+        city,
+        state,
+        country,
+        pincode,
+        gender,
+        dietaryPreference,
+        mealPreference,
+        feeCategoryCode,
+      } = body;
+
+      if (!fullName || !delegateType || !institution) {
+        return res.status(400).json({
+          success: false,
+          message: 'Full name, delegate type, and institution are required.',
+        });
+      }
+
+      const now = new Date().toISOString();
+      const resolvedDepartment =
+        department || body.teacherDetails?.department || body.studentDetails?.programmeBranch || null;
+      const resolvedDesignation =
+        designation || body.teacherDetails?.designation || body.industryDetails?.designation || null;
+      const resolvedIdCard =
+        idCardNumber || body.studentDetails?.rollNumber || body.teacherDetails?.employeeId || null;
+      const resolvedYear = yearOfStudy || body.studentDetails?.yearSemester || null;
+      const resolvedDiet = dietaryPreference || mealPreference || 'veg';
+
+      const fullProfilePayload = {
+        ...body,
+        delegateId,
+        fullName: fullName.trim(),
+        email: (email || req.user?.email || '').trim().toLowerCase(),
+        mobile: mobile || '',
+        delegateType,
+        institution: institution.trim(),
+        city: city || '',
+        state: state || '',
+        country: country || 'India',
+        mealPreference: resolvedDiet,
+        feeCategoryCode: feeCategoryCode || body.feeCategoryCode || 'UG_STUDENT',
+        updatedAt: now,
+      };
+
+      await db.query(
+        `INSERT INTO delegate_profiles (
+          delegate_id, full_name, email, mobile, delegate_type, institution,
+          department, designation, id_card_number, year_of_study, address,
+          city, state, country, pincode, gender, dietary_preference,
+          fee_category_code, profile_json, is_complete, created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, 1, $20, $21)
+        ON CONFLICT(delegate_id) DO UPDATE SET
+          full_name = EXCLUDED.full_name,
+          email = EXCLUDED.email,
+          mobile = EXCLUDED.mobile,
+          delegate_type = EXCLUDED.delegate_type,
+          institution = EXCLUDED.institution,
+          department = EXCLUDED.department,
+          designation = EXCLUDED.designation,
+          id_card_number = EXCLUDED.id_card_number,
+          year_of_study = EXCLUDED.year_of_study,
+          address = EXCLUDED.address,
+          city = EXCLUDED.city,
+          state = EXCLUDED.state,
+          country = EXCLUDED.country,
+          pincode = EXCLUDED.pincode,
+          gender = EXCLUDED.gender,
+          dietary_preference = EXCLUDED.dietary_preference,
+          fee_category_code = EXCLUDED.fee_category_code,
+          profile_json = EXCLUDED.profile_json,
+          is_complete = 1,
+          updated_at = EXCLUDED.updated_at`,
+        [
+          delegateId,
+          fullProfilePayload.fullName,
+          fullProfilePayload.email,
+          fullProfilePayload.mobile,
+          delegateType,
+          fullProfilePayload.institution,
+          resolvedDepartment,
+          resolvedDesignation,
+          resolvedIdCard,
+          resolvedYear,
+          address || null,
+          city || null,
+          state || null,
+          country || 'India',
+          pincode || null,
+          gender || null,
+          resolvedDiet,
+          fullProfilePayload.feeCategoryCode,
+          JSON.stringify(fullProfilePayload),
+          body.createdAt || now,
+          now,
+        ]
+      );
+
+      await db.query('UPDATE users SET name = $1, updated_at = $2 WHERE id = $3', [
+        fullProfilePayload.fullName,
+        now,
+        delegateId,
+      ]);
+
+      const savedRes = await db.query('SELECT * FROM delegate_profiles WHERE delegate_id = $1', [delegateId]);
+
+      res.json({
+        success: true,
+        message: 'Profile saved successfully.',
+        profile: mapProfileRow(savedRes.rows[0]),
+      });
+    } catch (error: any) {
+      console.error('[Save Profile Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to save delegate profile.' });
     }
-
-    const {
-      fullName,
-      email,
-      mobile,
-      delegateType,
-      institution,
-      department,
-      designation,
-      idCardNumber,
-      yearOfStudy,
-      address,
-      city,
-      state,
-      pincode,
-      gender,
-      dietaryPreference
-    } = req.body;
-
-    if (!fullName || !delegateType || !institution) {
-      return res.status(400).json({ success: false, message: 'Full name, delegate type, and institution are required.' });
-    }
-
-    const now = new Date().toISOString();
-
-    db.prepare(`
-      INSERT INTO delegate_profiles (
-        delegate_id, full_name, email, mobile, delegate_type, institution,
-        department, designation, id_card_number, year_of_study, address,
-        city, state, pincode, gender, dietary_preference, is_complete, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-      ON CONFLICT(delegate_id) DO UPDATE SET
-        full_name = excluded.full_name,
-        email = excluded.email,
-        mobile = excluded.mobile,
-        delegate_type = excluded.delegate_type,
-        institution = excluded.institution,
-        department = excluded.department,
-        designation = excluded.designation,
-        id_card_number = excluded.id_card_number,
-        year_of_study = excluded.year_of_study,
-        address = excluded.address,
-        city = excluded.city,
-        state = excluded.state,
-        pincode = excluded.pincode,
-        gender = excluded.gender,
-        dietary_preference = excluded.dietary_preference,
-        updated_at = excluded.updated_at
-    `).run(
-      delegateId,
-      fullName.trim(),
-      email || req.user?.email || '',
-      mobile || '',
-      delegateType,
-      institution.trim(),
-      department || null,
-      designation || null,
-      idCardNumber || null,
-      yearOfStudy || null,
-      address || null,
-      city || null,
-      state || null,
-      pincode || null,
-      gender || null,
-      dietaryPreference || null,
-      now,
-      now
-    );
-
-    // Update name in users table if needed
-    db.prepare('UPDATE users SET name = ?, updated_at = ? WHERE id = ?').run(fullName.trim(), now, delegateId);
-
-    const saved = db.prepare('SELECT * FROM delegate_profiles WHERE delegate_id = ?').get(delegateId);
-
-    res.json({
-      success: true,
-      message: 'Profile saved successfully.',
-      profile: saved
-    });
   }
 
   /**
    * List delegates (Staff Admin only)
    */
-  static listDelegates(req: AuthRequest, res: Response) {
-    const { search, type, isComplete } = req.query;
+  static async listDelegates(req: AuthRequest, res: Response) {
+    try {
+      const { search, type, isComplete } = req.query;
 
-    let query = `
-      SELECT u.id, u.email, u.mobile, u.name, u.created_at,
-             dp.delegate_type, dp.institution, dp.department, dp.designation, dp.is_complete,
-             r.id as registration_id, r.payment_status, r.amount_paid
-      FROM users u
-      LEFT JOIN delegate_profiles dp ON u.id = dp.delegate_id
-      LEFT JOIN registrations r ON u.id = r.delegate_id
-      WHERE u.role = 'DELEGATE'
-    `;
+      let query = `
+        SELECT u.id, u.email, u.mobile, u.name, u.created_at,
+               dp.delegate_type, dp.institution, dp.department, dp.designation, dp.is_complete,
+               r.id as registration_id, r.payment_status, r.amount_paid
+        FROM users u
+        LEFT JOIN delegate_profiles dp ON u.id = dp.delegate_id
+        LEFT JOIN registrations r ON u.id = r.delegate_id
+        WHERE UPPER(u.role) = 'DELEGATE'
+      `;
 
-    const params: any[] = [];
+      const params: any[] = [];
 
-    if (search) {
-      query += ` AND (u.name LIKE ? OR u.email LIKE ? OR dp.institution LIKE ?)`;
-      const term = `%${search}%`;
-      params.push(term, term, term);
+      if (search) {
+        params.push(`%${search}%`);
+        const idx = params.length;
+        query += ` AND (u.name ILIKE $${idx} OR u.email ILIKE $${idx} OR dp.institution ILIKE $${idx})`;
+      }
+
+      if (type) {
+        params.push(type);
+        query += ` AND dp.delegate_type = $${params.length}`;
+      }
+
+      if (isComplete !== undefined) {
+        params.push(isComplete === 'true' ? 1 : 0);
+        query += ` AND dp.is_complete = $${params.length}`;
+      }
+
+      query += ' ORDER BY u.created_at DESC';
+
+      const result = await db.query(query, params);
+
+      res.json({
+        success: true,
+        count: result.rows.length,
+        delegates: result.rows,
+      });
+    } catch (error: any) {
+      console.error('[List Delegates Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to list delegates.' });
     }
-
-    if (type) {
-      query += ` AND dp.delegate_type = ?`;
-      params.push(type);
-    }
-
-    if (isComplete !== undefined) {
-      query += ` AND dp.is_complete = ?`;
-      params.push(isComplete === 'true' ? 1 : 0);
-    }
-
-    query += ` ORDER BY u.created_at DESC`;
-
-    const delegates = db.prepare(query).all(...params);
-
-    res.json({
-      success: true,
-      count: delegates.length,
-      delegates
-    });
   }
 
   /**
    * Export delegates as CSV (Staff Admin only)
    */
-  static exportCsv(_req: AuthRequest, res: Response) {
-    const delegates = db.prepare(`
-      SELECT u.id, u.name, u.email, u.mobile,
-             dp.delegate_type, dp.institution, dp.department, dp.designation, dp.city, dp.state,
-             r.payment_status, r.amount_paid, r.receipt_number, r.paid_at
-      FROM users u
-      LEFT JOIN delegate_profiles dp ON u.id = dp.delegate_id
-      LEFT JOIN registrations r ON u.id = r.delegate_id
-      WHERE u.role = 'DELEGATE'
-      ORDER BY u.created_at DESC
-    `).all() as any[];
+  static async exportCsv(_req: AuthRequest, res: Response) {
+    try {
+      const result = await db.query(`
+        SELECT u.id, u.name, u.email, u.mobile,
+               dp.delegate_type, dp.institution, dp.department, dp.designation, dp.city, dp.state,
+               r.payment_status, r.amount_paid, r.receipt_number, r.paid_at
+        FROM users u
+        LEFT JOIN delegate_profiles dp ON u.id = dp.delegate_id
+        LEFT JOIN registrations r ON u.id = r.delegate_id
+        WHERE UPPER(u.role) = 'DELEGATE'
+        ORDER BY u.created_at DESC
+      `);
 
-    const headers = [
-      'Delegate ID', 'Name', 'Email', 'Mobile',
-      'Category', 'Institution', 'Department', 'Designation', 'City', 'State',
-      'Payment Status', 'Amount Paid (INR)', 'Receipt Number', 'Paid At'
-    ];
+      const delegates = result.rows as any[];
 
-    const rows = delegates.map(d => [
-      d.id,
-      `"${(d.name || '').replace(/"/g, '""')}"`,
-      d.email,
-      d.mobile || '',
-      d.delegate_type || 'Unspecified',
-      `"${(d.institution || '').replace(/"/g, '""')}"`,
-      `"${(d.department || '').replace(/"/g, '""')}"`,
-      `"${(d.designation || '').replace(/"/g, '""')}"`,
-      d.city || '',
-      d.state || '',
-      d.payment_status || 'UNPAID',
-      d.amount_paid || 0,
-      d.receipt_number || '',
-      d.paid_at || ''
-    ]);
+      const headers = [
+        'Delegate ID',
+        'Name',
+        'Email',
+        'Mobile',
+        'Category',
+        'Institution',
+        'Department',
+        'Designation',
+        'City',
+        'State',
+        'Payment Status',
+        'Amount Paid (INR)',
+        'Receipt Number',
+        'Paid At',
+      ];
 
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const rows = delegates.map((d) => [
+        d.id,
+        `"${(d.name || '').replace(/"/g, '""')}"`,
+        d.email,
+        d.mobile || '',
+        d.delegate_type || 'Unspecified',
+        `"${(d.institution || '').replace(/"/g, '""')}"`,
+        `"${(d.department || '').replace(/"/g, '""')}"`,
+        `"${(d.designation || '').replace(/"/g, '""')}"`,
+        d.city || '',
+        d.state || '',
+        d.payment_status || 'UNPAID',
+        d.amount_paid || 0,
+        d.receipt_number || '',
+        d.paid_at || '',
+      ]);
 
-    res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', 'attachment; filename="etims-2027-delegates-export.csv"');
-    res.send(csvContent);
+      const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="etims-2027-delegates-export.csv"');
+      res.send(csvContent);
+    } catch (error: any) {
+      console.error('[Export CSV Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to export delegates CSV.' });
+    }
   }
 
   /**
    * Get single delegate details (Staff Admin only)
    */
-  static getDelegateDetails(req: AuthRequest, res: Response) {
-    const { id } = req.params;
+  static async getDelegateDetails(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
 
-    const user = db.prepare('SELECT id, email, mobile, name, created_at FROM users WHERE id = ?').get(id) as any;
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'Delegate not found.' });
-    }
-
-    const profile = db.prepare('SELECT * FROM delegate_profiles WHERE delegate_id = ?').get(id);
-    const papers = db.prepare('SELECT * FROM papers WHERE delegate_id = ? ORDER BY created_at DESC').all(id);
-    const registration = db.prepare('SELECT * FROM registrations WHERE delegate_id = ?').get(id);
-
-    res.json({
-      success: true,
-      delegate: {
-        ...user,
-        profile,
-        papers,
-        registration
+      const userRes = await db.query(
+        'SELECT id, email, mobile, name, created_at FROM users WHERE id = $1',
+        [id]
+      );
+      const user = userRes.rows[0] as any;
+      if (!user) {
+        return res.status(404).json({ success: false, message: 'Delegate not found.' });
       }
-    });
+
+      const profileRes = await db.query('SELECT * FROM delegate_profiles WHERE delegate_id = $1', [id]);
+      const papersRes = await db.query(
+        'SELECT * FROM papers WHERE delegate_id = $1 ORDER BY created_at DESC',
+        [id]
+      );
+      const regRes = await db.query('SELECT * FROM registrations WHERE delegate_id = $1', [id]);
+
+      res.json({
+        success: true,
+        delegate: {
+          ...user,
+          profile: mapProfileRow(profileRes.rows[0]),
+          papers: papersRes.rows,
+          registration: regRes.rows[0] || null,
+        },
+      });
+    } catch (error: any) {
+      console.error('[Get Delegate Details Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch delegate details.' });
+    }
   }
 }

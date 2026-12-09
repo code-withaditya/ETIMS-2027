@@ -23,13 +23,13 @@ export default function ContactPage() {
   };
 
   return (
-    <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg, #F8FAFC)' }}>
+    <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg)' }}>
       <div className="container-custom">
         
         {/* Hero Header Card */}
         <div style={{ 
-          background: 'var(--surface, #FFFFFF)', 
-          border: '1px solid var(--border, #E2E8F0)', 
+          background: 'var(--surface)', 
+          border: '1px solid var(--border)', 
           borderRadius: '24px', 
           padding: '3rem 2.5rem', 
           marginBottom: '3.5rem', 
@@ -38,9 +38,9 @@ export default function ContactPage() {
         }}>
           <div style={{ 
             display: 'inline-block',
-            background: 'var(--surface-alt, #F1F5F9)', 
-            color: 'var(--navy-900, #0B1F3A)', 
-            border: '1px solid var(--border, #E2E8F0)', 
+            background: 'var(--surface-alt)', 
+            color: 'var(--burgundy)', 
+            border: '1px solid var(--border)', 
             padding: '0.25rem 1rem', 
             borderRadius: '50px', 
             fontSize: '0.8rem', 
@@ -53,11 +53,11 @@ export default function ContactPage() {
             CONFERENCE SECRETARIAT
           </div>
           
-          <h1 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: 'clamp(2.5rem, 4vw, 3.5rem)', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
+          <h1 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: 'clamp(2.5rem, 4vw, 3.5rem)', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
             Contact & Enquiries
           </h1>
           
-          <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.2rem', color: 'var(--muted, #475569)', maxWidth: '850px', margin: '0 auto', fontStyle: 'italic', lineHeight: 1.5 }}>
+          <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.2rem', color: 'var(--muted)', maxWidth: '850px', margin: '0 auto', fontStyle: 'italic', lineHeight: 1.5 }}>
             Have questions regarding paper submissions, tracks, registration categories, or venue logistics? The ETIMS 2027 secretariat is here to assist.
           </p>
         </div>
@@ -67,38 +67,38 @@ export default function ContactPage() {
           
           {/* Left Column: Convenor Secretariat + Student Volunteer Helpdesk */}
           <div className="col-lg-6">
-            <div style={{ background: 'var(--surface, #FFFFFF)', border: '1px solid var(--border, #E2E8F0)', borderRadius: '18px', padding: '2.25rem', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
+            <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '18px', padding: '2.25rem', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
-                  <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'rgba(245, 158, 11, 0.15)', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'var(--amber-50)', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <User size={20} />
                   </div>
-                  <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.4rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', margin: 0 }}>
+                  <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.4rem', fontWeight: 700, color: 'var(--burgundy)', margin: 0 }}>
                     Convenor Secretariat
                   </h3>
                 </div>
 
                 <div style={{ marginBottom: '1.75rem' }}>
-                  <h4 style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '1.25rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.2rem' }}>
+                  <h4 style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '1.25rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.2rem' }}>
                     Dr. Atif Hussain
                   </h4>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#D97706', textTransform: 'uppercase', marginBottom: '0.3rem', fontFamily: '"Plus Jakarta Sans", sans-serif', letterSpacing: '0.04em' }}>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase', marginBottom: '0.3rem', fontFamily: '"Plus Jakarta Sans", sans-serif', letterSpacing: '0.04em' }}>
                     Conference Convenor
                   </div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--muted, #475569)', fontFamily: '"Newsreader", Georgia, serif', marginBottom: '0.1rem' }}>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--muted)', fontFamily: '"Newsreader", Georgia, serif', marginBottom: '0.1rem' }}>
                     Assistant Professor, Department of Civil Engineering
                   </div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--navy-900, #0B1F3A)', fontFamily: '"Plus Jakarta Sans", sans-serif', fontWeight: 600 }}>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--burgundy)', fontFamily: '"Plus Jakarta Sans", sans-serif', fontWeight: 600 }}>
                     Netaji Subhas Institute of Technology (NSIT)
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', fontFamily: '"Plus Jakarta Sans", sans-serif', fontSize: '0.9rem', marginBottom: '2rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(37, 99, 235, 0.12)', color: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--info-blue-soft)', color: 'var(--info-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                       <Mail size={16} />
                     </div>
-                    <a href={`mailto:${contact.email}`} style={{ color: '#2563EB', fontWeight: 700, textDecoration: 'none' }}>
+                    <a href={`mailto:${contact.email}`} style={{ color: 'var(--info-blue)', fontWeight: 700, textDecoration: 'none' }}>
                       {contact.email}
                     </a>
                   </div>
@@ -107,7 +107,7 @@ export default function ContactPage() {
                     <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(5, 150, 105, 0.12)', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                       <Phone size={16} />
                     </div>
-                    <a href={`tel:${contact.phone.replace(/\s+/g, '')}`} className="tabular-nums" style={{ color: 'var(--navy-900, #0B1F3A)', fontWeight: 700, textDecoration: 'none' }}>
+                    <a href={`tel:${contact.phone.replace(/\s+/g, '')}`} className="tabular-nums" style={{ color: 'var(--burgundy)', fontWeight: 700, textDecoration: 'none' }}>
                       {contact.phone}
                     </a>
                   </div>
@@ -116,7 +116,7 @@ export default function ContactPage() {
                     <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', color: '#DC2626', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '0.1rem' }}>
                       <MapPin size={16} />
                     </div>
-                    <span style={{ color: 'var(--muted, #475569)', fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.95rem', lineHeight: 1.5 }}>
+                    <span style={{ color: 'var(--muted)', fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.95rem', lineHeight: 1.5 }}>
                       NSIT Campus, Amhara, Bihta, Patna – 801106, Bihar, India
                     </span>
                   </div>
@@ -124,16 +124,16 @@ export default function ContactPage() {
               </div>
 
               {/* Nested Tinted Callout Box: Student Volunteer Helpdesk */}
-              <div style={{ background: 'var(--surface-alt, #F8FAFC)', border: '1px solid var(--border, #E2E8F0)', borderRadius: '14px', padding: '1.25rem' }}>
+              <div style={{ background: 'var(--bg-blush)', border: '1px solid var(--border)', borderRadius: '14px', padding: '1.25rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                  <h5 style={{ fontFamily: '"Plus Jakarta Sans", sans-serif', fontSize: '0.875rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', margin: 0 }}>
+                  <h5 style={{ fontFamily: '"Plus Jakarta Sans", sans-serif', fontSize: '0.875rem', fontWeight: 700, color: 'var(--burgundy)', margin: 0 }}>
                     Student Volunteer Helpdesk
                   </h5>
-                  <Link href="/volunteers/register" style={{ fontSize: '0.75rem', fontWeight: 800, color: '#D97706', textDecoration: 'none', fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
+                  <Link href="/volunteers/register" style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--accent-gold)', textDecoration: 'none', fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
                     Register as Volunteer →
                   </Link>
                 </div>
-                <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.875rem', color: 'var(--muted, #475569)', margin: 0, lineHeight: 1.5 }}>
+                <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.875rem', color: 'var(--muted)', margin: 0, lineHeight: 1.5 }}>
                   During the conference days, dedicated student volunteer teams will manage the hospitality desk, registration counter, and transport guidance.
                 </p>
               </div>
@@ -143,16 +143,16 @@ export default function ContactPage() {
 
           {/* Right Column: Send an Official Enquiry Form */}
           <div className="col-lg-6">
-            <div style={{ background: 'var(--surface, #FFFFFF)', border: '1px solid var(--border, #E2E8F0)', borderRadius: '18px', padding: '2.25rem', height: '100%', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
+            <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '18px', padding: '2.25rem', height: '100%', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
-                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'rgba(37, 99, 235, 0.12)', color: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'var(--info-blue-soft)', color: 'var(--info-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Send size={20} />
                 </div>
                 <div>
-                  <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.4rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', margin: 0 }}>
+                  <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.4rem', fontWeight: 700, color: 'var(--burgundy)', margin: 0 }}>
                     Send an Official Enquiry
                   </h3>
-                  <div style={{ fontSize: '0.825rem', color: 'var(--muted, #475569)', fontFamily: '"Newsreader", Georgia, serif' }}>
+                  <div style={{ fontSize: '0.825rem', color: 'var(--muted)', fontFamily: '"Newsreader", Georgia, serif' }}>
                     Fill out this form and the conference organizing team will reply to your registered email address.
                   </div>
                 </div>
@@ -163,19 +163,19 @@ export default function ContactPage() {
                   <div style={{ width: '60px', height: '60px', borderRadius: '50%', backgroundColor: 'rgba(22, 163, 74, 0.1)', color: '#16A34A', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem auto' }}>
                     <CheckCircle2 size={32} />
                   </div>
-                  <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.4rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.5rem' }}>
+                  <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.4rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.5rem' }}>
                     Enquiry Submitted Successfully
                   </h3>
-                  <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.95rem', color: 'var(--muted, #475569)', maxWidth: '420px', margin: '0 auto 1.5rem auto' }}>
+                  <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.95rem', color: 'var(--muted)', maxWidth: '420px', margin: '0 auto 1.5rem auto' }}>
                     Thank you for reaching out. The conference convenor team will review your enquiry and respond to your email.
                   </p>
                   <button
                     type="button"
                     onClick={() => setFormSubmitted(false)}
                     style={{
-                      background: 'var(--surface-alt, #F1F5F9)',
-                      color: 'var(--navy-900, #0B1F3A)',
-                      border: '1px solid var(--border, #E2E8F0)',
+                      background: 'var(--surface-alt)',
+                      color: 'var(--burgundy)',
+                      border: '1px solid var(--border)',
                       padding: '0.6rem 1.5rem',
                       borderRadius: '50px',
                       fontWeight: 700,
@@ -191,7 +191,7 @@ export default function ContactPage() {
                 <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
                   <div className="row g-3">
                     <div className="col-md-6">
-                      <label className="form-label" htmlFor="contact-name" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                      <label className="form-label" htmlFor="contact-name" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--burgundy)' }}>
                         FULL NAME <span style={{ color: '#DC2626' }}>*</span>
                       </label>
                       <input
@@ -207,7 +207,7 @@ export default function ContactPage() {
                     </div>
 
                     <div className="col-md-6">
-                      <label className="form-label" htmlFor="contact-email" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                      <label className="form-label" htmlFor="contact-email" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--burgundy)' }}>
                         EMAIL ADDRESS <span style={{ color: '#DC2626' }}>*</span>
                       </label>
                       <input
@@ -224,7 +224,7 @@ export default function ContactPage() {
                   </div>
 
                   <div>
-                    <label className="form-label" htmlFor="contact-category" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                    <label className="form-label" htmlFor="contact-category" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--burgundy)' }}>
                       SUBJECT / AREA OF ENQUIRY
                     </label>
                     <select
@@ -243,7 +243,7 @@ export default function ContactPage() {
                   </div>
 
                   <div>
-                    <label className="form-label" htmlFor="contact-message" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                    <label className="form-label" htmlFor="contact-message" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--burgundy)' }}>
                       MESSAGE <span style={{ color: '#DC2626' }}>*</span>
                     </label>
                     <textarea
@@ -262,8 +262,8 @@ export default function ContactPage() {
                     <button
                       type="submit"
                       style={{
-                        background: '#F59E0B',
-                        color: '#0F172A',
+                        background: 'linear-gradient(135deg, #F472B6, #BE185D)',
+                        color: '#FFFFFF',
                         padding: '0.8rem 2rem',
                         borderRadius: '50px',
                         fontWeight: 700,
@@ -274,7 +274,7 @@ export default function ContactPage() {
                         alignItems: 'center',
                         gap: '0.5rem',
                         fontFamily: '"Plus Jakarta Sans", sans-serif',
-                        boxShadow: '0 4px 15px rgba(245, 158, 11, 0.35)'
+                        boxShadow: '0 4px 15px rgba(190, 24, 93, 0.28)'
                       }}
                     >
                       <Send size={16} />

@@ -23,14 +23,26 @@ export default function AdminScanPage() {
   const [undoCountdown, setUndoCountdown] = useState<number>(0);
   const undoIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Stats
+  // Stats & recent DB check-in logs
   const [stats, setStats] = useState({ totalRegistered: 0, totalPaid: 0, checkedInCount: 0 });
+  const [recentLogs, setRecentLogs] = useState<any[]>([]);
 
   const html5QrCodeRef = useRef<Html5Qrcode | null>(null);
   const scannerContainerId = 'etims-qr-reader';
 
   const refreshStats = () => {
-    setStats(CheckinService.getStats());
+    CheckinService.fetchStatsRemote()
+      .then((remote) => {
+        setStats({
+          totalRegistered: remote.totalRegistered,
+          totalPaid: remote.totalPaid,
+          checkedInCount: remote.checkedInCount,
+        });
+        if (remote.recentLogs) setRecentLogs(remote.recentLogs);
+      })
+      .catch(() => {
+        setStats(CheckinService.getStats());
+      });
   };
 
   useEffect(() => {
@@ -78,9 +90,9 @@ export default function AdminScanPage() {
     }
   };
 
-  const handleProcessCode = (code: string) => {
+  const handleProcessCode = async (code: string) => {
     const actor = session?.name || 'Volunteer Staff';
-    const result = CheckinService.processScan(code, actor);
+    const result = await CheckinService.processScanRemote(code, actor);
     setLastScanResult(result);
     playFeedbackSound(result.status);
     refreshStats();
@@ -101,10 +113,10 @@ export default function AdminScanPage() {
     }
   };
 
-  const handleUndo = () => {
+  const handleUndo = async () => {
     if (!lastScanResult?.registration) return;
     const actor = session?.name || 'Volunteer Staff';
-    const success = CheckinService.undoCheckin(lastScanResult.registration.id, actor);
+    const success = await CheckinService.undoCheckinRemote(lastScanResult.registration.id, actor);
     if (success) {
       setLastScanResult(null);
       setUndoCountdown(0);
@@ -492,6 +504,43 @@ export default function AdminScanPage() {
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Recent PostgreSQL Check-In Logs */}
+      {recentLogs.length > 0 && (
+        <div className="card-academic" style={{ marginTop: '2rem', padding: '1.5rem', overflowX: 'auto' }}>
+          <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '1rem' }}>
+            Recent Gate Check-In Logs ({recentLogs.length})
+          </h3>
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8125rem' }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid var(--border)', color: 'var(--muted)', fontSize: '0.72rem', textTransform: 'uppercase' }}>
+                <th style={{ padding: '0.5rem' }}>Time</th>
+                <th style={{ padding: '0.5rem' }}>Pass ID</th>
+                <th style={{ padding: '0.5rem' }}>Delegate</th>
+                <th style={{ padding: '0.5rem' }}>Status</th>
+                <th style={{ padding: '0.5rem' }}>Scanned By</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recentLogs.slice(0, 15).map((log: any) => (
+                <tr key={log.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                  <td style={{ padding: '0.55rem 0.5rem', color: 'var(--muted)', whiteSpace: 'nowrap' }}>
+                    {new Date(log.scanned_at).toLocaleString('en-IN')}
+                  </td>
+                  <td style={{ padding: '0.55rem 0.5rem', fontFamily: 'monospace', fontWeight: 700 }}>{log.registration_id}</td>
+                  <td style={{ padding: '0.55rem 0.5rem' }}>{log.delegate_name || '—'}</td>
+                  <td style={{ padding: '0.55rem 0.5rem' }}>
+                    <span className={log.status === 'SUCCESS' ? 'badge-pill badge-green' : log.status === 'DUPLICATE' ? 'badge-pill badge-amber' : 'badge-pill'} style={{ margin: 0, fontSize: '0.68rem' }}>
+                      {log.status}
+                    </span>
+                  </td>
+                  <td style={{ padding: '0.55rem 0.5rem', color: 'var(--muted)' }}>{log.scanned_by}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
 

@@ -28,4 +28,12 @@ export const ENV = {
   SMTP_USER: process.env.SMTP_USER || '',
   SMTP_PASS: process.env.SMTP_PASS || '',
   SMTP_FROM_NAME: process.env.SMTP_FROM_NAME || 'ETIMS 2027 - NSIT Bihta',
+  // Vercel Blob (server-side only). Required in production for file persistence on serverless.
+  BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN || '',
+  BLOB_URL: process.env.BLOB_URL || '',
+  // QR pass signing secret (HMAC-SHA256). Required in production.
+  QR_SECRET: process.env.QR_SECRET || '',
+  // First admin bootstrap credentials (read from env, never hardcoded)
+  ADMIN_EMAIL: process.env.ADMIN_EMAIL || '',
+  ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || '',
 };

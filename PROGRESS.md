@@ -1,0 +1,106 @@
+# ETIMS 2027 — Engineering Progress Tracker
+
+## Completed Work
+- **Phase 1 — Inspection**: Audited all Next.js App Router routes, layouts, components, CSS tokens, services, Express routes, and PostgreSQL schema.
+- **Phase 2 — Design Plan**: Defined the brochure-aligned Blush/Rose/Burgundy/Gold/Blue palette, Soft Rose-Dusk dark mode, `.live-card` spring/tilt system, and file-by-file change plan.
+- **Phase 3 — Brochure-Aligned UI Redesign**:
+  - Updated `frontend/src/app/globals.css`, `frontend/src/app/layout.tsx`, and added `frontend/src/components/ui/MotionPrimitives.tsx`.
+  - Redesigned global shell (`Navbar`, `Footer`, `TopBar`, `MobileMenu`, `NewsTicker`, `BottomActionBar`, `ChatWidget`).
+  - Redesigned homepage (`frontend/src/app/page.tsx`) and `components/home/*` (`HeroSection`, `Countdown`, `Highlights`, `NoticeBanner`, `ProgrammePanel`, `SponsorsSection`, `TracksTeaser`).
+  - Updated public inner pages (`about`, `committees`, `contact`, `demo-certificates`, `fees`, `important-dates`, `notices`, `submission`, `track-guidelines`, `tracks`, `venue`, `verify-certificate`, `volunteers`, `volunteers/register`) and aligned admin/participant portal tokens.
+  - Verified `npx tsc --noEmit` and `npm run build` pass (77 static routes + 2 API routes).
+
+- **STAGE A — Cross-Device Delegate Auth, PostgreSQL Persistence & Vercel Config** *(Done)*:
+  - Converted delegate auth, OTP (`otps` table with expiry), session (`GET /api/auth/me`), and profile persistence (`delegate_profiles` with `profile_json`) from `localStorage`/SQLite `db.prepare` calls to PostgreSQL `await db.query(...)` via the Express API.
+  - Updated `apiClient.ts`, `delegate.service.ts`, `DelegateAuthProvider.tsx`, and participant pages (`signup`, `login`, `forgot-password`, `register`, `profile`) to persist only JWT/UI prefs in `localStorage` and fetch/save account & profile data from PostgreSQL.
+  - Hardened Vercel serverless setup (`databasePg.ts` SSL + singleton `initPromise` cold-start guard, idempotent `seedPg.ts`, multi-origin CORS + `/api` init middleware in `app.ts`, verified `/brochure/ETIMS-2027-Brochure.pdf` links and zero `http://localhost:3000` URLs in `frontend/src`).
+  - **Verification**: `backend` (`npm run build`), `frontend` (`npx tsc --noEmit; npm run build`), and live cross-device API test (`scratch/test_stage_a.js` against PostgreSQL: Health UP, Device 1 Signup, Device 2 Login, Save Profile, Device 2 `/auth/me`) all passed.
+- **STAGE B — Unified `sendMail(type, data)`, Automated Emails & Failure Logs** *(Done)*:
+  - Added `email_logs` PostgreSQL table in `backend/src/db/emailDb.ts` (`id`, `type`, `recipient`, `subject`, `status`, `error`, `metadata_json`, `message_id`, `created_at`) plus `payment_screenshot`, `verification_note`, `verified_by` columns in `databasePg.ts`.
+  - Built reusable `sendMail(type, data)` helper in `backend/src/services/mail.service.ts` supporting OTPs (`registration_otp`, `forgot_password_otp`, `otp`), `registration_success`, `payment_approved` (approval + pass info & next steps), `paper_submitted` (received email with Paper ID & Track), `paper_review` (author decision & reviewer note), `broadcast`, `inquiry_reply`, and `custom`, logging every `SENT` and `FAILED` send to `email_logs`.
+  - Converted `payments.controller.ts` and `papers.controller.ts` from SQLite `db.prepare` to async PostgreSQL `await db.query(...)` and wired `sendMail(...)` on payment approval, paper submission, and review decision updates. Fixed `upload.middleware.ts` to use `/tmp/uploads/manuscripts` on Vercel.
+  - Added `POST /api/admin/email/send` and `GET /api/admin/email/logs` in `email.controller.ts` & `email.routes.ts`.
+  - Wired frontend `/admin/login` + `AdminAuthProvider.tsx` (seeded `superadmin@etims.demo` in `seedPg.ts`) + route-aware `apiClient.ts` so staff actions hold a valid JWT, connected `/participant/submit-paper`, `/participant/fees`, `/admin/registrations`, `/admin/submissions`, and added **Delivery & Failure Logs** tab + failure alerts in `/admin/email`.
+  - **Verification**: `backend` (`npm run build`), `frontend` (`npx tsc --noEmit; npm run build`), and live Stage B integration test (`scratch/test_stage_b.js` — Health UP, Staff Login, Registration OTP, Delegate Signup, Paper Submission, Paper Review Decision, Payment Initiate/Approve + QR Pass, Failure Logging, and `GET /api/admin/email/logs`) all passed.
+- **STAGE C — Full Admin CMS Persistence to PostgreSQL & Cross-Device Public Sync** *(Done)*:
+  - Added PostgreSQL tables `site_settings`, `sponsors`, `volunteers`, and `issued_certificates` in `databasePg.ts` + idempotent cold-start seeding in `seedPg.ts`.
+  - Converted `announcements.controller.ts`, `datesFees.controller.ts` (+ `/milestones/bulk` & `/fees/bulk`), `checkin.controller.ts` (fixed `VERIFIED`/`SUCCESS`/`paid` status check & 6-part QR payload support in `qrChecksum.ts`), and `audit.controller.ts` from SQLite `db.prepare` to async PostgreSQL `pool.query`. Added public `GET /api/papers/public/:id` status lookup and enforced `registration_controls` on `delegateSignup`.
+  - Created PostgreSQL-backed controllers & routes for `settings`, `sponsors`, `volunteers` (registration, admin approval/rejection, login), and `certificates` (category releases/templates, award assignments, issuance, cross-device verification), mounted in `app.ts`.
+  - Created `frontend/src/services/cms.service.ts` and connected Admin CMS + Public/Participant pages (`/admin/settings`, `/admin/notice`, `/admin/dates-fees`, `/admin/volunteers`, `/admin/certificates`, `/admin/scan`, `/admin/submissions`, `/admin/registrations`, `/admin/delegates`, `/admin/audit-log`, `/admin/email`, `SponsorsSection`, `NoticeBanner`, `/notices`, `/announcements`, `/important-dates`, `/fees`, `/volunteers/register`, `/verify-certificate`, `/papers/status`, `/participant/*`) to PostgreSQL APIs while preserving UI, routes, RBAC, QR checksums, and AI assistant.
+  - **Verification**: `backend` (`npm run build`), `frontend` (`npx tsc --noEmit; npm run build`), and live Stage C cross-device integration test (`scratch/test_stage_c.js` — verified registration controls, bank/UPI settings, sponsors, volunteer registration/approval/login, notices/announcements, dates & fees, certificates & verification, 6-part QR check-in + duplicate + undo + logs, paper review public status, and audit logs across separate requests) all passed.
+- **STAGE D — Fixed Glass Navbar & Ivory/Indigo/Teal/Gold Visual Upgrade** *(Done)*:
+  - Fixed glassmorphic navbar (`Navbar.tsx`) at `top: 0` with backdrop blur, scroll shadow escalation, thin gradient scroll-progress bar, sliding Framer Motion gold active-link underline, secondary `"More ▾"` dropdown (eliminating horizontal scroll on desktop), glowing `"Register"` button, working `MobileMenu.tsx`, and fixed mobile `BottomActionBar.tsx`.
+  - Updated `globals.css` theme tokens to warm white/ivory base (`#FFFCF7`, `#F8FAFC`) with burgundy/gold authority and deep indigo, teal, and gold section gradients/accents (pink reserved strictly as button/badge accent), plus `.hero-mesh`, floating blurred shapes, `.bg-dot-pattern` / `.bg-grid-pattern`, `.live-card` hover lift/tilt, soft indigo-dusk dark mode, WCAG focus states, and `prefers-reduced-motion` support.
+  - Upgraded `frontend/src/app/page.tsx` with animated gradient-mesh hero + multi-tone countdown tiles, animated counters, 3D hover/tap-flip track cards (`T1–T8` using `/track/*.png`), visual Milestone Timeline, and **"Why NSIT" Campus Showcase** featuring `/campus/nsit-campus-aerial.jpg`, `/campus/nsit-auditorium.jpg`, and `/campus/nsit-research-labs.jpg`.
+  - **Verification**: `cd frontend; npx tsc --noEmit; npm run build` passed cleanly (`0` errors, 77 static routes + 2 API routes).
+
+- **STAGE E — Final QA & Vercel Deployment Checklist** *(Done)*:
+  - Converted below-the-fold leadership portraits in `frontend/src/app/page.tsx` from lazy Next `<Image>` to eager `<img>` after headless Chrome QA flagged deferred off-screen decode on initial scroll.
+  - Verified clean production builds (`cd backend; npm run build` and `cd frontend; npx tsc --noEmit; npm run build` — 77 static routes + 2 dynamic API routes, exit code `0`).
+  - Verified live headless Chrome QA across **11 routes × Desktop (`1440×900`) & Mobile (`390×844`) × Light & Dark modes** (44 checks passed): zero console errors, zero uncaught exceptions, zero horizontal overflow, fixed glass navbar + dropdown + scroll-progress bar, fixed mobile bottom bar, 8 flip track cards, and 3 Why NSIT campus images loading cleanly.
+
+- **STAGE F — Production Hardening** *(Done)*:
+  - **Security**: Removed local demo-login fallback and hardcoded `DEMO_ADMIN_PASSWORD` from `AdminAuthProvider`/`AuthService`; admin login now works only through the backend API (`POST /api/auth/staff-login`). Removed hardcoded `superadmin@etims.demo` from `seedPg.ts`; the first admin is bootstrapped from `ADMIN_EMAIL`/`ADMIN_PASSWORD` env vars (bcrypt-hashed, `must_change_password=1`, returned in login response so frontend forces password change after first login). Moved staff-login lockout from in-memory map to PostgreSQL (`login_failed_count`, `locked_until` columns on `users`). Added DB-backed rate limiting (`rate_limits` table, fixed-window per IP+endpoint) on OTP request/verify, delegate login, staff login, and TOTP verify. Restricted CORS to `CORS_ORIGIN`/`FRONTEND_URL` only (removed `*.vercel.app`/`*.workers.dev` wildcards; localhost allowed only when `NODE_ENV != production`). Uploads validated by PDF magic bytes (`%PDF-`) + extension + size.
+  - **File storage**: Replaced `/tmp` disk storage (manuscripts + payment screenshots) with Vercel Blob; only public URLs are stored in PostgreSQL. Admin inline PDF preview works via `res.redirect()` to the blob URL. Removed local `/uploads` static serving and disk-storage middleware (memory storage + blob upload in controllers).
+  - **QR passes**: New QR payloads signed with HMAC-SHA256 using `QR_SECRET` (`ETIMS27|REG|<id>|<theme>|<version>|<hmac>`). Legacy djb2-checksum 4-part/6-part passes still verify (fallback), so existing passes keep scanning. 6-part format and 60s check-in undo preserved.
+  - **Production data**: Seeding inserts only config rows (site_settings, milestones, fee_structures, sponsors, announcements) in production; no fake delegates/papers. Dev-only demo data (staff + one delegate) seeds only when `NODE_ENV !== 'production'`. `/api/health` already validates DB connectivity via `initDatabase()`.
+  - **Small fixes**: Early-bird cutoff confirmed as end-of-day 20 June 2027 IST (`2027-06-20T23:59:59+05:30`, inclusive). Deleted unused `backend/src/db/seed.ts` (SQLite-style dead code) and removed the unused backend Gemini env config (Gemini remains wired in `ai.controller.ts`, so its env vars are kept). Consolidated to one DB-pool import path (`import { pool as db } from '../db/databasePg'`) across all controllers and utils.
+  - **Verification**: `backend` (`npm run build`) and `frontend` (`npx tsc --noEmit; npm run build`) both pass clean (77 static routes + 2 dynamic API routes, exit code 0).
+
+## Pending Stages
+- **All stages A–F are complete.**
+
+## Changed Files (So Far)
+- **Phase 3 UI Redesign**:
+  - `frontend/src/app/globals.css`, `frontend/src/app/layout.tsx`, `frontend/src/components/ui/MotionPrimitives.tsx`
+  - `frontend/src/components/layout/Navbar.tsx`, `Footer.tsx`, `TopBar.tsx`, `MobileMenu.tsx`, `NewsTicker.tsx`, `BottomActionBar.tsx`
+  - `frontend/src/components/ai/ChatWidget.tsx`, `frontend/src/app/page.tsx`, `frontend/src/components/home/*`
+  - Public pages (`about`, `committees`, `contact`, `demo-certificates`, `fees`, `important-dates`, `notices`, `submission`, `track-guidelines`, `tracks`, `venue`, `verify-certificate`, `volunteers`, `volunteers/register`)
+  - `frontend/src/components/admin/AdminSidebar.tsx`, `LockScreen.tsx`, `frontend/src/app/admin/AdminLayoutClient.tsx`, `admin/login/page.tsx`, `admin/certificates/page.tsx`, `admin/submissions/page.tsx`, `admin/volunteers/page.tsx`, `participant/certificates/page.tsx`
+- **Stage A (Cross-Device Auth + Vercel/PG Config)**:
+  - `backend/src/db/databasePg.ts`, `backend/src/db/seedPg.ts`, `backend/src/app.ts`
+  - `backend/src/services/auth.service.ts`, `backend/src/utils/otp.ts`
+  - `backend/src/controllers/auth.controller.ts`, `backend/src/controllers/delegates.controller.ts`
+  - `frontend/src/services/apiClient.ts`, `frontend/src/services/delegate.service.ts`, `frontend/src/context/DelegateAuthProvider.tsx`
+  - `frontend/src/app/participant/signup/page.tsx`, `login/page.tsx`, `forgot-password/page.tsx`, `register/page.tsx`, `profile/page.tsx`
+- **Stage B (Unified Mailer, Triggers & Failure Logs)**:
+  - `backend/src/db/emailDb.ts`, `backend/src/db/databasePg.ts`, `backend/src/db/seedPg.ts`, `backend/src/middleware/upload.middleware.ts`
+  - `backend/src/services/mail.service.ts`, `backend/src/controllers/email.controller.ts`, `backend/src/routes/email.routes.ts`
+  - `backend/src/controllers/payments.controller.ts`, `backend/src/controllers/papers.controller.ts`
+  - `frontend/src/services/apiClient.ts`, `frontend/src/context/AdminAuthProvider.tsx`, `frontend/src/app/admin/login/page.tsx`
+  - `frontend/src/app/participant/submit-paper/page.tsx`, `frontend/src/app/participant/fees/page.tsx`
+  - `frontend/src/app/admin/registrations/page.tsx`, `frontend/src/app/admin/submissions/page.tsx`, `frontend/src/app/admin/email/page.tsx`
+- **Stage C (Admin CMS -> PostgreSQL + Public Cross-Device Sync)**:
+  - `backend/src/db/databasePg.ts`, `backend/src/db/seedPg.ts`, `backend/src/app.ts`, `backend/src/utils/qrChecksum.ts`
+  - `backend/src/controllers/{announcements,audit,auth,certificates,checkin,datesFees,papers,settings,sponsors,volunteers}.controller.ts`
+  - `backend/src/routes/{certificates,datesFees,papers,settings,sponsors,volunteers}.routes.ts`
+  - `frontend/src/services/{cms,volunteer,certificate,certificateExtended,checkin}.service.ts`
+  - `frontend/src/components/home/{SponsorsSection,NoticeBanner}.tsx`
+  - `frontend/src/app/{notices,announcements,important-dates,fees,verify-certificate,papers/status,volunteers/register}/page.tsx`
+  - `frontend/src/app/participant/{signup,fees,important-dates,certificates,status}/page.tsx`
+  - `frontend/src/app/admin/{login,settings,notice,dates-fees,volunteers,certificates,scan,submissions,registrations,delegates,audit-log,email}/page.tsx`
+- **Stage D (Navbar + Visual Upgrade + Why NSIT Campus Showcase)**:
+  - `frontend/src/app/globals.css`, `frontend/src/app/page.tsx`
+  - `frontend/src/components/layout/{Navbar,MobileMenu,BottomActionBar,Footer}.tsx`
+  - `frontend/public/campus/{nsit-campus-aerial,nsit-auditorium,nsit-research-labs}.jpg`
+
+## Required Environment Variables (Vercel)
+- **Frontend Project (Vercel)**:
+  - `NEXT_PUBLIC_API_URL` (e.g. `https://<your-backend>.vercel.app/api`)
+  - `NEXT_PUBLIC_SITE_URL` (e.g. `https://<your-frontend>.vercel.app`)
+  - `GEMINI_API_KEY` (server-side AI assistant route)
+  - `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` *(optional, if using Maps JS API)*
+- **Backend Project (Vercel)**:
+  - `DATABASE_URL` (Supabase/Neon PostgreSQL connection string with `?sslmode=require`)
+  - `JWT_SECRET` (strong random secret)
+  - `JWT_EXPIRES_IN` (e.g. `7d`)
+  - `CORS_ORIGIN` (comma-separated allowed origins, e.g. `https://<your-frontend>.vercel.app`)
+  - `FRONTEND_URL` (primary frontend URL, also checked by CORS)
+  - `NODE_ENV=production`
+  - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM_NAME` (for OTP & Stage B email delivery)
+  - `GEMINI_API_KEY`, `GEMINI_MODEL` *(if backend AI endpoints are enabled)*
+  - `BLOB_READ_WRITE_TOKEN` (Vercel Blob read/write token — required for manuscript & payment-screenshot persistence; replaces /tmp storage)
+  - `BLOB_URL` (Vercel Blob store URL, optional)
+  - `QR_SECRET` (HMAC-SHA256 secret for signing new QR delegate passes — required in production)
+  - `ADMIN_EMAIL` (first admin bootstrap email — read at seed time, bcrypt-hashed, never hardcoded)
+  - `ADMIN_PASSWORD` (first admin bootstrap password — hashed at seed; forces password change on first login)

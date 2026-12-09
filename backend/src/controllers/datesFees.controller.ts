@@ -1,185 +1,436 @@
 import { Request, Response } from 'express';
-import { db } from '../db/database';
+import { pool as db } from '../db/databasePg';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { BROCHURE_DATA } from '../config/brochureData';
 
+function mapMilestoneRow(r: any) {
+  return {
+    id: r.id,
+    title: r.title,
+    date: r.date,
+    dateFormatted: r.date_formatted,
+    isoDate: r.iso_date,
+    type: r.type,
+    description: r.description,
+    isConference: Boolean(r.is_conference),
+    sortOrder: Number(r.sort_order) || 1,
+  };
+}
+
+function mapFeeRow(r: any) {
+  return {
+    id: r.id,
+    category: r.category,
+    code: r.code,
+    earlyInr: Number(r.early_inr),
+    regularInr: Number(r.regular_inr),
+    description: r.description,
+    sortOrder: Number(r.sort_order) || 1,
+  };
+}
+
 export class DatesFeesController {
   // Milestones
-  static getMilestones(_req: Request, res: Response) {
-    const list = db.prepare('SELECT * FROM milestones ORDER BY sort_order ASC').all();
-    res.json({ success: true, milestones: list });
+  static async getMilestones(_req: Request, res: Response) {
+    try {
+      const result = await db.query('SELECT * FROM milestones ORDER BY sort_order ASC');
+      const milestones = result.rows.map(mapMilestoneRow);
+      res.json({ success: true, milestones });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to fetch milestones.' });
+    }
   }
 
-  static addMilestone(req: AuthRequest, res: Response) {
-    if (req.user?.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can add important dates.' });
+  static async addMilestone(req: AuthRequest, res: Response) {
+    try {
+      if (req.user?.role !== 'SUPER_ADMIN') {
+        return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can add important dates.' });
+      }
+
+      const { title, date, dateFormatted, isoDate, type, description, isConference, sortOrder } = req.body;
+      if (!title || !dateFormatted) {
+        return res.status(400).json({ success: false, message: 'Milestone title and formatted date are required.' });
+      }
+
+      const id = `milestone_${Date.now()}`;
+      const countRes = await db.query('SELECT COUNT(*) as count FROM milestones');
+      const order = sortOrder || parseInt(countRes.rows[0]?.count || '0', 10) + 1;
+
+      await db.query(
+        `INSERT INTO milestones (id, title, date, date_formatted, iso_date, type, description, is_conference, sort_order)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          id,
+          title,
+          date || dateFormatted,
+          dateFormatted,
+          isoDate || new Date().toISOString().split('T')[0],
+          type || 'PROVISIONAL',
+          description || '',
+          isConference ? 1 : 0,
+          order,
+        ]
+      );
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'MILESTONE_ADDED', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          new Date().toISOString(),
+          req.user?.userId || 'staff',
+          req.user?.name || 'Staff',
+          req.user?.role || 'SUPER_ADMIN',
+          `Added important milestone: ${title}`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      const listRes = await db.query('SELECT * FROM milestones ORDER BY sort_order ASC');
+      res.status(201).json({
+        success: true,
+        message: 'Milestone added successfully.',
+        milestones: listRes.rows.map(mapMilestoneRow),
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to add milestone.' });
     }
-
-    const { title, date, dateFormatted, isoDate, type, description, isConference, sortOrder } = req.body;
-    if (!title || !dateFormatted) {
-      return res.status(400).json({ success: false, message: 'Milestone title and formatted date are required.' });
-    }
-
-    const id = `milestone_${Date.now()}`;
-    const countRes = db.prepare('SELECT COUNT(*) as count FROM milestones').get() as { count: number };
-    const order = sortOrder || countRes.count + 1;
-
-    db.prepare(`
-      INSERT INTO milestones (id, title, date, date_formatted, iso_date, type, description, is_conference, sort_order)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      id,
-      title,
-      date || dateFormatted,
-      dateFormatted,
-      isoDate || new Date().toISOString().split('T')[0],
-      type || 'PROVISIONAL',
-      description || '',
-      isConference ? 1 : 0,
-      order
-    );
-
-    // Audit log
-    db.prepare(`
-      INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
-      VALUES (?, ?, ?, ?, ?, 'MILESTONE_ADDED', ?, ?)
-    `).run(
-      `audit_${Date.now()}`,
-      new Date().toISOString(),
-      req.user?.userId || 'staff',
-      req.user?.name || 'Staff',
-      req.user?.role || 'SUPER_ADMIN',
-      `Added important milestone: ${title}`,
-      req.ip || '127.0.0.1'
-    );
-
-    const list = db.prepare('SELECT * FROM milestones ORDER BY sort_order ASC').all();
-    res.status(201).json({ success: true, message: 'Milestone added successfully.', milestones: list });
   }
 
-  static updateMilestone(req: AuthRequest, res: Response) {
-    if (req.user?.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can update important dates.' });
+  static async bulkSaveMilestones(req: AuthRequest, res: Response) {
+    try {
+      if (req.user?.role !== 'SUPER_ADMIN') {
+        return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can update important dates.' });
+      }
+
+      const { milestones } = req.body;
+      if (!Array.isArray(milestones)) {
+        return res.status(400).json({ success: false, message: 'milestones array is required.' });
+      }
+
+      const client = await db.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('DELETE FROM milestones');
+        for (let i = 0; i < milestones.length; i++) {
+          const m = milestones[i];
+          await client.query(
+            `INSERT INTO milestones (id, title, date, date_formatted, iso_date, type, description, is_conference, sort_order)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            [
+              m.id || `m-${Date.now()}-${i}`,
+              m.title || 'Milestone',
+              m.date || m.dateFormatted || '',
+              m.dateFormatted || m.date || '',
+              m.isoDate || new Date().toISOString(),
+              m.type || 'PROVISIONAL',
+              m.description || '',
+              m.isConference ? 1 : 0,
+              m.sortOrder ?? i + 1,
+            ]
+          );
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'UPDATE_MILESTONES_BULK', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          new Date().toISOString(),
+          req.user?.userId || 'staff',
+          req.user?.name || 'Super Admin',
+          req.user?.role || 'SUPER_ADMIN',
+          `Published ${milestones.length} conference milestones.`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      const listRes = await db.query('SELECT * FROM milestones ORDER BY sort_order ASC');
+      res.json({
+        success: true,
+        message: 'Milestones saved and synchronized!',
+        milestones: listRes.rows.map(mapMilestoneRow),
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to save milestones.' });
     }
-
-    const { id } = req.params;
-    const { title, date, dateFormatted, isoDate, type, description } = req.body;
-
-    db.prepare(`
-      UPDATE milestones SET
-        title = COALESCE(?, title),
-        date = COALESCE(?, date),
-        date_formatted = COALESCE(?, date_formatted),
-        iso_date = COALESCE(?, iso_date),
-        type = COALESCE(?, type),
-        description = COALESCE(?, description)
-      WHERE id = ?
-    `).run(title, date, dateFormatted, isoDate, type, description, id);
-
-    const updated = db.prepare('SELECT * FROM milestones WHERE id = ?').get(id);
-    res.json({ success: true, milestone: updated });
   }
 
-  static deleteMilestone(req: AuthRequest, res: Response) {
-    if (req.user?.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can delete important dates.' });
+  static async updateMilestone(req: AuthRequest, res: Response) {
+    try {
+      if (req.user?.role !== 'SUPER_ADMIN') {
+        return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can update important dates.' });
+      }
+
+      const { id } = req.params;
+      const { title, date, dateFormatted, isoDate, type, description } = req.body;
+
+      await db.query(
+        `UPDATE milestones SET
+           title = COALESCE($1, title),
+           date = COALESCE($2, date),
+           date_formatted = COALESCE($3, date_formatted),
+           iso_date = COALESCE($4, iso_date),
+           type = COALESCE($5, type),
+           description = COALESCE($6, description)
+         WHERE id = $7`,
+        [title ?? null, date ?? null, dateFormatted ?? null, isoDate ?? null, type ?? null, description ?? null, id]
+      );
+
+      const updated = await db.query('SELECT * FROM milestones WHERE id = $1', [id]);
+      res.json({ success: true, milestone: updated.rows[0] ? mapMilestoneRow(updated.rows[0]) : null });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to update milestone.' });
     }
-
-    const { id } = req.params;
-    db.prepare('DELETE FROM milestones WHERE id = ?').run(id);
-
-    // Audit log
-    db.prepare(`
-      INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
-      VALUES (?, ?, ?, ?, ?, 'MILESTONE_DELETED', ?, ?)
-    `).run(
-      `audit_${Date.now()}`,
-      new Date().toISOString(),
-      req.user?.userId || 'staff',
-      req.user?.name || 'Staff',
-      req.user?.role || 'SUPER_ADMIN',
-      `Deleted milestone ID: ${id}`,
-      req.ip || '127.0.0.1'
-    );
-
-    const list = db.prepare('SELECT * FROM milestones ORDER BY sort_order ASC').all();
-    res.json({ success: true, message: 'Milestone deleted successfully.', milestones: list });
   }
 
-  static resetMilestones(req: AuthRequest, res: Response) {
-    if (req.user?.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can reset milestones.' });
+  static async deleteMilestone(req: AuthRequest, res: Response) {
+    try {
+      if (req.user?.role !== 'SUPER_ADMIN') {
+        return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can delete important dates.' });
+      }
+
+      const { id } = req.params;
+      await db.query('DELETE FROM milestones WHERE id = $1', [id]);
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'MILESTONE_DELETED', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          new Date().toISOString(),
+          req.user?.userId || 'staff',
+          req.user?.name || 'Staff',
+          req.user?.role || 'SUPER_ADMIN',
+          `Deleted milestone ID: ${id}`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      const listRes = await db.query('SELECT * FROM milestones ORDER BY sort_order ASC');
+      res.json({
+        success: true,
+        message: 'Milestone deleted successfully.',
+        milestones: listRes.rows.map(mapMilestoneRow),
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to delete milestone.' });
     }
+  }
 
-    db.prepare('DELETE FROM milestones').run();
-    const insert = db.prepare(`
-      INSERT INTO milestones (id, title, date, date_formatted, iso_date, type, description, is_conference, sort_order)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
+  static async resetMilestones(req: AuthRequest, res: Response) {
+    try {
+      if (req.user?.role !== 'SUPER_ADMIN') {
+        return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can reset milestones.' });
+      }
 
-    BROCHURE_DATA.milestones.forEach((m) => {
-      insert.run(m.id, m.title, m.date, m.dateFormatted, m.isoDate, m.type, m.description, m.isConference ? 1 : 0, m.sortOrder);
-    });
+      const client = await db.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('DELETE FROM milestones');
+        for (const m of BROCHURE_DATA.milestones) {
+          await client.query(
+            `INSERT INTO milestones (id, title, date, date_formatted, iso_date, type, description, is_conference, sort_order)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            [
+              m.id,
+              m.title,
+              m.date,
+              m.dateFormatted,
+              m.isoDate,
+              m.type,
+              m.description,
+              m.isConference ? 1 : 0,
+              m.sortOrder,
+            ]
+          );
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
 
-    // Audit log
-    db.prepare(`
-      INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
-      VALUES (?, ?, ?, ?, ?, 'MILESTONES_RESET', 'Reset milestones to official brochure defaults.', ?)
-    `).run(`audit_${Date.now()}`, new Date().toISOString(), req.user?.userId || 'staff', req.user?.name || 'Staff', req.user?.role || 'SUPER_ADMIN', req.ip || '127.0.0.1');
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'MILESTONES_RESET', 'Reset milestones to official brochure defaults.', $6)`,
+        [
+          `audit_${Date.now()}`,
+          new Date().toISOString(),
+          req.user?.userId || 'staff',
+          req.user?.name || 'Staff',
+          req.user?.role || 'SUPER_ADMIN',
+          req.ip || '127.0.0.1',
+        ]
+      );
 
-    const list = db.prepare('SELECT * FROM milestones ORDER BY sort_order ASC').all();
-    res.json({ success: true, message: 'Milestones reset to brochure defaults.', milestones: list });
+      const listRes = await db.query('SELECT * FROM milestones ORDER BY sort_order ASC');
+      res.json({
+        success: true,
+        message: 'Milestones reset to brochure defaults.',
+        milestones: listRes.rows.map(mapMilestoneRow),
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to reset milestones.' });
+    }
   }
 
   // Fees
-  static getFees(_req: Request, res: Response) {
-    const list = db.prepare('SELECT * FROM fee_structures ORDER BY sort_order ASC').all();
-    res.json({ success: true, feeStructure: list });
+  static async getFees(_req: Request, res: Response) {
+    try {
+      const result = await db.query('SELECT * FROM fee_structures ORDER BY sort_order ASC');
+      res.json({ success: true, feeStructure: result.rows.map(mapFeeRow) });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to fetch fees.' });
+    }
   }
 
-  static updateFee(req: AuthRequest, res: Response) {
-    if (req.user?.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can update fee structures.' });
+  static async bulkSaveFees(req: AuthRequest, res: Response) {
+    try {
+      if (req.user?.role !== 'SUPER_ADMIN') {
+        return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can update fee structures.' });
+      }
+
+      const { feeStructure } = req.body;
+      if (!Array.isArray(feeStructure)) {
+        return res.status(400).json({ success: false, message: 'feeStructure array is required.' });
+      }
+
+      const client = await db.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('DELETE FROM fee_structures');
+        for (let i = 0; i < feeStructure.length; i++) {
+          const f = feeStructure[i];
+          const code = String(f.code || `CAT_${i + 1}`).toUpperCase();
+          await client.query(
+            `INSERT INTO fee_structures (id, category, code, early_inr, regular_inr, description, sort_order)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [
+              f.id || `fee-${i + 1}`,
+              f.category || code,
+              code,
+              Number(f.earlyInr) || 0,
+              Number(f.regularInr) || 0,
+              f.description || '',
+              f.sortOrder ?? i + 1,
+            ]
+          );
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'UPDATE_FEES_BULK', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          new Date().toISOString(),
+          req.user?.userId || 'staff',
+          req.user?.name || 'Super Admin',
+          req.user?.role || 'SUPER_ADMIN',
+          `Published ${feeStructure.length} fee tiers.`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      const listRes = await db.query('SELECT * FROM fee_structures ORDER BY sort_order ASC');
+      res.json({
+        success: true,
+        message: 'Fee tiers saved and synchronized!',
+        feeStructure: listRes.rows.map(mapFeeRow),
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to save fee tiers.' });
     }
-
-    const { id } = req.params;
-    const { category, earlyInr, regularInr, description } = req.body;
-
-    db.prepare(`
-      UPDATE fee_structures SET
-        category = COALESCE(?, category),
-        early_inr = COALESCE(?, early_inr),
-        regular_inr = COALESCE(?, regular_inr),
-        description = COALESCE(?, description)
-      WHERE id = ?
-    `).run(category, earlyInr, regularInr, description, id);
-
-    const updated = db.prepare('SELECT * FROM fee_structures WHERE id = ?').get(id);
-    res.json({ success: true, fee: updated });
   }
 
-  static resetFees(req: AuthRequest, res: Response) {
-    if (req.user?.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can reset fee structures.' });
+  static async updateFee(req: AuthRequest, res: Response) {
+    try {
+      if (req.user?.role !== 'SUPER_ADMIN') {
+        return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can update fee structures.' });
+      }
+
+      const { id } = req.params;
+      const { category, earlyInr, regularInr, description } = req.body;
+
+      await db.query(
+        `UPDATE fee_structures SET
+           category = COALESCE($1, category),
+           early_inr = COALESCE($2, early_inr),
+           regular_inr = COALESCE($3, regular_inr),
+           description = COALESCE($4, description)
+         WHERE id = $5`,
+        [category ?? null, earlyInr ?? null, regularInr ?? null, description ?? null, id]
+      );
+
+      const updated = await db.query('SELECT * FROM fee_structures WHERE id = $1', [id]);
+      res.json({ success: true, fee: updated.rows[0] ? mapFeeRow(updated.rows[0]) : null });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to update fee.' });
     }
+  }
 
-    db.prepare('DELETE FROM fee_structures').run();
-    const insert = db.prepare(`
-      INSERT INTO fee_structures (id, category, code, early_inr, regular_inr, description, sort_order)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
+  static async resetFees(req: AuthRequest, res: Response) {
+    try {
+      if (req.user?.role !== 'SUPER_ADMIN') {
+        return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can reset fee structures.' });
+      }
 
-    BROCHURE_DATA.feeStructure.forEach((f) => {
-      insert.run(`fee_${f.code.toLowerCase()}`, f.category, f.code, f.earlyInr, f.regularInr, f.description, f.sortOrder);
-    });
+      const client = await db.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('DELETE FROM fee_structures');
+        for (const f of BROCHURE_DATA.feeStructure) {
+          await client.query(
+            `INSERT INTO fee_structures (id, category, code, early_inr, regular_inr, description, sort_order)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [`fee_${f.code.toLowerCase()}`, f.category, f.code, f.earlyInr, f.regularInr, f.description, f.sortOrder]
+          );
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
 
-    // Audit log
-    db.prepare(`
-      INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
-      VALUES (?, ?, ?, ?, ?, 'FEES_RESET', 'Reset fee structures to official brochure defaults.', ?)
-    `).run(`audit_${Date.now()}`, new Date().toISOString(), req.user?.userId || 'staff', req.user?.name || 'Staff', req.user?.role || 'SUPER_ADMIN', req.ip || '127.0.0.1');
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'FEES_RESET', 'Reset fee structures to official brochure defaults.', $6)`,
+        [
+          `audit_${Date.now()}`,
+          new Date().toISOString(),
+          req.user?.userId || 'staff',
+          req.user?.name || 'Staff',
+          req.user?.role || 'SUPER_ADMIN',
+          req.ip || '127.0.0.1',
+        ]
+      );
 
-    const list = db.prepare('SELECT * FROM fee_structures ORDER BY sort_order ASC').all();
-    res.json({ success: true, message: 'Fee structures reset to brochure defaults.', feeStructure: list });
+      const listRes = await db.query('SELECT * FROM fee_structures ORDER BY sort_order ASC');
+      res.json({
+        success: true,
+        message: 'Fee structures reset to brochure defaults.',
+        feeStructure: listRes.rows.map(mapFeeRow),
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to reset fees.' });
+    }
   }
 }

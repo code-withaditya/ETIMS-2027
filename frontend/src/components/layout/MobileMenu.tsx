@@ -15,7 +15,6 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
   const pathname = usePathname();
   const { session, profile, logout, isAuthenticated } = useDelegateAuth();
 
-  // Handle Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
@@ -26,7 +25,6 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Lock body scroll when open
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -47,12 +45,16 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
     { href: '/committees', label: 'Organising Committees' },
     { href: '/tracks', label: 'Technical Tracks (T1–T8)' },
     { href: '/important-dates', label: 'Conference Schedule & Timeline' },
+    { href: '/fees', label: 'Registration Fee Tiers' },
     { href: '/submission', label: 'Full Paper Submission Portal' },
-
-    { href: '/contact', label: 'Venue & Contact' },
-    { href: '/admin/login', label: 'Staff Admin Portal' },
+    { href: '/notices', label: 'Notices & Circulars' },
+    { href: '/announcements', label: 'Announcements & Updates' },
+    { href: '/verify-certificate', label: 'Verify Certificate' },
+    { href: '/volunteers/register', label: 'Student Volunteers' },
+    { href: '/venue', label: 'Venue & Access' },
+    { href: '/contact', label: 'Contact Helpdesk' },
     { href: '/faq', label: 'Frequently Asked Questions' },
-    { href: '/announcements', label: 'Announcements & Updates' }
+    { href: '/admin/login', label: 'Staff Admin Portal' },
   ];
 
   return (
@@ -64,10 +66,10 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
         right: 0,
         bottom: 0,
         zIndex: 2000,
-        backgroundColor: 'rgba(11, 31, 58, 0.65)',
-        backdropFilter: 'blur(4px)',
+        backgroundColor: 'rgba(15, 23, 42, 0.45)',
+        backdropFilter: 'blur(5px)',
         display: 'flex',
-        justifyContent: 'flex-end'
+        justifyContent: 'flex-end',
       }}
       onClick={onClose}
     >
@@ -77,36 +79,38 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
           maxWidth: '380px',
           height: '100%',
           backgroundColor: 'var(--surface)',
+          borderLeft: '1px solid var(--border)',
           boxShadow: 'var(--shadow-xl)',
           display: 'flex',
           flexDirection: 'column',
           padding: '1.5rem',
-          overflowY: 'auto'
+          overflowY: 'auto',
         }}
-        onClick={e => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '1rem', borderBottom: '1px solid var(--border)', gap: '0.5rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1, overflow: 'hidden' }}>
             <img
               src="/etims-logo.png"
               alt="ETIMS 2027 Logo"
-              className="h-9 w-auto object-contain shrink-0"
-              style={{ height: '36px', width: 'auto', objectFit: 'contain' }}
+              style={{ height: '36px', width: 'auto', objectFit: 'contain', borderRadius: '50%' }}
             />
             <div style={{ minWidth: 0, overflow: 'hidden' }}>
-              <span style={{ fontWeight: 800, color: 'var(--navy-900)', fontSize: '0.95rem', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>ETIMS 2027</span>
-              <div style={{ fontSize: '0.65rem', color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>NSIT Bihta, Patna</div>
+              <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, color: 'var(--burgundy)', fontSize: '0.95rem', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                ETIMS 2027
+              </span>
+              <div style={{ fontSize: '0.65rem', color: 'var(--accent-gold)', fontWeight: 700, fontFamily: 'var(--font-sans)' }}>
+                NSIT Bihta, Patna
+              </div>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="shrink-0"
             style={{
-              background: 'none',
-              border: '1px solid var(--border)',
+              background: 'var(--surface-alt)',
+              border: '1px solid var(--border-strong)',
               borderRadius: '8px',
               width: '36px',
               height: '36px',
@@ -114,20 +118,19 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              color: 'var(--navy-900)'
+              color: 'var(--burgundy)',
             }}
           >
             <X size={20} />
           </button>
         </div>
 
-        {/* User Card or Auth CTA */}
         <div style={{ padding: '1.25rem 0', borderBottom: '1px solid var(--border)' }}>
           {isAuthenticated ? (
-            <div style={{ backgroundColor: 'var(--blue-50)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--blue-100)' }}>
+            <div style={{ backgroundColor: 'var(--brand-rose-soft)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-strong)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                <User size={16} style={{ color: 'var(--blue-600)' }} />
-                <span style={{ fontWeight: 700, color: 'var(--navy-900)', fontSize: '0.9375rem' }}>
+                <User size={16} style={{ color: 'var(--brand-rose)' }} />
+                <span style={{ fontWeight: 700, color: 'var(--burgundy)', fontSize: '0.9375rem', fontFamily: 'var(--font-sans)' }}>
                   {profile?.fullName || session?.email}
                 </span>
               </div>
@@ -135,20 +138,8 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
                 <Link
                   href="/participant"
                   onClick={onClose}
-                  style={{
-                    flex: 1,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.25rem',
-                    padding: '0.4rem',
-                    backgroundColor: 'var(--blue-600)',
-                    color: '#FFF',
-                    borderRadius: 'var(--radius-pill)',
-                    fontSize: '0.8125rem',
-                    fontWeight: 600,
-                    textDecoration: 'none'
-                  }}
+                  className="btn-primary"
+                  style={{ flex: 1, padding: '0.45rem 0.75rem', fontSize: '0.8125rem' }}
                 >
                   <LayoutDashboard size={13} />
                   Dashboard
@@ -167,7 +158,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
                     borderRadius: 'var(--radius-pill)',
                     fontSize: '0.8125rem',
                     fontWeight: 600,
-                    cursor: 'pointer'
+                    cursor: 'pointer',
                   }}
                 >
                   <LogOut size={13} />
@@ -179,20 +170,8 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
               <Link
                 href="/participant/login"
                 onClick={onClose}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.375rem',
-                  padding: '0.625rem',
-                  backgroundColor: 'var(--surface-alt)',
-                  color: 'var(--text)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-pill)',
-                  fontWeight: 600,
-                  fontSize: '0.875rem',
-                  textDecoration: 'none'
-                }}
+                className="btn-secondary"
+                style={{ padding: '0.625rem', fontSize: '0.875rem' }}
               >
                 <LogIn size={15} />
                 Delegate Login
@@ -200,19 +179,8 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
               <Link
                 href="/participant/signup"
                 onClick={onClose}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.375rem',
-                  padding: '0.625rem',
-                  backgroundColor: 'var(--blue-600)',
-                  color: '#FFF',
-                  borderRadius: 'var(--radius-pill)',
-                  fontWeight: 600,
-                  fontSize: '0.875rem',
-                  textDecoration: 'none'
-                }}
+                className="btn-primary"
+                style={{ padding: '0.625rem', fontSize: '0.875rem' }}
               >
                 <UserPlus size={15} />
                 Register as Delegate
@@ -221,9 +189,8 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
           )}
         </div>
 
-        {/* Navigation Links */}
         <nav style={{ padding: '1rem 0', display: 'flex', flexDirection: 'column', gap: '0.375rem', flex: 1 }}>
-          {links.map(link => {
+          {links.map((link) => {
             const active = pathname === link.href;
             return (
               <Link
@@ -236,15 +203,16 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
                   justifyContent: 'space-between',
                   padding: '0.6rem 0.75rem',
                   borderRadius: 'var(--radius-md)',
-                  color: active ? 'var(--blue-600)' : 'var(--text)',
-                  backgroundColor: active ? 'var(--blue-50)' : 'transparent',
-                  fontWeight: active ? 700 : 500,
-                  fontSize: '0.9rem',
-                  textDecoration: 'none'
+                  color: active ? 'var(--brand-rose)' : 'var(--text)',
+                  backgroundColor: active ? 'var(--brand-rose-soft)' : 'transparent',
+                  fontFamily: 'var(--font-sans)',
+                  fontWeight: active ? 700 : 600,
+                  fontSize: '0.88rem',
+                  textDecoration: 'none',
                 }}
               >
                 <span>{link.label}</span>
-                <ChevronRight size={14} style={{ color: active ? 'var(--blue-600)' : 'var(--muted-light)' }} />
+                <ChevronRight size={14} style={{ color: active ? 'var(--brand-rose)' : 'var(--muted-light)' }} />
               </Link>
             );
           })}

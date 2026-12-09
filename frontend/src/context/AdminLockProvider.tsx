@@ -3,13 +3,16 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useAdminAuth } from './AdminAuthProvider';
 import { AuthService } from '@/services/auth.service';
+import { api } from '@/services/apiClient';
+import { STORE_KEYS } from '@/config/store-keys';
+import { StorageService } from '@/services/storage.service';
 
 interface AdminLockContextType {
   isLocked: boolean;
   showWarning: boolean;
   secondsUntilLock: number;
   lockNow: () => void;
-  unlock: (password: string) => boolean;
+  unlock: (password: string) => Promise<boolean>;
 }
 
 const IDLE_LIMIT_MS = 10 * 60 * 1000; // 10 minutes
@@ -34,17 +37,39 @@ export const AdminLockProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     refreshSession();
   }, [session, refreshSession]);
 
-  const unlock = useCallback((password: string): boolean => {
-    const success = AuthService.unlockScreen(password);
-    if (success) {
+  const unlock = useCallback(async (password: string): Promise<boolean> => {
+    if (!session) return false;
+    try {
+      const backendRes = await api.post<{ success: boolean; token?: string; user?: any }>('/auth/staff-login', {
+        email: session.email,
+        password,
+      });
+      if (!backendRes?.success || !backendRes?.token || !backendRes?.user) {
+        return false;
+      }
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('etims.admin_jwt_token', backendRes.token);
+        const enriched: any = {
+          ...session,
+          token: backendRes.token,
+          email: backendRes.user.email,
+          name: backendRes.user.name || session.name,
+          role: String(backendRes.user.role).toUpperCase() === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'CUSTOM_ADMIN',
+          isLocked: false,
+          loginTime: Date.now(),
+          expiresAt: Date.now() + 8 * 60 * 60 * 1000,
+        };
+        StorageService.set(STORE_KEYS.ADMIN_SESSION, enriched);
+      }
       setIsLocked(false);
       setShowWarning(false);
       lastActivityRef.current = Date.now();
       refreshSession();
       return true;
+    } catch {
+      return false;
     }
-    return false;
-  }, [refreshSession]);
+  }, [session, refreshSession]);
 
   // Sync initial lock state from session
   useEffect(() => {

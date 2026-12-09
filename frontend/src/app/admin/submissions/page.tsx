@@ -6,6 +6,8 @@ import { PaymentService } from '@/services/payment.service';
 import { AuthService } from '@/services/auth.service';
 import { PaperSubmission, PaperStatus } from '@/types';
 import { useAdminAuth } from '@/context/AdminAuthProvider';
+import { api } from '@/services/apiClient';
+import { CmsService } from '@/services/cms.service';
 import { Search, Filter, AlertTriangle, CheckCircle2, XCircle, Clock, Eye, Edit3, Download } from 'lucide-react';
 
 export default function AdminSubmissionsPage() {
@@ -28,8 +30,50 @@ export default function AdminSubmissionsPage() {
   const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [emailStatusMsg, setEmailStatusMsg] = useState<string | null>(null);
 
-  const refreshPapers = () => {
-    setPapers(PaperService.getAll());
+  const refreshPapers = async () => {
+    const localPapers = PaperService.getAll();
+    try {
+      const res = await api.get<{ success: boolean; papers: any[] }>('/papers');
+      const mapDbStatus = (st?: string): PaperStatus => {
+        const up = String(st || '').toUpperCase();
+        if (up === 'ACCEPTED') return 'accepted';
+        if (up === 'REJECTED') return 'rejected';
+        if (up === 'PEER_REVIEW') return 'peer_review';
+        if (up === 'UNDER_REVIEW' || up === 'UNDER_SCREENING') return 'under_screening';
+        return 'submitted';
+      };
+      const dbMapped: PaperSubmission[] = (res.papers || []).map((p) => {
+        const words = String(p.abstract || '').trim().split(/\s+/).filter(Boolean).length;
+        return {
+          id: p.id,
+          delegateId: p.delegate_id,
+          trackId: p.track_id,
+          title: p.title,
+          abstractText: p.abstract || '',
+          wordCount: words,
+          keywords: String(p.keywords || '').split(',').map((k: string) => k.trim()).filter(Boolean),
+          correspondingAuthor: {
+            name: p.author_name || 'Author',
+            email: p.author_email || '',
+            mobile: '',
+            institution: p.author_institution || 'Author Institution',
+            presentingInPerson: true,
+          },
+          coAuthors: [],
+          fileName: p.file_name || 'manuscript.pdf',
+          fileSize: p.file_size || 0,
+          status: mapDbStatus(p.status),
+          statusNote: p.screening_notes || '',
+          uploadedAt: p.created_at,
+          updatedAt: p.updated_at,
+        };
+      });
+      const seen = new Set(dbMapped.map((p) => p.id));
+      const merged = [...dbMapped, ...localPapers.filter((lp) => !seen.has(lp.id))];
+      setPapers(merged);
+    } catch {
+      setPapers(localPapers);
+    }
   };
 
   useEffect(() => {
@@ -38,12 +82,20 @@ export default function AdminSubmissionsPage() {
     if (storedAi !== null) {
       setAiReviewEnabled(storedAi === 'true');
     }
+    CmsService.fetchPublicSettings()
+      .then(({ settings }) => {
+        if (settings?.ai_settings !== undefined) {
+          setAiReviewEnabled(Boolean(settings.ai_settings.aiPaperReviewEnabled ?? true));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const handleToggleAiReview = () => {
     const nextState = !aiReviewEnabled;
     setAiReviewEnabled(nextState);
     localStorage.setItem('etims_ai_paper_review_enabled', String(nextState));
+    CmsService.saveSetting('ai_settings', { aiPaperReviewEnabled: nextState }).catch(() => {});
     AuthService.logAudit(
       session?.role || 'SUPER_ADMIN',
       session?.name || 'Admin',
@@ -106,46 +158,55 @@ export default function AdminSubmissionsPage() {
     return matchesTrack && matchesStatus && matchesSearch;
   });
 
-  const handleUpdateStatus = () => {
+  const handleUpdateStatus = async () => {
     if (!activeModalPaper) return;
     PaperService.updateStatus(activeModalPaper.id, newStatus, statusNote, session?.name);
-    
-    // Attempt automatic backend email notification to participant email
+
     const authorEmail = activeModalPaper.correspondingAuthor?.email;
     const authorName = activeModalPaper.correspondingAuthor?.name || 'Participant';
+
     if (authorEmail) {
-      fetch('/api/admin/email/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          recipientEmail: authorEmail,
-          subject: `ETIMS 2027: Review Update on Your Paper (${activeModalPaper.id})`,
-          htmlBody: `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
-              <h2 style="color: #0B1F3A; margin-top: 0;">Paper Review Decision Update 📄</h2>
-              <p>Dear <strong>${authorName}</strong>,</p>
-              <p>The ETIMS 2027 Review Committee has updated the review status for your research paper.</p>
-              <div style="background-color: #f8fafc; padding: 15px; border-radius: 6px; margin: 15px 0; border: 1px solid #cbd5e1;">
-                <p style="margin: 0 0 8px 0;"><strong>Paper ID:</strong> ${activeModalPaper.id}</p>
-                <p style="margin: 0 0 8px 0;"><strong>Title:</strong> ${activeModalPaper.title}</p>
-                <p style="margin: 0 0 8px 0;"><strong>New Decision / Status:</strong> <span style="text-transform: uppercase; color: #1d4ed8; font-weight: bold;">${newStatus}</span></p>
-                <p style="margin: 0;"><strong>Reviewer / Committee Note:</strong><br/><em>"${statusNote || 'No additional remarks provided.'}"</em></p>
-              </div>
-              <p>You can view full details by logging into your participant dashboard at <a href="http://localhost:3000/participant/login">ETIMS 2027 Portal</a>.</p>
-              <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
-              <p style="font-size: 12px; color: #94a3b8; margin: 0;">ETIMS 2027 Technical Program Committee<br/>Netaji Subhas Institute of Technology (NSIT), Bihta, Patna</p>
-            </div>
-          `
-        })
-      }).then(res => {
-        if (res.ok) {
-          setEmailStatusMsg(`Decision saved successfully! Notification email sent to participant (${authorEmail}).`);
-        } else {
-          setEmailStatusMsg(`Decision saved successfully! (Note: Email delivery warning for ${authorEmail}).`);
+      try {
+        let emailSent = false;
+        let emailError = '';
+        try {
+          const patchRes = await api.patch<{ success: boolean; emailSent?: boolean; emailError?: string }>(
+            `/papers/${activeModalPaper.id}/status`,
+            {
+              status: newStatus.toUpperCase(),
+              screeningNotes: statusNote,
+            }
+          );
+          emailSent = Boolean(patchRes?.emailSent);
+          emailError = patchRes?.emailError || '';
+        } catch {
+          const sendRes = await api.post<{ success: boolean; message?: string }>('/admin/email/send', {
+            type: 'paper_review',
+            to: authorEmail,
+            data: {
+              name: authorName,
+              paperId: activeModalPaper.id,
+              paperTitle: activeModalPaper.title,
+              trackId: activeModalPaper.trackId,
+              reviewStatus: newStatus.toUpperCase(),
+              reviewComments: statusNote || 'No additional remarks provided.',
+            },
+          });
+          emailSent = Boolean(sendRes?.success);
         }
-      }).catch(() => {
-        setEmailStatusMsg(`Decision saved successfully! Notification queued for participant (${authorEmail}).`);
-      });
+
+        if (emailSent) {
+          setEmailStatusMsg(`Decision saved! Review notification email sent to ${authorEmail}.`);
+        } else {
+          setEmailStatusMsg(
+            `Decision saved, but email failed${emailError ? `: ${emailError}` : ' (check /admin/email logs)'}.`
+          );
+        }
+      } catch (err: any) {
+        setEmailStatusMsg(
+          `Decision saved, but email failed (${err?.message || 'see /admin/email logs'}).`
+        );
+      }
     } else {
       setEmailStatusMsg('Decision saved successfully! (No author email found).');
     }
@@ -154,7 +215,7 @@ export default function AdminSubmissionsPage() {
     setTimeout(() => {
       setEmailStatusMsg(null);
       setActiveModalPaper(null);
-    }, 2500);
+    }, 2800);
   };
 
   const getStatusBadge = (status: PaperStatus) => {

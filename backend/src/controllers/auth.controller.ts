@@ -2,9 +2,10 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import QRCode from 'qrcode';
-import { db } from '../db/database';
+import { pool as db } from '../db/databasePg';
 import { signToken } from '../utils/jwt';
 import { issueOtp, verifyOtp } from '../utils/otp';
+import { checkRateLimit } from '../utils/rateLimit';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { MailService } from '../services/mail.service';
 
@@ -19,7 +20,7 @@ function base32Decode(base32: string): Buffer {
     if (val === -1) continue;
     bits += val.toString(2).padStart(5, '0');
   }
-  const bytes = [];
+  const bytes: number[] = [];
   for (let i = 0; i + 8 <= bits.length; i += 8) {
     bytes.push(parseInt(bits.substr(i, 8), 2));
   }
@@ -39,15 +40,14 @@ function base32Encode(buffer: Buffer): string {
   return output;
 }
 
-function generateTotpToken(secret: string, windowTime = 30, digits = 6): string {
+function generateTotpToken(secret: string, windowTime = 30, digits = 6, timestampMs = Date.now()): string {
   try {
     const key = base32Decode(secret);
-    const counter = Math.floor(Date.now() / 1000 / windowTime);
+    let counter = Math.floor(timestampMs / 1000 / windowTime);
     const buffer = Buffer.alloc(8);
     for (let i = 7; i >= 0; i--) {
       buffer[i] = counter & 0xff;
-      // @ts-ignore
-      counter = counter >> 8;
+      counter = Math.floor(counter / 256);
     }
     const hmac = crypto.createHmac('sha1', key).update(buffer).digest();
     const offset = hmac[hmac.length - 1] & 0xf;
@@ -58,7 +58,7 @@ function generateTotpToken(secret: string, windowTime = 30, digits = 6): string 
       (hmac[offset + 3] & 0xff);
     const otp = binary % Math.pow(10, digits);
     return otp.toString().padStart(digits, '0');
-  } catch (e) {
+  } catch {
     return '';
   }
 }
@@ -74,215 +74,285 @@ const authenticator = {
   check: (token: string, secret: string) => {
     if (!token || !secret) return false;
     const cleanToken = token.trim();
-    // Check current time step and +/- 1 window (90s tolerance)
-    const now = Math.floor(Date.now() / 1000);
-    for (const offset of [0, -30, 30]) {
-      const targetTime = (now + offset) * 1000;
-      // temporarily mock Date.now for step
-      const originalNow = Date.now;
-      Date.now = () => targetTime;
-      const expected = generateTotpToken(secret);
-      Date.now = originalNow;
+    const nowMs = Date.now();
+    for (const offsetSec of [0, -30, 30]) {
+      const expected = generateTotpToken(secret, 30, 6, nowMs + offsetSec * 1000);
       if (expected && expected === cleanToken) {
         return true;
       }
     }
     return false;
-  }
+  },
 };
 
-// In-memory lockout tracking for staff
-const failedStaffLogins: Record<string, { count: number; lockedUntil: number }> = {};
+function mapProfileRow(row: any) {
+  if (!row) return null;
+  let parsed: Record<string, any> = {};
+  if (row.profile_json) {
+    try {
+      parsed = JSON.parse(row.profile_json);
+    } catch {
+      parsed = {};
+    }
+  }
+  return {
+    ...parsed,
+    id: parsed.id || `PROF-${row.delegate_id}`,
+    delegateId: row.delegate_id,
+    fullName: row.full_name || parsed.fullName,
+    email: row.email || parsed.email,
+    mobile: row.mobile || parsed.mobile,
+    delegateType: row.delegate_type || parsed.delegateType || 'student',
+    institution: row.institution || parsed.institution || '',
+    city: row.city || parsed.city || '',
+    state: row.state || parsed.state || '',
+    country: row.country || parsed.country || 'India',
+    feeCategoryCode: row.fee_category_code || parsed.feeCategoryCode || 'UG_STUDENT',
+    mealPreference: row.dietary_preference || parsed.mealPreference || 'veg',
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
 
 export class AuthController {
   /**
    * Staff Admin Login (Checks password and enforces TOTP if enabled)
    */
-  static staffLogin(req: Request, res: Response) {
-    const { email, password, totpCode } = req.body;
+  static async staffLogin(req: Request, res: Response) {
+    try {
+      const { email, password, totpCode } = req.body;
 
-    if (!email || !password) {
-      return res.status(400).json({ success: false, message: 'Email and password are required.' });
-    }
-
-    const cleanEmail = email.trim().toLowerCase();
-
-    // Check Lockout
-    const lockInfo = failedStaffLogins[cleanEmail];
-    if (lockInfo && lockInfo.lockedUntil > Date.now()) {
-      const waitSeconds = Math.ceil((lockInfo.lockedUntil - Date.now()) / 1000);
-      return res.status(429).json({
-        success: false,
-        message: `Account is locked due to 5 consecutive failed attempts. Please wait ${waitSeconds} seconds.`
-      });
-    }
-
-    const user = db.prepare('SELECT * FROM users WHERE email = ? AND role != ?').get(cleanEmail, 'DELEGATE') as any;
-
-    if (!user || !bcrypt.compareSync(password, user.password_hash)) {
-      if (!failedStaffLogins[cleanEmail]) {
-        failedStaffLogins[cleanEmail] = { count: 1, lockedUntil: 0 };
-      } else {
-        failedStaffLogins[cleanEmail].count += 1;
+      if (!email || !password) {
+        return res.status(400).json({ success: false, message: 'Email and password are required.' });
       }
 
-      if (failedStaffLogins[cleanEmail].count >= 5) {
-        failedStaffLogins[cleanEmail].lockedUntil = Date.now() + 5 * 60 * 1000;
+      const cleanEmail = email.trim().toLowerCase();
+
+      // Rate limit staff login attempts per IP (DB-backed, survives cold starts)
+      const ip = req.ip || '127.0.0.1';
+      const rl = await checkRateLimit(`staff-login:${ip}`, 5, 15 * 60 * 1000);
+      if (!rl.allowed) {
         return res.status(429).json({
           success: false,
-          message: 'Account locked for 5 minutes due to 5 failed login attempts.'
+          message: 'Too many login attempts. Please try again later.',
+          resetAt: rl.resetAt,
         });
       }
 
-      const remaining = 5 - failedStaffLogins[cleanEmail].count;
-      return res.status(401).json({
-        success: false,
-        message: `Invalid credentials. ${remaining} attempt(s) remaining before account lockout.`
-      });
-    }
+      const userRes = await db.query(
+        "SELECT * FROM users WHERE LOWER(email) = $1 AND UPPER(role) != 'DELEGATE'",
+        [cleanEmail]
+      );
+      const user = userRes.rows[0] as any;
 
-    // Check if TOTP is enabled for this admin
-    if (user.totp_enabled === 1) {
-      if (!totpCode) {
-        return res.status(200).json({
+      const now = Date.now();
+      if (user && Number(user.locked_until) > 0 && now < Number(user.locked_until)) {
+        const waitSeconds = Math.ceil((Number(user.locked_until) - now) / 1000);
+        return res.status(429).json({
           success: false,
-          requiresTotp: true,
-          message: 'Multi-Factor Authentication code is required.'
+          message: `Account is locked due to 5 consecutive failed attempts. Please wait ${waitSeconds} seconds.`,
         });
       }
 
-      const isValidTotp = authenticator.check(totpCode.trim(), user.totp_secret);
-      if (!isValidTotp) {
+      const recordFailure = async (count: number) => {
+        const failedCount = count + 1;
+        const lockedUntil = failedCount >= 5 ? now + 5 * 60 * 1000 : null;
+        await db.query(
+          `UPDATE users SET login_failed_count = $1, locked_until = $2, updated_at = $3 WHERE LOWER(email) = $4`,
+          [failedCount, lockedUntil || null, new Date().toISOString(), cleanEmail],
+        );
+        return failedCount;
+      };
+
+      if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+        const failedCount = user ? Number(user.login_failed_count) : 0;
+        const next = await recordFailure(failedCount);
+        if (next >= 5) {
+          return res.status(429).json({
+            success: false,
+            message: 'Account locked for 5 minutes due to 5 failed login attempts.',
+          });
+        }
         return res.status(401).json({
           success: false,
-          requiresTotp: true,
-          message: 'Invalid authenticator code. Please check your app and re-enter.'
+          message: `Invalid credentials. ${5 - next} attempt(s) remaining before account lockout.`,
         });
       }
-    }
 
-    // Reset failed counter
-    delete failedStaffLogins[cleanEmail];
+      if (Number(user.totp_enabled) === 1) {
+        if (!totpCode) {
+          return res.status(200).json({
+            success: false,
+            requiresTotp: true,
+            message: 'Multi-Factor Authentication code is required.',
+          });
+        }
 
-    // Log to Audit Log
-    db.prepare(`
-      INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
-      VALUES (?, ?, ?, ?, ?, 'STAFF_LOGIN', 'Staff logged into CMS dashboard with 2FA.', ?)
-    `).run(
-      `audit_${Date.now()}`,
-      new Date().toISOString(),
-      user.id,
-      user.name,
-      user.role,
-      req.ip || '127.0.0.1'
-    );
+        const isValidTotp = authenticator.check(totpCode.trim(), user.totp_secret);
+        if (!isValidTotp) {
+          const failedCount = Number(user.login_failed_count);
+          const next = await recordFailure(failedCount);
+          return res.status(401).json({
+            success: false,
+            requiresTotp: true,
+            message: next >= 5
+              ? 'Account locked for 5 minutes due to 5 failed login attempts.'
+              : `Invalid authenticator code. ${5 - next} attempt(s) remaining before account lockout.`,
+          });
+        }
+      }
 
-    const token = signToken({
-      userId: user.id,
-      email: user.email,
-      role: user.role,
-      name: user.name
-    });
+      // Successful login: reset lockout counter
+      await db.query(
+        `UPDATE users SET login_failed_count = 0, locked_until = NULL, updated_at = $1 WHERE id = $2`,
+        [new Date().toISOString(), user.id],
+      );
 
-    res.json({
-      success: true,
-      message: 'Staff authenticated successfully.',
-      token,
-      user: {
-        id: user.id,
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'STAFF_LOGIN', 'Staff logged into CMS dashboard.', $6)`,
+        [`audit_${Date.now()}`, new Date().toISOString(), user.id, user.name, user.role, req.ip || '127.0.0.1']
+      );
+
+      const token = signToken({
+        userId: user.id,
         email: user.email,
         role: user.role,
-        name: user.name
-      }
-    });
+        name: user.name,
+      });
+
+      res.json({
+        success: true,
+        message: 'Staff authenticated successfully.',
+        token,
+        user: {
+          id: user.id,
+          email: user.email,
+          role: user.role,
+          name: user.name,
+          mustChangePassword: Number(user.must_change_password) === 1,
+        },
+      });
+    } catch (error: any) {
+      console.error('[Staff Login Error]', error);
+      res.status(500).json({ success: false, message: 'Internal server error during staff login.' });
+    }
   }
 
-  /**
-   * TOTP Setup (Generate QR code for Authenticator app)
-   */
   static async setupTotp(req: AuthRequest, res: Response) {
-    const userId = req.user?.userId;
-    if (!userId) {
-      return res.status(401).json({ success: false, message: 'Unauthorized' });
+    try {
+      const userId = req.user?.userId;
+      if (!userId) {
+        return res.status(401).json({ success: false, message: 'Unauthorized' });
+      }
+
+      const userRes = await db.query('SELECT email FROM users WHERE id = $1', [userId]);
+      const user = userRes.rows[0] as any;
+      if (!user) {
+        return res.status(404).json({ success: false, message: 'User not found.' });
+      }
+
+      const tempSecret = authenticator.generateSecret();
+      const otpauth = authenticator.keyuri(user.email, 'ETIMS 2027 Admin', tempSecret);
+      const qrCodeUrl = await QRCode.toDataURL(otpauth);
+
+      await db.query('UPDATE users SET totp_temp_secret = $1 WHERE id = $2', [tempSecret, userId]);
+
+      res.json({ success: true, secret: tempSecret, qrCodeUrl });
+    } catch (error: any) {
+      console.error('[Setup TOTP Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to initialize TOTP.' });
     }
+  }
 
-    const user = db.prepare('SELECT email FROM users WHERE id = ?').get(userId) as any;
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found.' });
+  static async enableTotp(req: AuthRequest, res: Response) {
+    try {
+      const userId = req.user?.userId;
+      const { token } = req.body;
+
+      if (!userId || !token) {
+        return res.status(400).json({ success: false, message: 'Verification token is required.' });
+      }
+
+      // Rate limit TOTP verification per user
+      const totpRl = await checkRateLimit(`totp-verify:${userId}`, 10, 15 * 60 * 1000);
+      if (!totpRl.allowed) {
+        return res.status(429).json({
+          success: false,
+          message: 'Too many TOTP verification attempts. Please try again later.',
+          resetAt: totpRl.resetAt,
+        });
+      }
+
+      const userRes = await db.query('SELECT totp_temp_secret FROM users WHERE id = $1', [userId]);
+      const user = userRes.rows[0] as any;
+      if (!user || !user.totp_temp_secret) {
+        return res.status(400).json({ success: false, message: 'Please initialize TOTP setup first.' });
+      }
+
+      const isValid = authenticator.check(token.trim(), user.totp_temp_secret);
+      if (!isValid) {
+        return res.status(400).json({ success: false, message: 'Invalid verification code. Please try again.' });
+      }
+
+      await db.query(
+        'UPDATE users SET totp_secret = totp_temp_secret, totp_enabled = 1, totp_temp_secret = NULL WHERE id = $1',
+        [userId]
+      );
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'TOTP_ENABLED', 'Enabled 2FA authenticator security.', $6)`,
+        [
+          `audit_${Date.now()}`,
+          new Date().toISOString(),
+          userId,
+          req.user?.name || 'Staff',
+          req.user?.role || 'SUPER_ADMIN',
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      res.json({ success: true, message: 'Multi-factor authentication (TOTP) successfully enabled.' });
+    } catch (error: any) {
+      console.error('[Enable TOTP Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to enable TOTP.' });
     }
+  }
 
-    const tempSecret = authenticator.generateSecret();
-    const otpauth = authenticator.keyuri(user.email, 'ETIMS 2027 Admin', tempSecret);
-    const qrCodeUrl = await QRCode.toDataURL(otpauth);
+  static async disableTotp(req: AuthRequest, res: Response) {
+    try {
+      const userId = req.user?.userId;
+      if (!userId) {
+        return res.status(401).json({ success: false, message: 'Unauthorized' });
+      }
 
-    db.prepare('UPDATE users SET totp_temp_secret = ? WHERE id = ?').run(tempSecret, userId);
+      await db.query(
+        'UPDATE users SET totp_enabled = 0, totp_secret = NULL, totp_temp_secret = NULL WHERE id = $1',
+        [userId]
+      );
 
-    res.json({
-      success: true,
-      secret: tempSecret,
-      qrCodeUrl
-    });
+      res.json({ success: true, message: 'Multi-factor authentication disabled.' });
+    } catch (error: any) {
+      console.error('[Disable TOTP Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to disable TOTP.' });
+    }
+  }
+
+  static async getTotpStatus(req: AuthRequest, res: Response) {
+    try {
+      const userId = req.user?.userId;
+      const userRes = await db.query('SELECT totp_enabled FROM users WHERE id = $1', [userId]);
+      const user = userRes.rows[0] as any;
+      res.json({ success: true, enabled: user ? Number(user.totp_enabled) === 1 : false });
+    } catch (error: any) {
+      console.error('[Get TOTP Status Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to retrieve TOTP status.' });
+    }
   }
 
   /**
-   * Enable TOTP after verifying first code
-   */
-  static enableTotp(req: AuthRequest, res: Response) {
-    const userId = req.user?.userId;
-    const { token } = req.body;
-
-    if (!userId || !token) {
-      return res.status(400).json({ success: false, message: 'Verification token is required.' });
-    }
-
-    const user = db.prepare('SELECT totp_temp_secret FROM users WHERE id = ?').get(userId) as any;
-    if (!user || !user.totp_temp_secret) {
-      return res.status(400).json({ success: false, message: 'Please initialize TOTP setup first.' });
-    }
-
-    const isValid = authenticator.check(token.trim(), user.totp_temp_secret);
-    if (!isValid) {
-      return res.status(400).json({ success: false, message: 'Invalid verification code. Please try again.' });
-    }
-
-    db.prepare(`
-      UPDATE users SET totp_secret = totp_temp_secret, totp_enabled = 1, totp_temp_secret = NULL WHERE id = ?
-    `).run(userId);
-
-    db.prepare(`
-      INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
-      VALUES (?, ?, ?, ?, ?, 'TOTP_ENABLED', 'Enabled 2FA authenticator security.', ?)
-    `).run(
-      `audit_${Date.now()}`,
-      new Date().toISOString(),
-      userId,
-      req.user?.name || 'Staff',
-      req.user?.role || 'SUPER_ADMIN',
-      req.ip || '127.0.0.1'
-    );
-
-    res.json({ success: true, message: 'Multi-factor authentication (TOTP) successfully enabled.' });
-  }
-
-  static disableTotp(req: AuthRequest, res: Response) {
-    const userId = req.user?.userId;
-    if (!userId) {
-      return res.status(401).json({ success: false, message: 'Unauthorized' });
-    }
-
-    db.prepare('UPDATE users SET totp_enabled = 0, totp_secret = NULL, totp_temp_secret = NULL WHERE id = ?').run(userId);
-
-    res.json({ success: true, message: 'Multi-factor authentication disabled.' });
-  }
-
-  static getTotpStatus(req: AuthRequest, res: Response) {
-    const userId = req.user?.userId;
-    const user = db.prepare('SELECT totp_enabled FROM users WHERE id = ?').get(userId) as any;
-    res.json({ success: true, enabled: user ? user.totp_enabled === 1 : false });
-  }
-
-  /**
-   * Request Email OTP (Mandatory Email check)
+   * Request Email OTP (Persisted in PostgreSQL otps table)
    */
   static async requestOtp(req: Request, res: Response) {
     const { identifier, name } = req.body;
@@ -291,13 +361,25 @@ export class AuthController {
     }
 
     const cleanEmail = identifier.trim().toLowerCase();
+
+    // Rate limit OTP requests per IP
+    const otpIp = req.ip || '127.0.0.1';
+    const otpRl = await checkRateLimit(`otp-request:${otpIp}`, 5, 15 * 60 * 1000);
+    if (!otpRl.allowed) {
+      return res.status(429).json({
+        success: false,
+        message: 'Too many OTP requests. Please try again later.',
+        resetAt: otpRl.resetAt,
+      });
+    }
+
     try {
       const otp = await issueOtp(cleanEmail);
       await MailService.sendRegistrationOtp(cleanEmail, name || 'Delegate', otp);
 
       res.json({
         success: true,
-        message: `Email verification OTP successfully sent to ${cleanEmail}.`
+        message: `Email verification OTP successfully sent to ${cleanEmail}.`,
       });
     } catch (error: any) {
       console.error('[Request OTP Error]', error);
@@ -305,233 +387,329 @@ export class AuthController {
     }
   }
 
-  // requestLoginOtp removed per direct email/password sign-in update.
-
   static async requestPasswordResetOtp(req: Request, res: Response) {
-    console.log('[Password Reset] Incoming request body keys:', Object.keys(req.body || {}), 'body:', req.body);
     const emailInput = req.body?.email || req.body?.identifier || req.body?.data?.email || req.body?.emailAddress;
     const cleanEmail = typeof emailInput === 'string' ? emailInput.trim().toLowerCase() : '';
 
     if (!cleanEmail) {
-      return res.status(400).json({ success: false, message: 'Email address is required in request body (e.g. {"email": "..."}).' });
+      return res.status(400).json({ success: false, message: 'Email address is required.' });
     }
 
-    const userRes = await db.query('SELECT name FROM users WHERE LOWER(email) = $1 OR mobile = $1', [cleanEmail]);
-    const user = userRes.rows[0];
-
-    if (!user) {
-      return res.status(404).json({ success: false, message: `No account found with email or mobile: ${cleanEmail}` });
+    // Rate limit password-reset OTP requests per IP
+    const pwIp = req.ip || '127.0.0.1';
+    const pwRl = await checkRateLimit(`otp-reset:${pwIp}`, 5, 15 * 60 * 1000);
+    if (!pwRl.allowed) {
+      return res.status(429).json({
+        success: false,
+        message: 'Too many OTP requests. Please try again later.',
+        resetAt: pwRl.resetAt,
+      });
     }
-    
+
     try {
+      const userRes = await db.query('SELECT email, name FROM users WHERE LOWER(email) = $1 OR mobile = $1', [cleanEmail]);
+      const user = userRes.rows[0] as any;
+
+      if (!user) {
+        return res.status(404).json({ success: false, message: `No account found with email or mobile: ${cleanEmail}` });
+      }
+
+      const targetEmail = (user.email || cleanEmail).trim().toLowerCase();
       const otp = await issueOtp(cleanEmail);
-      await MailService.sendForgotPasswordOtp(cleanEmail, (user as any)?.name || 'Delegate', otp);
+      if (targetEmail !== cleanEmail) {
+        await issueOtp(targetEmail);
+      }
+
+      await MailService.sendForgotPasswordOtp(targetEmail, user.name || 'Delegate', otp);
 
       res.json({
         success: true,
-        message: `Password reset OTP successfully sent to ${cleanEmail}.`
+        message: `Password reset OTP successfully sent to ${targetEmail}.`,
       });
     } catch (error: any) {
       console.error('[Password Reset OTP Error]', error);
       res.status(500).json({
         success: false,
-        message: `Failed to send password reset email: ${error.message || 'SMTP connection error'}`
+        message: `Failed to send password reset email: ${error.message || 'SMTP connection error'}`,
       });
     }
   }
 
   /**
-   * Verify OTP
+   * Verify OTP against PostgreSQL otps table
    */
   static async checkOtp(req: Request, res: Response) {
-    const { identifier, otp } = req.body;
-    if (!identifier || !otp) {
-      return res.status(400).json({ success: false, message: 'Identifier and OTP code are required.' });
-    }
+    try {
+      const { identifier, otp, consume } = req.body;
+      if (!identifier || !otp) {
+        return res.status(400).json({ success: false, message: 'Identifier and OTP code are required.' });
+      }
 
-    const result = await verifyOtp(identifier, otp);
-    if (!result.success) {
-      return res.status(400).json(result);
-    }
+      // Rate limit OTP verification attempts per IP
+      const otpvIp = req.ip || '127.0.0.1';
+      const otpvRl = await checkRateLimit(`otp-verify:${otpvIp}`, 10, 15 * 60 * 1000);
+      if (!otpvRl.allowed) {
+        return res.status(429).json({
+          success: false,
+          message: 'Too many OTP verification attempts. Please try again later.',
+          resetAt: otpvRl.resetAt,
+        });
+      }
 
-    res.json({ success: true, message: 'OTP verified successfully.' });
+      const result = await verifyOtp(identifier, otp, consume !== false);
+      if (!result.success) {
+        return res.status(400).json(result);
+      }
+
+      res.json({ success: true, message: 'OTP verified successfully.' });
+    } catch (error: any) {
+      console.error('[Verify OTP Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to verify OTP.' });
+    }
   }
 
   /**
-   * Delegate Signup
+   * Delegate Signup (Persists user in PostgreSQL users table)
    */
   static async delegateSignup(req: Request, res: Response) {
-    const { email, mobile, password, name, otp } = req.body;
+    try {
+      const { email, mobile, password, name, otp } = req.body;
 
-    if (!email || !mobile || !password || !name) {
-      return res.status(400).json({ success: false, message: 'Full name, email, mobile, and password are required.' });
-    }
-
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanMobile = mobile.trim();
-
-    // Verify OTP if provided
-    if (otp) {
-      const otpRes = await verifyOtp(cleanEmail, otp);
-      if (!otpRes.success) {
-        return res.status(400).json(otpRes);
+      // Enforce live PostgreSQL registration gateway controls
+      const regCtrlRes = await db.query("SELECT value_json FROM site_settings WHERE key = 'registration_controls'");
+      if (regCtrlRes.rows[0]?.value_json) {
+        try {
+          const ctrl = JSON.parse(regCtrlRes.rows[0].value_json);
+          if (ctrl.isOpen === false) {
+            return res.status(403).json({
+              success: false,
+              message: ctrl.closedMsg || 'Registrations for ETIMS 2027 have been temporarily suspended by the Admin.',
+            });
+          }
+          if (ctrl.maxLimit && Number(ctrl.maxLimit) > 0) {
+            const countRes = await db.query("SELECT COUNT(*)::int as total FROM users WHERE UPPER(role) = 'DELEGATE'");
+            if ((countRes.rows[0]?.total || 0) >= Number(ctrl.maxLimit)) {
+              return res.status(403).json({
+                success: false,
+                message: `Maximum delegate registration capacity (${ctrl.maxLimit}) has been reached.`,
+              });
+            }
+          }
+        } catch {
+          // ignore malformed config
+        }
       }
-    }
 
-    // Check existing
-    const existing = db.prepare('SELECT id FROM users WHERE email = ? OR mobile = ?').get(cleanEmail, cleanMobile);
-    if (existing) {
-      return res.status(409).json({ success: false, message: 'An account with this email or mobile already exists.' });
-    }
+      if (!email || !mobile || !password) {
+        return res.status(400).json({ success: false, message: 'Email, mobile, and password are required.' });
+      }
 
-    const delegateId = `del_${Date.now()}`;
-    const pwdHash = bcrypt.hashSync(password, 10);
-    const now = new Date().toISOString();
+      const cleanEmail = email.trim().toLowerCase();
+      const cleanMobile = mobile.trim();
+      const displayName = (name && String(name).trim()) || cleanEmail.split('@')[0];
 
-    db.prepare(`
-      INSERT INTO users (id, email, mobile, password_hash, role, name, is_verified, created_at, updated_at)
-      VALUES (?, ?, ?, ?, 'DELEGATE', ?, 1, ?, ?)
-    `).run(
-      delegateId,
-      cleanEmail,
-      cleanMobile,
-      pwdHash,
-      name.trim(),
-      now,
-      now
-    );
+      if (otp) {
+        const otpRes = await verifyOtp(cleanEmail, otp, true);
+        if (!otpRes.success) {
+          return res.status(400).json(otpRes);
+        }
+      }
 
-    const token = signToken({
-      userId: delegateId,
-      email: cleanEmail,
-      role: 'DELEGATE',
-      name: name.trim()
-    });
+      const existingRes = await db.query(
+        'SELECT id FROM users WHERE LOWER(email) = $1 OR mobile = $2',
+        [cleanEmail, cleanMobile]
+      );
+      if (existingRes.rows.length > 0) {
+        return res.status(409).json({ success: false, message: 'An account with this email or mobile already exists.' });
+      }
 
-    // Send welcome / registration success email
-    MailService.sendRegistrationSuccess(cleanEmail, {
-      delegateId,
-      name: name.trim(),
-      email: cleanEmail,
-      mobile: cleanMobile,
-      category: 'Registered Delegate',
-      institution: 'NSIT Bihta Delegate'
-    }).catch(err => console.error('[Registration Email Error]', err));
+      const delegateId = `del_${Date.now()}_${Math.floor(100 + Math.random() * 900)}`;
+      const pwdHash = bcrypt.hashSync(password, 10);
+      const now = new Date().toISOString();
 
-    res.status(201).json({
-      success: true,
-      message: 'Delegate account created successfully.',
-      token,
-      user: {
-        id: delegateId,
+      await db.query(
+        `INSERT INTO users (id, email, mobile, password_hash, role, name, is_verified, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, 'DELEGATE', $5, 1, $6, $7)`,
+        [delegateId, cleanEmail, cleanMobile, pwdHash, displayName, now, now]
+      );
+
+      const token = signToken({
+        userId: delegateId,
+        email: cleanEmail,
+        role: 'DELEGATE',
+        name: displayName,
+      });
+
+      MailService.sendRegistrationSuccess(cleanEmail, {
+        delegateId,
+        name: displayName,
         email: cleanEmail,
         mobile: cleanMobile,
-        role: 'DELEGATE',
-        name: name.trim()
-      }
-    });
+        category: 'Registered Delegate',
+        institution: 'ETIMS 2027 Participant',
+      }).catch((err) => console.error('[Registration Email Error]', err));
+
+      res.status(201).json({
+        success: true,
+        message: 'Delegate account created successfully.',
+        token,
+        user: {
+          id: delegateId,
+          email: cleanEmail,
+          mobile: cleanMobile,
+          role: 'DELEGATE',
+          name: displayName,
+          hasProfile: false,
+          createdAt: now,
+        },
+      });
+    } catch (error: any) {
+      console.error('[Delegate Signup Error]', error);
+      res.status(500).json({ success: false, message: error.message || 'Failed to create delegate account.' });
+    }
   }
 
   /**
-   * Delegate Login
+   * Delegate Login (Queries PostgreSQL users + delegate_profiles)
    */
-  static delegateLogin(req: Request, res: Response) {
-    const { identifier, password } = req.body;
+  static async delegateLogin(req: Request, res: Response) {
+    try {
+      const { identifier, password } = req.body;
 
-    if (!identifier || !password) {
-      return res.status(400).json({ success: false, message: 'Identifier and password are required.' });
-    }
+      if (!identifier || !password) {
+        return res.status(400).json({ success: false, message: 'Identifier and password are required.' });
+      }
 
-    const cleanId = identifier.trim().toLowerCase();
+      const cleanId = identifier.trim().toLowerCase();
 
-    const user = db.prepare(`
-      SELECT * FROM users
-      WHERE (LOWER(email) = ? OR mobile = ?) AND role = 'DELEGATE'
-    `).get(cleanId, cleanId) as any;
+      // Rate limit delegate login per IP
+      const dlIp = req.ip || '127.0.0.1';
+      const dlRl = await checkRateLimit(`delegate-login:${dlIp}`, 5, 15 * 60 * 1000);
+      if (!dlRl.allowed) {
+        return res.status(429).json({
+          success: false,
+          message: 'Too many login attempts. Please try again later.',
+          resetAt: dlRl.resetAt,
+        });
+      }
 
-    if (!user || !bcrypt.compareSync(password, user.password_hash)) {
-      return res.status(401).json({ success: false, message: 'Invalid credentials. Please verify your email/mobile and password.' });
-    }
+      const userRes = await db.query(
+        `SELECT * FROM users
+         WHERE (LOWER(email) = $1 OR mobile = $1) AND UPPER(role) = 'DELEGATE'`,
+        [cleanId]
+      );
+      const user = userRes.rows[0] as any;
 
-    // Check if profile exists
-    const profile = db.prepare('SELECT * FROM delegate_profiles WHERE delegate_id = ?').get(user.id);
+      if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+        return res.status(401).json({
+          success: false,
+          message: 'Invalid credentials. Please verify your email/mobile and password.',
+        });
+      }
 
-    const token = signToken({
-      userId: user.id,
-      email: user.email,
-      role: 'DELEGATE',
-      name: user.name
-    });
+      const profileRes = await db.query('SELECT * FROM delegate_profiles WHERE delegate_id = $1', [user.id]);
+      const profile = mapProfileRow(profileRes.rows[0]);
 
-    res.json({
-      success: true,
-      message: 'Login successful.',
-      token,
-      user: {
-        id: user.id,
+      const token = signToken({
+        userId: user.id,
         email: user.email,
-        mobile: user.mobile,
         role: 'DELEGATE',
         name: user.name,
-        hasProfile: !!profile
-      }
-    });
+      });
+
+      res.json({
+        success: true,
+        message: 'Login successful.',
+        token,
+        user: {
+          id: user.id,
+          email: user.email,
+          mobile: user.mobile,
+          role: 'DELEGATE',
+          name: user.name,
+          hasProfile: !!profile,
+          createdAt: user.created_at,
+        },
+        profile,
+      });
+    } catch (error: any) {
+      console.error('[Delegate Login Error]', error);
+      res.status(500).json({ success: false, message: 'Internal server error during login.' });
+    }
   }
 
   /**
    * Reset Password (Forgot Password)
    */
   static async resetPassword(req: Request, res: Response) {
-    const { identifier, otp, newPassword } = req.body;
+    try {
+      const { identifier, otp, newPassword } = req.body;
 
-    if (!identifier || !otp || !newPassword) {
-      return res.status(400).json({ success: false, message: 'Identifier, OTP code, and new password are required.' });
+      if (!identifier || !otp || !newPassword) {
+        return res.status(400).json({ success: false, message: 'Identifier, OTP code, and new password are required.' });
+      }
+
+      const cleanId = identifier.trim().toLowerCase();
+      const otpRes = await verifyOtp(cleanId, otp, true);
+      if (!otpRes.success) {
+        return res.status(400).json(otpRes);
+      }
+
+      const userRes = await db.query('SELECT * FROM users WHERE LOWER(email) = $1 OR mobile = $1', [cleanId]);
+      const user = userRes.rows[0] as any;
+      if (!user) {
+        return res.status(404).json({ success: false, message: 'Account not found.' });
+      }
+
+      const pwdHash = bcrypt.hashSync(newPassword, 10);
+      await db.query('UPDATE users SET password_hash = $1, updated_at = $2 WHERE id = $3', [
+        pwdHash,
+        new Date().toISOString(),
+        user.id,
+      ]);
+
+      res.json({ success: true, message: 'Password reset successfully. You may now log in.' });
+    } catch (error: any) {
+      console.error('[Reset Password Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to reset password.' });
     }
-
-    const cleanId = identifier.trim().toLowerCase();
-    const otpRes = await verifyOtp(cleanId, otp);
-    if (!otpRes.success) {
-      return res.status(400).json(otpRes);
-    }
-
-    const userRes = await db.query('SELECT * FROM users WHERE LOWER(email) = $1 OR mobile = $1', [cleanId]);
-    const user = userRes.rows[0] as any;
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'Account not found.' });
-    }
-
-    const pwdHash = bcrypt.hashSync(newPassword, 10);
-    await db.query('UPDATE users SET password_hash = $1, updated_at = $2 WHERE id = $3', [
-      pwdHash,
-      new Date().toISOString(),
-      user.id
-    ]);
-
-    res.json({ success: true, message: 'Password reset successfully. You may now log in.' });
   }
 
   /**
    * Current Authenticated User Info
    */
-  static me(req: AuthRequest, res: Response) {
-    if (!req.user) {
-      return res.status(401).json({ success: false, message: 'Not authenticated.' });
-    }
+  static async me(req: AuthRequest, res: Response) {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ success: false, message: 'Not authenticated.' });
+      }
 
-    const user = db.prepare('SELECT id, email, mobile, role, name, created_at FROM users WHERE id = ?').get(req.user.userId) as any;
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found.' });
-    }
+      const userRes = await db.query(
+        'SELECT id, email, mobile, role, name, is_verified, created_at FROM users WHERE id = $1',
+        [req.user.userId]
+      );
+      const user = userRes.rows[0] as any;
+      if (!user) {
+        return res.status(404).json({ success: false, message: 'User not found.' });
+      }
 
-    let profile = null;
-    if (user.role === 'DELEGATE') {
-      profile = db.prepare('SELECT * FROM delegate_profiles WHERE delegate_id = ?').get(user.id);
-    }
+      let profile = null;
+      if (String(user.role).toUpperCase() === 'DELEGATE') {
+        const profileRes = await db.query('SELECT * FROM delegate_profiles WHERE delegate_id = $1', [user.id]);
+        profile = mapProfileRow(profileRes.rows[0]);
+      }
 
-    res.json({
-      success: true,
-      user,
-      profile
-    });
+      res.json({
+        success: true,
+        user: {
+          ...user,
+          hasProfile: !!profile,
+        },
+        profile,
+      });
+    } catch (error: any) {
+      console.error('[Auth Me Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to load user profile.' });
+    }
   }
 }

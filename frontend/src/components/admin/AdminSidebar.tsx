@@ -89,8 +89,8 @@ export const AdminSidebar: React.FC = () => {
       style={{
         width: '100%',
         maxWidth: '100%',
-        backgroundColor: '#FFFFFF',
-        border: '1px solid #E2E8F0',
+        backgroundColor: 'var(--surface)',
+        border: '1px solid var(--border)',
         padding: '1.25rem 0.75rem',
         display: 'flex',
         flexDirection: 'column',

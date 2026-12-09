@@ -5,6 +5,8 @@ import { requireAuth, requireStaff } from '../middleware/auth.middleware';
 const router = Router();
 
 // All email center routes require staff/admin auth
+router.post('/send', requireAuth, requireStaff, EmailController.sendTypedEmail);
+router.get('/logs', requireAuth, requireStaff, EmailController.getEmailLogs);
 router.post('/broadcast', requireAuth, requireStaff, EmailController.broadcastEmail);
 router.get('/broadcasts', requireAuth, requireStaff, EmailController.getBroadcastHistory);
 

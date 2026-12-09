@@ -6,6 +6,7 @@ import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 import { CertificateService, CertificateCategoryConfig } from '@/services/certificate.service';
 import { PaymentService } from '@/services/payment.service';
 import { PaperService } from '@/services/paper.service';
+import { api } from '@/services/apiClient';
 import { Award, Download, CheckCircle2, ShieldCheck, QrCode, Lock, Printer } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import Link from 'next/link';
@@ -21,17 +22,71 @@ export default function ParticipantCertificatesPage() {
 function ParticipantCertificatesContent() {
   const { session, profile } = useDelegateAuth();
   const [categories, setCategories] = useState<CertificateCategoryConfig[]>([]);
+  const [remoteReg, setRemoteReg] = useState<any | null>(null);
+  const [remotePapers, setRemotePapers] = useState<any[] | null>(null);
 
-  const registration = session ? PaymentService.getByDelegateId(session.delegateId) : undefined;
-  const userPapers = session ? PaperService.getByDelegateId(session.delegateId) : undefined;
-  const isPaid = registration?.paymentStatus === 'VERIFIED' || registration?.paymentStatus === 'paid';
-
-  useEffect(() => {
-    setCategories(CertificateService.getCategories());
-  }, []);
+  const localReg = session ? PaymentService.getByDelegateId(session.delegateId) : undefined;
+  const registration = remoteReg || localReg;
+  const userPapers = remotePapers || (session ? PaperService.getByDelegateId(session.delegateId) : undefined);
+  const isPaid = registration?.paymentStatus === 'VERIFIED' || registration?.paymentStatus === 'paid' || registration?.paymentStatus === 'SUCCESS';
 
   const nameStr = profile?.fullName || session?.email.split('@')[0] || 'Participant';
   const instStr = profile?.institution || 'NSIT Bihta';
+
+  useEffect(() => {
+    setCategories(CertificateService.getCategories());
+
+    CertificateService.fetchConfig()
+      .then(({ categories: cats }) => {
+        if (cats?.length) setCategories(cats);
+      })
+      .catch(() => {});
+
+    if (session?.delegateId) {
+      api
+        .get<{ success: boolean; registration: any }>('/payments/my')
+        .then((res) => {
+          if (res?.registration) {
+            setRemoteReg({
+              id: res.registration.id,
+              delegateId: res.registration.delegate_id,
+              paymentStatus: res.registration.payment_status,
+            });
+          }
+        })
+        .catch(() => {});
+
+      api
+        .get<{ success: boolean; papers: any[] }>('/papers/my')
+        .then((res) => {
+          if (res?.papers) {
+            setRemotePapers(
+              res.papers.map((p) => ({
+                id: p.id,
+                status: String(p.status || 'submitted').toLowerCase(),
+              }))
+            );
+          }
+        })
+        .catch(() => {});
+    }
+  }, [session?.delegateId]);
+
+  useEffect(() => {
+    if (!isPaid || !session?.delegateId) return;
+    categories.forEach((cat) => {
+      if (!cat.isReleased) return;
+      const certId = CertificateService.deterministicCertificateId(cat.code, session.email || nameStr);
+      CertificateService.issueCertificateRemote({
+        id: certId,
+        recipientName: nameStr,
+        recipientEmail: session.email,
+        category: cat.code,
+        institution: instStr,
+        referenceId: registration?.id || session.delegateId,
+      }).catch(() => {});
+    });
+  }, [isPaid, categories, session?.delegateId, session?.email, nameStr, instStr, registration?.id]);
 
   // Determine eligible categories for this participant
   const eligibleCategories = categories.filter(cat => {
@@ -93,7 +148,7 @@ function ParticipantCertificatesContent() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2.5rem' }}>
             {categories.map(cat => {
               if (!cat.isReleased) return null;
-              const certId = CertificateService.generateCertificateId(cat.code, nameStr);
+              const certId = CertificateService.deterministicCertificateId(cat.code, session?.email || nameStr);
 
               return (
                 <div
@@ -101,8 +156,8 @@ function ParticipantCertificatesContent() {
                   className="card-academic"
                   style={{
                     padding: '2.5rem',
-                    border: '2px solid var(--navy-900)',
-                    background: cat.sampleTemplateUrl ? `url(${cat.sampleTemplateUrl}) center/cover no-repeat` : 'linear-gradient(135deg, #0B1F3A 0%, #1E293B 100%)',
+                    border: '2px solid var(--gold-bright)',
+                    background: cat.sampleTemplateUrl ? `url(${cat.sampleTemplateUrl}) center/cover no-repeat` : 'linear-gradient(135deg, #7A1F3D 0%, #5C132B 100%)',
                     color: '#FFFFFF',
                     borderRadius: '16px',
                     position: 'relative',
@@ -111,7 +166,7 @@ function ParticipantCertificatesContent() {
                   }}
                 >
                   {cat.sampleTemplateUrl && (
-                    <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11, 31, 58, 0.85)', zIndex: 1 }} />
+                    <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(122, 31, 61, 0.85)', zIndex: 1 }} />
                   )}
 
                   <div style={{ position: 'relative', zIndex: 2 }}>
@@ -177,7 +232,7 @@ function ParticipantCertificatesContent() {
                               registrationId: session?.delegateId || 'REG-ETIMS27-6883',
                               issueDate: '24 July 2027',
                               venue: 'NSIT Bihta, Patna',
-                              verifyUrl: `http://localhost:3000/verify-certificate?id=${certId}`
+                              verifyUrl: `/verify-certificate?id=${certId}`
                             })}
                             size={70}
                             level="H"

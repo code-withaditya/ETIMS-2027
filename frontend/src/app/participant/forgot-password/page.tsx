@@ -3,12 +3,10 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { KeyRound, ArrowRight, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ArrowRight, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
 import { OtpInput } from '@/components/delegate/OtpInput';
 import { PasswordField } from '@/components/delegate/PasswordField';
 import { StrengthMeter } from '@/components/delegate/StrengthMeter';
-import { DelegateService } from '@/services/delegate.service';
-import { issueOtp, verifyOtp } from '@/utils/otp';
 import { validatePassword } from '@/utils/validators';
 import { useOtpTimer } from '@/hooks/useOtpTimer';
 import { api } from '@/services/apiClient';
@@ -17,7 +15,7 @@ export default function ForgotPasswordPage() {
   const router = useRouter();
   const { secondsRemaining, canResend, startTimer } = useOtpTimer();
 
-  const [step, setStep] = useState<1 | 2 | 3>(1); // 1: Identifier, 2: OTP, 3: New Password
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [identifier, setIdentifier] = useState('');
   const [otpValue, setOtpValue] = useState('');
 
@@ -27,50 +25,27 @@ export default function ForgotPasswordPage() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  const sendResetOtp = async (cleanId: string) => {
+    const data = await api.post<{ success: boolean; message?: string }>('/auth/forgot-password', {
+      email: cleanId,
+      identifier: cleanId,
+    });
+    setSuccessMsg(data.message || `Password reset OTP sent to ${cleanId}`);
+  };
+
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setIsLoading(true);
 
     const cleanId = identifier.trim().toLowerCase();
-    
+
     try {
-      const isReachable = await api.isBackendReachable();
-      if (isReachable) {
-        try {
-          const data: any = await api.post('/auth/forgot-password', { email: cleanId, identifier: cleanId });
-          setSuccessMsg(data.message || `Password reset OTP sent to ${cleanId}`);
-          setStep(2);
-          startTimer(30);
-          setIsLoading(false);
-          return;
-        } catch (apiErr: any) {
-          // If backend returns account not found or SMTP error, check local storage accounts as fallback for robust demo testing
-          const account = DelegateService.getAccountByIdentifier(cleanId);
-          if (account) {
-            issueOtp(cleanId);
-            setSuccessMsg(`Password reset OTP sent to ${cleanId}`);
-            setStep(2);
-            startTimer(30);
-            setIsLoading(false);
-            return;
-          }
-          throw apiErr;
-        }
-      } else {
-        const account = DelegateService.getAccountByIdentifier(cleanId);
-        if (!account) {
-          setErrorMsg('No delegate account found with this email or mobile.');
-          setIsLoading(false);
-          return;
-        }
-        issueOtp(cleanId);
-        setSuccessMsg(`Password reset OTP sent to ${cleanId}`);
-        setStep(2);
-        startTimer(30);
-      }
+      await sendResetOtp(cleanId);
+      setStep(2);
+      startTimer(30);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to send password reset email. Please check your email address and SMTP configuration.');
+      setErrorMsg(err.message || 'Failed to send password reset email.');
     } finally {
       setIsLoading(false);
     }
@@ -79,13 +54,24 @@ export default function ForgotPasswordPage() {
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setIsLoading(true);
 
     const cleanId = identifier.trim().toLowerCase();
-    const res = verifyOtp(cleanId, otpValue);
-    if (res.success) {
-      setStep(3);
-    } else {
-      setErrorMsg(res.message || 'Invalid or expired verification code.');
+    try {
+      const res = await api.post<{ success: boolean; message?: string }>('/auth/verify-otp', {
+        identifier: cleanId,
+        otp: otpValue.trim(),
+        consume: false,
+      });
+      if (res.success) {
+        setStep(3);
+      } else {
+        setErrorMsg(res.message || 'Invalid or expired verification code.');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Invalid or expired verification code.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -110,29 +96,14 @@ export default function ForgotPasswordPage() {
     const cleanId = identifier.trim().toLowerCase();
 
     try {
-      const isReachable = await api.isBackendReachable();
-      if (isReachable) {
-        await api.post('/auth/reset-password', {
-          identifier: cleanId,
-          otp: otpValue.trim(),
-          newPassword
-        });
-        router.push('/delegate/login?reset=success');
-      } else {
-        const updated = DelegateService.updatePassword(cleanId, newPassword);
-        if (updated) {
-          router.push('/delegate/login?reset=success');
-        } else {
-          setErrorMsg('Failed to update password. Please try again.');
-        }
-      }
+      await api.post('/auth/reset-password', {
+        identifier: cleanId,
+        otp: otpValue.trim(),
+        newPassword,
+      });
+      router.push('/participant/login?reset=success');
     } catch (err: any) {
-      const updated = DelegateService.updatePassword(cleanId, newPassword);
-      if (updated) {
-        router.push('/delegate/login?reset=success');
-      } else {
-        setErrorMsg(err.message || 'Failed to update password. Please try again.');
-      }
+      setErrorMsg(err.message || 'Failed to update password. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -140,13 +111,10 @@ export default function ForgotPasswordPage() {
 
   return (
     <div style={{ minHeight: '80vh', padding: '3.5rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--bg)' }}>
-      <div
-        className="card-form"
-        style={{ width: '100%', maxWidth: '480px', padding: '2.5rem' }}
-      >
+      <div className="live-card" style={{ width: '100%', maxWidth: '480px', padding: '2.5rem' }}>
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
           <div className="badge-pill">Account Recovery</div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '0.35rem' }}>
+          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--burgundy)', marginBottom: '0.35rem' }}>
             Reset Password
           </h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--muted)', margin: 0 }}>
@@ -157,7 +125,7 @@ export default function ForgotPasswordPage() {
         </div>
 
         {errorMsg && (
-          <div style={{ backgroundColor: 'var(--red-50)', border: '1px solid #FECACA', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', color: 'var(--red-600)', fontSize: '0.8125rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ backgroundColor: 'var(--red-50)', border: '1px solid rgba(220, 38, 38, 0.3)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', color: 'var(--red-600)', fontSize: '0.8125rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <AlertCircle size={16} style={{ flexShrink: 0 }} />
             <span>{errorMsg}</span>
           </div>
@@ -182,7 +150,7 @@ export default function ForgotPasswordPage() {
                 required
                 placeholder="author@institution.edu or 9876543210"
                 value={identifier}
-                onChange={e => setIdentifier(e.target.value)}
+                onChange={(e) => setIdentifier(e.target.value)}
                 className="form-control-custom"
               />
             </div>
@@ -197,7 +165,7 @@ export default function ForgotPasswordPage() {
         {step === 2 && (
           <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <div>
-              <label className="form-label" style={{ textAlign: 'center', marginBottom: '0.75rem' }}>
+              <label className="form-label" style={{ textAlign: 'center', marginBottom: '0.75rem', display: 'block' }}>
                 Enter 6-Digit Verification Code
               </label>
               <OtpInput value={otpValue} onChange={setOtpValue} />
@@ -207,24 +175,28 @@ export default function ForgotPasswordPage() {
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                style={{ background: 'none', border: 'none', color: 'var(--blue-600)', cursor: 'pointer', fontWeight: 600 }}
+                style={{ background: 'none', border: 'none', color: 'var(--brand-rose)', cursor: 'pointer', fontWeight: 600 }}
               >
                 Change identifier
               </button>
 
               <button
                 type="button"
-                onClick={() => {
-                  issueOtp(identifier.trim().toLowerCase());
-                  startTimer(30);
+                onClick={async () => {
+                  try {
+                    await sendResetOtp(identifier.trim().toLowerCase());
+                    startTimer(30);
+                  } catch (err: any) {
+                    setErrorMsg(err.message || 'Failed to resend OTP.');
+                  }
                 }}
                 disabled={!canResend}
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: canResend ? 'var(--blue-600)' : 'var(--muted)',
+                  color: canResend ? 'var(--brand-rose)' : 'var(--muted)',
                   cursor: canResend ? 'pointer' : 'default',
-                  fontWeight: 600
+                  fontWeight: 600,
                 }}
               >
                 {canResend ? 'Resend Code' : `Resend in ${secondsRemaining}s`}
@@ -233,11 +205,11 @@ export default function ForgotPasswordPage() {
 
             <button
               type="submit"
-              disabled={otpValue.length !== 6}
+              disabled={otpValue.length !== 6 || isLoading}
               className="btn-primary"
               style={{ width: '100%', padding: '0.75rem' }}
             >
-              <span>Verify Code</span>
+              <span>{isLoading ? 'Verifying...' : 'Verify Code'}</span>
               <ArrowRight size={16} />
             </button>
           </form>
@@ -272,7 +244,7 @@ export default function ForgotPasswordPage() {
         )}
 
         <div style={{ marginTop: '2rem', textAlign: 'center', borderTop: '1px solid var(--border)', paddingTop: '1.25rem' }}>
-          <Link href="/delegate/login" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--blue-600)', fontSize: '0.875rem', fontWeight: 600 }}>
+          <Link href="/participant/login" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--brand-rose)', fontSize: '0.875rem', fontWeight: 600 }}>
             <ArrowLeft size={15} />
             <span>Back to login</span>
           </Link>

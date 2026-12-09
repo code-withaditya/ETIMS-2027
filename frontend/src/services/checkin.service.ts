@@ -2,6 +2,7 @@ import { PaymentService } from "./payment.service";
 import { parseAndVerifyQrPayload } from "@/utils/qrPayload";
 import { AuthService } from "./auth.service";
 import { DelegateRegistration } from "@/types";
+import { api } from "./apiClient";
 
 export interface ScanCheckinResult {
   status: 'GREEN' | 'AMBER' | 'RED';
@@ -144,5 +145,84 @@ export const CheckinService = {
     const checkedInCount = list.filter(r => r.isCheckedIn).length;
 
     return { totalRegistered, totalPaid, checkedInCount };
-  }
+  },
+
+  async processScanRemote(qrOrPassId: string, scannedBy: string): Promise<ScanCheckinResult> {
+    try {
+      const res = await api.post<{
+        success: boolean;
+        status: 'SUCCESS' | 'DUPLICATE' | 'INVALID';
+        message: string;
+        delegate?: any;
+      }>('/checkin/scan', { rawPayload: qrOrPassId.trim() });
+
+      const mappedStatus = res.status === 'SUCCESS' ? 'GREEN' : res.status === 'DUPLICATE' ? 'AMBER' : 'RED';
+      const del = res.delegate;
+      const reg: DelegateRegistration | undefined = del
+        ? {
+            id: del.registrationId,
+            delegateId: del.delegateId || del.registrationId,
+            delegateName: del.name || 'Delegate',
+            delegateEmail: del.email || '',
+            delegateMobile: '',
+            delegateType: 'student',
+            institution: del.institution || 'NSIT Bihta',
+            categoryCode: '',
+            categoryLabel: del.category || 'Delegate',
+            slab: 'early',
+            amountInr: 0,
+            paymentStatus: 'VERIFIED' as any,
+            isCheckedIn: true,
+            checkedInAt: del.checkinTimestamp || del.firstCheckinTime,
+            createdAt: del.checkinTimestamp || new Date().toISOString(),
+          }
+        : undefined;
+
+      const ts = del?.checkinTimestamp || del?.firstCheckinTime;
+      return {
+        status: mappedStatus,
+        message: res.message,
+        registration: reg,
+        checkedInTimeFormatted: ts
+          ? new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+          : undefined,
+        canUndo: mappedStatus === 'GREEN',
+      };
+    } catch (err: any) {
+      if (err?.status === 400 || err?.status === 404) {
+        return {
+          status: 'RED',
+          message: err.message || 'Pass verification failed.',
+        };
+      }
+      return this.processScan(qrOrPassId, scannedBy);
+    }
+  },
+
+  async undoCheckinRemote(registrationId: string, actor: string): Promise<boolean> {
+    try {
+      const res = await api.post<{ success: boolean }>('/checkin/undo', { registrationId });
+      return Boolean(res?.success);
+    } catch {
+      return this.undoCheckin(registrationId, actor);
+    }
+  },
+
+  async fetchStatsRemote(): Promise<{ totalRegistered: number; totalPaid: number; checkedInCount: number; recentLogs?: any[] }> {
+    try {
+      const res = await api.get<{
+        success: boolean;
+        stats: { totalRegistered: number; totalPaid: number; checkedIn: number; checkedInCount?: number };
+        recentLogs?: any[];
+      }>('/checkin/stats');
+      return {
+        totalRegistered: res.stats?.totalRegistered || 0,
+        totalPaid: res.stats?.totalPaid || 0,
+        checkedInCount: res.stats?.checkedInCount ?? res.stats?.checkedIn ?? 0,
+        recentLogs: res.recentLogs || [],
+      };
+    } catch {
+      return this.getStats();
+    }
+  },
 };

@@ -7,6 +7,7 @@ import { STORE_KEYS } from '@/config/store-keys';
 import { StorageService } from '@/services/storage.service';
 import { useAdminAuth } from '@/context/AdminAuthProvider';
 import { AuthService } from '@/services/auth.service';
+import { CmsService } from '@/services/cms.service';
 
 export default function AdminDatesFeesEditorPage() {
   const { session } = useAdminAuth();
@@ -21,6 +22,13 @@ export default function AdminDatesFeesEditorPage() {
     const loadedFees = StorageService.get<FeeStructure[]>(STORE_KEYS.FEE_STRUCTURE, BROCHURE_DATA.feeStructure);
     setMilestones(loadedMilestones);
     setFeeStructure(loadedFees);
+
+    Promise.all([CmsService.fetchMilestones(), CmsService.fetchFees()])
+      .then(([remoteMilestones, remoteFees]) => {
+        if (remoteMilestones.length > 0) setMilestones(remoteMilestones);
+        if (remoteFees.length > 0) setFeeStructure(remoteFees);
+      })
+      .catch(() => {});
   }, []);
 
   const handleMilestoneChange = (index: number, field: keyof Milestone, val: any) => {
@@ -61,20 +69,38 @@ export default function AdminDatesFeesEditorPage() {
     }
   };
 
-  const handleResetDefaults = () => {
+  const handleResetDefaults = async () => {
     if (confirm('Are you sure you want to reset all milestones and fee slabs to original brochure defaults?')) {
-      setMilestones(BROCHURE_DATA.milestones);
-      setFeeStructure(BROCHURE_DATA.feeStructure);
-      StorageService.set(STORE_KEYS.MILESTONES, BROCHURE_DATA.milestones);
-      StorageService.set(STORE_KEYS.FEE_STRUCTURE, BROCHURE_DATA.feeStructure);
-      setSuccessMsg('Reset to original brochure defaults successfully!');
-      setTimeout(() => setSuccessMsg(null), 3000);
+      try {
+        const [resetM, resetF] = await Promise.all([
+          CmsService.resetMilestones(),
+          CmsService.resetFees(),
+        ]);
+        setMilestones(resetM);
+        setFeeStructure(resetF);
+        setSuccessMsg('Reset to original brochure defaults successfully!');
+        setTimeout(() => setSuccessMsg(null), 3000);
+      } catch (err: any) {
+        setErrorMsg(err?.message || 'Failed to reset brochure defaults on server.');
+      }
     }
   };
 
-  const handleSaveAll = (e: React.FormEvent) => {
+  const handleSaveAll = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+
+    try {
+      const [savedM, savedF] = await Promise.all([
+        CmsService.saveMilestonesBulk(milestones),
+        CmsService.saveFeesBulk(feeStructure),
+      ]);
+      setMilestones(savedM);
+      setFeeStructure(savedF);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to publish dates & fees to server.');
+      return;
+    }
 
     StorageService.set(STORE_KEYS.MILESTONES, milestones);
     StorageService.set(STORE_KEYS.FEE_STRUCTURE, feeStructure);
@@ -90,7 +116,7 @@ export default function AdminDatesFeesEditorPage() {
       `Updated ${milestones.length} conference milestones and ${feeStructure.length} fee tiers.`
     );
 
-    setSuccessMsg('All dates, milestones, and fee slabs saved and synchronized successfully!');
+    setSuccessMsg('All dates, milestones, and fee slabs saved and synchronized to PostgreSQL!');
     setTimeout(() => setSuccessMsg(null), 3500);
   };
 

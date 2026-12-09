@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useAdminAuth } from '@/context/AdminAuthProvider';
 import { AuthService } from '@/services/auth.service';
 import { NoticeService, LandingNotice, STORAGE_KEY_NOTICE } from '@/components/home/NoticeBanner';
+import { CmsService } from '@/services/cms.service';
 import { BellRing, FileText, CheckCircle2, Upload, Trash2, Eye } from 'lucide-react';
 
 export interface HistoricNotice extends LandingNotice {
@@ -50,9 +51,25 @@ export default function AdminNoticePage() {
         // ignore
       }
     }
+
+    CmsService.fetchPublicSettings()
+      .then(({ settings }) => {
+        if (settings?.landing_notice) {
+          const ln = settings.landing_notice;
+          setIsEnabled(Boolean(ln.isEnabled));
+          setTitle(ln.title || '');
+          setBodyText(ln.bodyText || '');
+          setPdfDataUrl(ln.pdfDataUrl || '');
+          setPdfFileName(ln.pdfFileName || '');
+        }
+        if (Array.isArray(settings?.notice_history)) {
+          setHistory(settings.notice_history);
+        }
+      })
+      .catch(() => {});
   }, []);
 
-  const handleSaveNotice = (e: React.FormEvent) => {
+  const handleSaveNotice = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!bodyText.trim() && !pdfDataUrl) {
@@ -72,7 +89,6 @@ export default function AdminNoticePage() {
 
     NoticeService.save(updated);
 
-    // Save to history list
     const newHistItem: HistoricNotice = {
       ...updated,
       id: `NOT-${Math.floor(1000 + Math.random() * 9000)}`
@@ -81,6 +97,16 @@ export default function AdminNoticePage() {
     setHistory(nextHist);
     if (typeof window !== 'undefined') {
       localStorage.setItem(HISTORY_KEY, JSON.stringify(nextHist));
+    }
+
+    try {
+      await Promise.all([
+        CmsService.saveSetting('landing_notice', updated),
+        CmsService.saveSetting('notice_history', nextHist),
+      ]);
+    } catch (err: any) {
+      alert(err?.message || 'Failed to publish notice to server.');
+      return;
     }
 
     setSavedSuccess(true);
@@ -95,13 +121,14 @@ export default function AdminNoticePage() {
     setTimeout(() => setSavedSuccess(false), 3000);
   };
 
-  const handleDeleteHistoric = (id: string) => {
+  const handleDeleteHistoric = async (id: string) => {
     if (confirm('Are you sure you want to delete this notice from the archive list?')) {
       const nextHist = history.filter(h => h.id !== id);
       setHistory(nextHist);
       if (typeof window !== 'undefined') {
         localStorage.setItem(HISTORY_KEY, JSON.stringify(nextHist));
       }
+      await CmsService.saveSetting('notice_history', nextHist).catch(() => {});
       AuthService.logAudit(
         session?.role || 'SUPER_ADMIN',
         session?.name || 'Admin',
@@ -111,7 +138,7 @@ export default function AdminNoticePage() {
     }
   };
 
-  const handleClearNotice = () => {
+  const handleClearNotice = async () => {
     if (confirm('Are you sure you want to clear and disable the current notice?')) {
       const empty: LandingNotice = {
         isEnabled: false,
@@ -121,6 +148,7 @@ export default function AdminNoticePage() {
         updatedAt: new Date().toISOString()
       };
       NoticeService.save(empty);
+      await CmsService.saveSetting('landing_notice', empty).catch(() => {});
       setIsEnabled(false);
       setTitle('');
       setBodyText('');
