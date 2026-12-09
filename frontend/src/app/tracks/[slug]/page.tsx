@@ -86,7 +86,7 @@ export default function SingleTrackPage({ params }: { params: { slug: string } }
             </div>
 
             <Link
-              href={`/delegate/submit-paper?track=${track.id}`}
+              href={`/participant/submit-paper?track=${track.id}`}
               className="btn-primary"
             >
               <span>Submit Manuscript to {track.id}</span>

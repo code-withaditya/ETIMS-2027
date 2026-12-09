@@ -48,12 +48,12 @@ export const MailService = {
   // Template A: Registration Email OTP
   async sendRegistrationOtp(to: string, name: string, otp: string): Promise<boolean> {
     const subject = 'ETIMS 2027: Your Email Verification OTP';
-    const text = `Hello ${name},\n\nThank you for starting your Delegate Registration for ETIMS 2027 (NSIT Bihta).\nYour One-Time Password (OTP) to verify your email address is:\n\n${otp}\n\nThis OTP is valid for 10 minutes. Please do not share this code with anyone.\n\nRegards,\nETIMS 2027 Organizing Committee\nNetaji Subhas Institute of Technology (NSIT), Bihta, Patna`;
+    const text = `Hello ${name},\n\nThank you for starting your Participant Registration for ETIMS 2027 (NSIT Bihta).\nYour One-Time Password (OTP) to verify your email address is:\n\n${otp}\n\nThis OTP is valid for 10 minutes. Please do not share this code with anyone.\n\nRegards,\nETIMS 2027 Organizing Committee\nNetaji Subhas Institute of Technology (NSIT), Bihta, Patna`;
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
         <h2 style="color: #0B1F3A; margin-top: 0;">ETIMS 2027 Email Verification</h2>
         <p>Hello <strong>${name}</strong>,</p>
-        <p>Thank you for starting your Delegate Registration for <strong>ETIMS 2027 (NSIT Bihta)</strong>.</p>
+        <p>Thank you for starting your Participant Registration for <strong>ETIMS 2027 (NSIT Bihta)</strong>.</p>
         <p>Your One-Time Password (OTP) to verify your email address is:</p>
         <div style="background-color: #f1f5f9; padding: 15px; text-align: center; font-size: 24px; font-weight: bold; letter-spacing: 4px; color: #1d4ed8; border-radius: 6px; margin: 20px 0;">
           ${otp}
@@ -89,18 +89,18 @@ export const MailService = {
 
   // Template D: Successful Registration Confirmation Email
   async sendRegistrationSuccess(to: string, data: { delegateId: string; name: string; email: string; mobile: string; category: string; institution: string }): Promise<boolean> {
-    const subject = `ETIMS 2027: Registration Successful – Delegate ID ${data.delegateId}`;
-    const text = `Dear ${data.name},\n\nWelcome to ETIMS 2027 at Netaji Subhas Institute of Technology (NSIT), Bihta, Patna! Your delegate registration has been successfully completed.\n\nRegistration Details:\n- Delegate ID: ${data.delegateId}\n- Full Name: ${data.name}\n- Email: ${data.email}\n- Mobile Number: ${data.mobile}\n- Category / Role: ${data.category}\n- Institution: ${data.institution}\n\nYou can now log in to your dashboard to submit papers, check payment status, and access event updates.\n\nWarm regards,\nETIMS 2027 Organizing Committee\nNSIT Bihta, Patna`;
+    const subject = `ETIMS 2027: Registration Successful – Participant ID ${data.delegateId}`;
+    const text = `Dear ${data.name},\n\nWelcome to ETIMS 2027 at Netaji Subhas Institute of Technology (NSIT), Bihta, Patna! Your participant registration has been successfully completed.\n\nRegistration Details:\n- Participant ID: ${data.delegateId}\n- Full Name: ${data.name}\n- Email: ${data.email}\n- Mobile Number: ${data.mobile}\n- Category / Role: ${data.category}\n- Institution: ${data.institution}\n\nYou can now log in to your dashboard to submit papers, check payment status, and access event updates.\n\nWarm regards,\nETIMS 2027 Organizing Committee\nNSIT Bihta, Patna`;
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
         <h2 style="color: #0B1F3A; margin-top: 0;">Registration Successful! 🎉</h2>
         <p>Dear <strong>${data.name}</strong>,</p>
-        <p>Welcome to <strong>ETIMS 2027</strong> at <strong>Netaji Subhas Institute of Technology (NSIT), Bihta, Patna</strong>! Your delegate registration has been successfully completed.</p>
+        <p>Welcome to <strong>ETIMS 2027</strong> at <strong>Netaji Subhas Institute of Technology (NSIT), Bihta, Patna</strong>! Your participant registration has been successfully completed.</p>
         
         <div style="background-color: #f8fafc; padding: 15px; border-radius: 6px; margin: 15px 0; border: 1px solid #e2e8f0;">
           <h4 style="margin: 0 0 10px 0; color: #0B1F3A;">Registration Details:</h4>
           <ul style="margin: 0; padding-left: 20px; font-size: 14px; color: #334155; line-height: 1.6;">
-            <li><strong>Delegate ID:</strong> ${data.delegateId}</li>
+            <li><strong>Participant ID:</strong> ${data.delegateId}</li>
             <li><strong>Full Name:</strong> ${data.name}</li>
             <li><strong>Email:</strong> ${data.email}</li>
             <li><strong>Mobile Number:</strong> ${data.mobile}</li>
@@ -120,7 +120,7 @@ export const MailService = {
   // Template E: Payment Confirmation Email
   async sendPaymentConfirmation(to: string, data: { delegateId: string; name: string; transactionId: string; amount: number; paymentMethod: string; paymentDate: string }): Promise<boolean> {
     const subject = `ETIMS 2027: Payment Confirmed – Receipt ${data.transactionId}`;
-    const text = `Dear ${data.name},\n\nThank you! Your registration payment for ETIMS 2027 has been verified and confirmed.\n\nPayment Summary:\n- Delegate ID: ${data.delegateId}\n- Transaction / Reference ID: ${data.transactionId}\n- Amount Paid: ₹${data.amount}\n- Payment Mode: ${data.paymentMethod}\n- Payment Status: Confirmed\n- Date: ${data.paymentDate}\n\nPlease keep this email for your records and event check-in.\n\nWarm regards,\nETIMS 2027 Finance & Registration Team\nNSIT Bihta, Patna`;
+    const text = `Dear ${data.name},\n\nThank you! Your registration payment for ETIMS 2027 has been verified and confirmed.\n\nPayment Summary:\n- Participant ID: ${data.delegateId}\n- Transaction / Reference ID: ${data.transactionId}\n- Amount Paid: ₹${data.amount}\n- Payment Mode: ${data.paymentMethod}\n- Payment Status: Confirmed\n- Date: ${data.paymentDate}\n\nPlease keep this email for your records and event check-in.\n\nWarm regards,\nETIMS 2027 Finance & Registration Team\nNSIT Bihta, Patna`;
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
         <h2 style="color: #065f46; margin-top: 0;">Payment Confirmed ✅</h2>
@@ -130,7 +130,7 @@ export const MailService = {
         <div style="background-color: #f0fdf4; padding: 15px; border-radius: 6px; margin: 15px 0; border: 1px solid #bbf7d0;">
           <h4 style="margin: 0 0 10px 0; color: #065f46;">Payment Summary:</h4>
           <ul style="margin: 0; padding-left: 20px; font-size: 14px; color: #166534; line-height: 1.6;">
-            <li><strong>Delegate ID:</strong> ${data.delegateId}</li>
+            <li><strong>Participant ID:</strong> ${data.delegateId}</li>
             <li><strong>Transaction / Reference ID:</strong> ${data.transactionId}</li>
             <li><strong>Amount Paid:</strong> ₹${data.amount}</li>
             <li><strong>Payment Mode:</strong> ${data.paymentMethod}</li>

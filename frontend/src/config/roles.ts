@@ -31,7 +31,7 @@ export const ROLES: Record<AdminRole, RoleConfig> = {
     label: 'Super Admin',
     description: 'Full access to all modules, audit trails, and platform configurations.',
     badgeColor: 'badge-purple',
-    allowedRoutes: ['/admin', '/admin/delegates', '/admin/submissions', '/admin/registrations', '/admin/scan', '/admin/announcements', '/admin/dates-fees', '/admin/notice', '/admin/ai-knowledge', '/admin/audit-log', '/admin/settings', '/admin/staff'],
+    allowedRoutes: ['/admin', '/admin/delegates', '/admin/submissions', '/admin/registrations', '/admin/scan', '/admin/dates-fees', '/admin/notice', '/admin/ai-knowledge', '/admin/audit-log', '/admin/settings', '/admin/staff', '/admin/certificates'],
     permissions: {
       canViewDashboard: true,
       canManageDelegates: true,

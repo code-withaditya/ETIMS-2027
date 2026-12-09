@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { MessageSquare, X, Send, Bot, User, ThumbsUp, ThumbsDown, Trash2, ExternalLink } from 'lucide-react';
+import { MessageSquare, X, Send, Bot, User, ThumbsUp, ThumbsDown, Trash2, ExternalLink, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
 import { AiService, ChatMessage } from '@/services/ai.service';
 import { STORE_KEYS } from '@/config/store-keys';
 import { StorageService } from '@/services/storage.service';
@@ -20,7 +20,21 @@ export const ChatWidget: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceReplyOn, setVoiceReplyOn] = useState(true);
+  const [speechLang, setSpeechLang] = useState<'en' | 'hi'>('en');
+  const lastQueryRef = useRef<{ text: string; time: number }>({ text: '', time: 0 });
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const [aiEnabled, setAiEnabled] = useState(true);
+
+  useEffect(() => {
+    setAiEnabled(AiService.isAiEnabled());
+    const interval = setInterval(() => {
+      setAiEnabled(AiService.isAiEnabled());
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Load chat history from localStorage
   useEffect(() => {
@@ -69,6 +83,12 @@ export const ChatWidget: React.FC = () => {
     const textToSend = (queryText || inputText).trim();
     if (!textToSend || isTyping) return;
 
+    const now = Date.now();
+    if (textToSend.toLowerCase() === lastQueryRef.current.text.toLowerCase() && now - lastQueryRef.current.time < 2500) {
+      return; // prevent duplicate rapid-fire sends
+    }
+    lastQueryRef.current = { text: textToSend, time: now };
+
     const userMsg: ChatMessage = {
       id: `usr-${Date.now()}`,
       sender: 'user',
@@ -91,6 +111,22 @@ export const ChatWidget: React.FC = () => {
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
       setMessages(prev => [...prev, botMsg]);
+
+      if (voiceReplyOn && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const cleanText = result.text.replace(/[*_#|`-]/g, '');
+        const utterance = new SpeechSynthesisUtterance(cleanText);
+        utterance.rate = 0.95;
+        utterance.lang = speechLang === 'hi' ? 'hi-IN' : 'en-IN';
+
+        const voices = window.speechSynthesis.getVoices();
+        const matchedVoice = voices.find(v => speechLang === 'hi' ? v.lang.toLowerCase().startsWith('hi') : (v.lang.toLowerCase().includes('en') || v.lang.toLowerCase().includes('in')));
+        if (matchedVoice) {
+          utterance.voice = matchedVoice;
+        }
+
+        window.speechSynthesis.speak(utterance);
+      }
     } catch {
       setMessages(prev => [
         ...prev,
@@ -107,6 +143,9 @@ export const ChatWidget: React.FC = () => {
   };
 
   const clearChat = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
     const welcome: ChatMessage = {
       id: 'welcome',
       sender: 'bot',
@@ -123,18 +162,12 @@ export const ChatWidget: React.FC = () => {
     );
   };
 
+  if (!aiEnabled) return null;
+
   return (
-    <>
-      {/* Floating Chat Launcher Button (Above mobile bottom bar) */}
-      <div
-        style={{
-          position: 'fixed',
-          bottom: '5.5rem', // Desktop / Mobile safe offset above action bar
-          left: '1.25rem',
-          zIndex: 1040
-        }}
-        className="chat-launcher-container"
-      >
+    <div style={{ position: 'fixed', bottom: '20px', right: '20px', zIndex: 9999, pointerEvents: 'auto' }}>
+      {/* Floating Chat Launcher Button */}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button
           type="button"
           onClick={() => setIsOpen(!isOpen)}
@@ -207,17 +240,44 @@ export const ChatWidget: React.FC = () => {
               >
                 <Bot size={18} color="#FFFFFF" />
               </div>
-              <div>
+               <div>
                 <h3 style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#FFFFFF', margin: 0 }}>
                   ETIMS 2027 AI Assistant
                 </h3>
                 <span style={{ fontSize: '0.6875rem', color: 'var(--amber-500)', fontWeight: 600 }}>
-                  Brochure-Grounded · Demo
+                  Live RAG-Grounded · ETIMS 2027
                 </span>
               </div>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+              {/* Language Selector Toggle */}
+              <button
+                type="button"
+                onClick={() => setSpeechLang(speechLang === 'en' ? 'hi' : 'en')}
+                title="Switch Language (EN / HI)"
+                style={{
+                  background: 'rgba(255, 255, 255, 0.1)',
+                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                  borderRadius: 'var(--radius-pill)',
+                  padding: '0.15rem 0.5rem',
+                  fontSize: '0.7rem',
+                  fontWeight: 800,
+                  color: '#FFFFFF',
+                  cursor: 'pointer'
+                }}
+              >
+                {speechLang === 'en' ? 'EN 🌐' : 'हिंदी 🌐'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setVoiceReplyOn(!voiceReplyOn)}
+                title={voiceReplyOn ? "Voice Reply ON (Click to mute)" : "Voice Reply OFF (Click to unmute)"}
+                style={{ background: 'none', border: 'none', color: voiceReplyOn ? '#60A5FA' : '#94A3B8', cursor: 'pointer', padding: '0.25rem' }}
+              >
+                {voiceReplyOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
+              </button>
               <button
                 type="button"
                 onClick={clearChat}
@@ -407,17 +467,131 @@ export const ChatWidget: React.FC = () => {
               type="text"
               value={inputText}
               onChange={e => setInputText(e.target.value)}
-              placeholder="Ask anything about ETIMS 2027..."
+              placeholder={isListening ? "Listening... Speak now..." : (speechLang === 'hi' ? "ETIMS 2027 के बारे में पूछें..." : "Ask anything about ETIMS 2027...")}
               aria-label="Message to ETIMS 2027 Assistant"
               style={{
                 flex: 1,
                 padding: '0.5rem 0.85rem',
                 fontSize: '0.875rem',
-                border: '1px solid var(--border)',
+                border: isListening ? '2px solid var(--blue-600)' : '1px solid var(--border)',
                 borderRadius: 'var(--radius-pill)',
-                outline: 'none'
+                outline: 'none',
+                backgroundColor: isListening ? 'var(--blue-50)' : 'var(--surface)'
               }}
             />
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window === 'undefined') return;
+                const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+                if (!SpeechRecognition) {
+                  alert('Speech recognition is not supported in this browser. Please try Chrome or Edge.');
+                  return;
+                }
+                const recognition = new SpeechRecognition();
+                recognition.lang = speechLang === 'hi' ? 'hi-IN' : 'en-IN';
+                recognition.interimResults = true;
+                recognition.maxAlternatives = 1;
+
+                if (isListening) {
+                  setIsListening(false);
+                  return;
+                }
+
+                setIsListening(true);
+                setInputText(speechLang === 'hi' ? 'सुन रहा हूँ... बोलिए...' : 'Listening... Speak now...');
+
+                let finalTranscript = '';
+                let silenceTimer: NodeJS.Timeout | null = null;
+
+                recognition.onresult = (event: any) => {
+                  let interim = '';
+                  for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                      finalTranscript += event.results[i][0].transcript;
+                    } else {
+                      interim += event.results[i][0].transcript;
+                    }
+                  }
+
+                  const currentOutput = finalTranscript || interim;
+                  if (currentOutput) {
+                    setInputText(currentOutput);
+                  }
+
+                  if (silenceTimer) clearTimeout(silenceTimer);
+                  silenceTimer = setTimeout(() => {
+                    recognition.stop();
+                  }, 1100);
+                };
+
+                recognition.onerror = () => {
+                  setIsListening(false);
+                  setInputText('');
+                };
+
+                recognition.onend = () => {
+                  setIsListening(false);
+                  const cleaned = finalTranscript.trim();
+                  if (cleaned) {
+                    const noiseWords = ['yeah', 'uh', 'um', 'what', 'with', 'hm', 'ah'];
+                    if (cleaned.split(/\s+/).length === 1 && noiseWords.includes(cleaned.toLowerCase())) {
+                      setInputText('');
+                      return;
+                    }
+                    setInputText(cleaned);
+                    handleSend(cleaned);
+                  } else {
+                    setInputText('');
+                  }
+                };
+
+                try {
+                  recognition.start();
+                } catch {
+                  setIsListening(false);
+                  setInputText('');
+                }
+              }}
+              title={isListening ? "Listening... Click to stop" : "Voice input (Speak your query in EN or HI)"}
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '50%',
+                backgroundColor: isListening ? 'var(--red-500)' : 'var(--surface-alt)',
+                color: isListening ? '#FFFFFF' : 'var(--navy-900)',
+                border: '1px solid var(--border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer'
+              }}
+            >
+              {isListening ? <MicOff size={16} /> : <Mic size={16} />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                  window.speechSynthesis.cancel();
+                }
+                setIsListening(false);
+                setIsTyping(false);
+              }}
+              title="Stop Speech & Reset"
+              style={{
+                padding: '0.4rem 0.75rem',
+                backgroundColor: 'var(--red-50)',
+                color: 'var(--red-600)',
+                border: '1px solid #FECACA',
+                borderRadius: 'var(--radius-pill)',
+                fontSize: '0.75rem',
+                fontWeight: 750,
+                cursor: 'pointer'
+              }}
+            >
+              Stop ⏹
+            </button>
             <button
               type="submit"
               disabled={!inputText.trim() || isTyping}
@@ -447,6 +621,6 @@ export const ChatWidget: React.FC = () => {
           50% { transform: translateY(-4px); }
         }
       `}</style>
-    </>
+    </div>
   );
 };

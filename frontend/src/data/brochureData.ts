@@ -60,7 +60,7 @@ export const BROCHURE_DATA = {
     venueName: "Netaji Subhas Institute of Technology (NSIT)",
     venueAddress: "Amhara, Bihta, Patna – 801106, Bihar, India",
     venueDistance: "~30 km west of Patna",
-    scale: "8 Technical Tracks · 200–300 Expected Delegates",
+    scale: "8 Technical Tracks · 200–300 Expected Participants",
     expectedDelegates: "200–300",
     tagline: "ONE PLATFORM. EVERY CONFERENCE DETAIL. SMARTER RESEARCH. INSTANT ANSWERS.",
     programmeFormat: [
@@ -334,7 +334,7 @@ export const BROCHURE_DATA = {
       dateFormatted: "20 June 2027",
       isoDate: "2027-06-20T23:59:59+05:30",
       type: "PROVISIONAL",
-      description: "Concessional early-bird fee deadline for all delegate categories."
+      description: "Concessional early-bird fee deadline for all participant categories."
     },
     {
       id: "final-reg",
@@ -370,7 +370,7 @@ export const BROCHURE_DATA = {
       code: "INDUSTRY",
       earlyInr: 3500,
       regularInr: 4000,
-      description: "Delegates and researchers representing corporate and industrial organisations."
+      description: "Participants and researchers representing corporate and industrial organisations."
     },
     {
       category: "Research scholars / PG",

@@ -6,11 +6,16 @@ dotenv.config();
 export const ENV = {
   PORT: parseInt(process.env.PORT || '5000', 10),
   NODE_ENV: process.env.NODE_ENV || 'development',
-  JWT_SECRET: process.env.JWT_SECRET || '',
+  JWT_SECRET: process.env.JWT_SECRET || 'etims2027_secure_jwt_secret_key_2027',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
   CORS_ORIGIN: process.env.CORS_ORIGIN || 'http://localhost:3000',
-  DATABASE_URL: process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/etims2027',
-  DATABASE_PATH: path.resolve(process.cwd(), process.env.DATABASE_PATH || './data/etims2027.db'),
+  DATABASE_URL: (() => {
+    const url = process.env.DATABASE_URL;
+    if (!url) {
+      throw new Error('[Database Error] DATABASE_URL environment variable is required to connect to PostgreSQL (Neon). Please check your .env configuration.');
+    }
+    return url;
+  })(),
   UPLOAD_DIR: process.env.VERCEL
     ? path.resolve('/tmp', 'uploads', 'manuscripts')
     : path.resolve(process.cwd(), process.env.UPLOAD_DIR || './uploads/manuscripts'),

@@ -22,7 +22,7 @@ export const AdminHeader: React.FC = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1.25rem' }}>
         <div>
           <span className="badge-pill badge-purple" style={{ marginBottom: '0.5rem' }}>
-            Enterprise Role-Based CMS (SQLite + Gmail SMTP)
+            Enterprise Role-Based CMS (PostgreSQL / Neon + Gmail SMTP)
           </span>
           <h1 style={{ color: 'var(--navy-900)', fontSize: 'clamp(1.75rem, 3.5vw, 2.25rem)', margin: 0 }}>
             Staff Admin Dashboard

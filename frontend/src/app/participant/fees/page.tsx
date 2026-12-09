@@ -1,0 +1,674 @@
+'use client';
+
+import React, { useState, useEffect, useRef } from 'react';
+import QRCode from 'qrcode';
+import { QRCodeSVG } from 'qrcode.react';
+import { DelegateGate } from '@/components/delegate/DelegateGate';
+import { useDelegateAuth } from '@/context/DelegateAuthProvider';
+import { PaymentService } from '@/services/payment.service';
+import { resolveFeeCategory, getFeeDetailsByCategoryCode } from '@/utils/feeCategory';
+import { createQrPassPayload } from '@/utils/qrPayload';
+import { calculateFee } from '@/utils/feeCalc';
+import { BROCHURE_DATA } from '@/data/brochureData';
+import {
+  CreditCard, QrCode, CheckCircle2, ShieldCheck, Printer,
+  ArrowRight, Smartphone, Building, RefreshCw, AlertCircle, Clock
+} from 'lucide-react';
+import Link from 'next/link';
+
+export default function DelegateFeesPage() {
+  return (
+    <DelegateGate>
+      <DelegateFeesContent />
+    </DelegateGate>
+  );
+}
+
+function DelegateFeesContent() {
+  const { session, profile } = useDelegateAuth();
+  const [activeReg, setActiveReg] = useState(session ? PaymentService.getByDelegateId(session.delegateId) : undefined);
+
+  // Read shared theme state
+  const [passTheme, setPassTheme] = useState<'navy' | 'crest' | 'minimal'>(() => {
+    if (typeof window !== 'undefined') {
+      return (localStorage.getItem('etims_pass_theme') as any) || 'navy';
+    }
+    return 'navy';
+  });
+
+  useEffect(() => {
+    const handleStorage = () => {
+      const stored = localStorage.getItem('etims_pass_theme') as any;
+      if (stored) setPassTheme(stored);
+    };
+    window.addEventListener('storage', handleStorage);
+    // Also poll/check on mount & focus
+    const interval = setInterval(() => {
+      const stored = localStorage.getItem('etims_pass_theme') as any;
+      if (stored && stored !== passTheme) setPassTheme(stored);
+    }, 500);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      clearInterval(interval);
+    };
+  }, [passTheme]);
+  const [bankDetails, setBankDetails] = useState({
+    name: 'State Bank of India (NSIT Bihta Conference A/C)',
+    acc: '39820100012345',
+    ifsc: 'SBIN0015123',
+    upi: 'nsit.etims2027@sbi'
+  });
+  const [qrCodeUrl, setQrCodeUrl] = useState('');
+
+  const [screenshotUrl, setScreenshotUrl] = useState<string | null>(null);
+  const [utrNumber, setUtrNumber] = useState('');
+  const [selectedPayMethod, setSelectedPayMethod] = useState<'qr' | 'bank' | 'upi' | 'rtgs' | 'neft'>('qr');
+  const [utrVerified, setUtrVerified] = useState(false);
+  const [utrError, setUtrError] = useState('');
+
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  // QR Code canvas reference
+  const qrCanvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const bName = localStorage.getItem('etims_bank_name');
+    const bAcc = localStorage.getItem('etims_bank_acc');
+    const bIfsc = localStorage.getItem('etims_bank_ifsc');
+    const bUpi = localStorage.getItem('etims_bank_upi');
+    const bQr = localStorage.getItem('etims_bank_qr');
+    if (bName || bAcc || bIfsc || bUpi) {
+      setBankDetails({
+        name: bName || bankDetails.name,
+        acc: bAcc || bankDetails.acc,
+        ifsc: bIfsc || bankDetails.ifsc,
+        upi: bUpi || bankDetails.upi
+      });
+    }
+    if (bQr) setQrCodeUrl(bQr);
+  }, []);
+
+  // Determine applicable fee category
+  const feeResolution = resolveFeeCategory(
+    profile?.delegateType || 'student',
+    profile?.studentDetails?.programmeLevel,
+    profile?.roleAtConference
+  );
+
+  const feeItem = getFeeDetailsByCategoryCode(feeResolution.categoryCode);
+  const feeCalc = calculateFee(feeItem);
+
+  // Render QR code when pass is verified with theme matching pass view
+  useEffect(() => {
+    if (activeReg?.paymentStatus === 'VERIFIED' && qrCanvasRef.current) {
+      const payload = createQrPassPayload(activeReg.id, passTheme, 'v1');
+      QRCode.toCanvas(qrCanvasRef.current, payload, {
+        width: 180,
+        margin: 2,
+        color: {
+          dark: passTheme === 'navy' ? '#0B1F3A' : passTheme === 'crest' ? '#1E293B' : '#0F172A',
+          light: '#FFFFFF'
+        }
+      });
+    }
+  }, [activeReg, passTheme]);
+
+  const handleStartPayment = () => {
+    if (!activeReg) {
+      const initiated = PaymentService.initiateRegistration(
+        session!.delegateId,
+        profile?.fullName || 'Delegate',
+        session!.email,
+        session!.mobile,
+        profile?.delegateType || 'student',
+        profile?.institution || 'NSIT Bihta',
+        feeCalc.categoryCode,
+        feeCalc.categoryLabel,
+        feeCalc.slab,
+        feeCalc.amountInr
+      );
+      setActiveReg(initiated);
+    }
+    setShowPaymentModal(true);
+  };
+
+  const handleVerifyUtr = () => {
+    setUtrError('');
+    const clean = utrNumber.trim();
+    if (!clean) {
+      setUtrError('Please enter a UTR or Transaction Reference Number.');
+      setUtrVerified(false);
+      return;
+    }
+    if (clean.length < 6 || clean.length > 30) {
+      setUtrError('Invalid UTR length. Reference number must be between 6 and 30 characters.');
+      setUtrVerified(false);
+      return;
+    }
+    if (!/^[a-zA-Z0-9\-_/]+$/.test(clean)) {
+      setUtrError('UTR contains invalid symbols. Use alphanumeric and slashes only.');
+      setUtrVerified(false);
+      return;
+    }
+    setUtrVerified(true);
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  return (
+    <div style={{ padding: '3.5rem 1rem 5rem 1rem', backgroundColor: 'var(--bg)' }}>
+      <div className="container-custom" style={{ maxWidth: '820px' }}>
+        
+        {/* Header Block */}
+        <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
+          <div className="badge-pill">Direct Bank Transfer & QR Pass</div>
+          <h1 style={{ color: 'var(--navy-900)', fontSize: 'clamp(1.75rem, 3.5vw, 2.25rem)', marginBottom: '0.35rem' }}>
+            Registration Fee & QR Verification
+          </h1>
+          <p style={{ color: 'var(--muted)', fontSize: '0.875rem', margin: 0 }}>
+            Scan the official NSIT QR code, transfer registration fees, and upload your payment proof screenshot for verification.
+          </p>
+        </div>
+
+        {/* State A: Payment Verified -> Printable Pass & QR Pass */}
+        {activeReg && activeReg.paymentStatus === 'VERIFIED' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+            
+            {/* Success Banner */}
+            <div style={{ backgroundColor: 'var(--green-50)', border: '1px solid var(--green-200)', borderRadius: 'var(--radius-lg)', padding: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <CheckCircle2 size={28} style={{ color: 'var(--green-600)' }} />
+                <div>
+                  <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--green-800)', margin: 0 }}>
+                    Payment Verified & Delegate Pass Issued
+                  </h3>
+                  <span style={{ fontSize: '0.8125rem', color: 'var(--green-700)' }}>
+                    Receipt: {activeReg.receiptNumber} • Verified on {activeReg.paidAt && new Date(activeReg.paidAt.startsWith('20') ? activeReg.paidAt : Number(activeReg.paidAt)).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="btn-secondary"
+                style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem' }}
+              >
+                <Printer size={15} />
+                <span>Print Pass & Receipt</span>
+              </button>
+            </div>
+
+            {/* Official QR Delegate Pass Card */}
+            <div
+              id="printable-delegate-pass"
+              className="card-academic"
+              style={{
+                padding: '2.5rem',
+                border: passTheme === 'navy' ? '2px solid #0B1F3A' : passTheme === 'crest' ? '2px solid #1E293B' : '2px solid #CBD5E1',
+                background: passTheme === 'navy' 
+                  ? 'linear-gradient(180deg, #FFFFFF 0%, #F0F4F8 100%)' 
+                  : passTheme === 'crest' 
+                  ? 'linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 100%)' 
+                  : '#FFFFFF',
+                boxShadow: 'var(--shadow-lg)'
+              }}
+            >
+              {/* Card Header */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid var(--navy-900)', paddingBottom: '1rem', marginBottom: '1.5rem' }}>
+                <div>
+                  <span style={{ fontFamily: 'var(--font-heading)', fontSize: '1.25rem', fontWeight: 800, color: 'var(--navy-900)' }}>
+                    ETIMS 2027 <span style={{ color: 'var(--blue-600)' }}>VERIFIED DELEGATE PASS</span>
+                  </span>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)', fontWeight: 600 }}>
+                    1st National Conference on Emerging Technologies, Innovation and Multidisciplinary Studies
+                  </div>
+                  <div style={{ fontSize: '0.6875rem', color: 'var(--muted)' }}>
+                    Notice Ref: NSIT/DO/NOT/128/26
+                  </div>
+                </div>
+
+                <div style={{ textAlign: 'right' }}>
+                  <span className="mono-track-pill" style={{ fontSize: '0.8125rem' }}>
+                    {activeReg.id}
+                  </span>
+                  <div style={{ fontSize: '0.6875rem', color: 'var(--amber-600)', fontWeight: 700, marginTop: '0.2rem' }}>
+                    PHYSICAL MODE • 23–24 July 2027
+                  </div>
+                </div>
+              </div>
+
+              {/* Body: QR Code + Delegate Info */}
+              <div className="row align-items-center gy-4">
+                <div className="col-sm-5 text-center">
+                  <div style={{ display: 'inline-block', padding: '0.75rem', backgroundColor: '#FFFFFF', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-sm)' }}>
+                    <canvas ref={qrCanvasRef} style={{ display: 'block' }} />
+                  </div>
+                  <div style={{ fontSize: '0.6875rem', color: 'var(--muted)', marginTop: '0.5rem', fontFamily: 'var(--font-mono)' }}>
+                    Pass Code: {activeReg.id}
+                  </div>
+                </div>
+
+                <div className="col-sm-7">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.875rem' }}>
+                    <div>
+                      <span style={{ color: 'var(--muted)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Delegate Name</span>
+                      <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--navy-900)' }}>
+                        {activeReg.delegateName}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span style={{ color: 'var(--muted)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Email & Mobile</span>
+                      <div style={{ fontWeight: 600, color: 'var(--text)' }}>
+                        {activeReg.delegateEmail} • {activeReg.delegateMobile}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span style={{ color: 'var(--muted)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Category & Institution</span>
+                      <div style={{ fontWeight: 700, color: 'var(--blue-600)' }}>
+                        {activeReg.categoryLabel} — {activeReg.institution}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '1.5rem', borderTop: '1px solid var(--border)', paddingTop: '0.75rem' }}>
+                      <div>
+                        <span style={{ color: 'var(--muted)', fontSize: '0.75rem' }}>Venue:</span>
+                        <div style={{ fontWeight: 700, color: 'var(--navy-900)', fontSize: '0.8125rem' }}>
+                          NSIT, Bihta, Patna – 801106
+                        </div>
+                      </div>
+
+                      <div>
+                        <span style={{ color: 'var(--muted)', fontSize: '0.75rem' }}>Pass Status:</span>
+                        <div style={{ fontWeight: 800, color: 'var(--green-700)' }}>
+                          ISSUED & VERIFIED
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Pass Footer */}
+              <div style={{ borderTop: '1px solid var(--border)', marginTop: '1.5rem', paddingTop: '1rem', fontSize: '0.75rem', color: 'var(--muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>Netaji Subhas Institute of Technology (NSIT)</span>
+                <span>Includes Kit, Sessions, Meals & Certificate</span>
+              </div>
+            </div>
+
+            <div style={{ textAlign: 'center' }}>
+              <Link href="/delegate" className="btn-secondary">
+                <span>Return to Dashboard</span>
+              </Link>
+            </div>
+          </div>
+        ) : activeReg && activeReg.paymentStatus === 'PENDING_VERIFICATION' ? (
+          /* State B: Payment Under Verification / Pending Receipt */
+          <div className="card-academic" style={{ padding: '3rem 2rem', textAlign: 'center', backgroundColor: 'var(--amber-50)', borderColor: 'var(--amber-200)' }}>
+            <div className="icon-tile" style={{ backgroundColor: '#FEF3C7', color: '#D97706', margin: '0 auto 1.5rem auto', width: '64px', height: '64px', borderRadius: '50%' }}>
+              <Clock size={32} />
+            </div>
+            <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#92400E', marginBottom: '0.75rem' }}>
+              Payment Under Admin Verification
+            </h2>
+            <p style={{ fontSize: '0.9375rem', color: '#78350F', maxWidth: '600px', margin: '0 auto 1.5rem auto', lineHeight: 1.6 }}>
+              Your payment proof / transaction reference (<strong>{activeReg.transactionId}</strong>) has been successfully submitted and is currently queued for manual reconciliation by the ETIMS 2027 finance team.
+            </p>
+            <div style={{ backgroundColor: 'var(--surface)', padding: '1.25rem', borderRadius: 'var(--radius-md)', maxWidth: '400px', margin: '0 auto 1.5rem auto', textAlign: 'left', fontSize: '0.875rem' }}>
+              <div><strong>Registration ID:</strong> {activeReg.id}</div>
+              <div><strong>Amount:</strong> ₹{activeReg.amountInr}</div>
+              <div><strong>Payment Mode:</strong> {activeReg.paymentMethod?.toUpperCase()}</div>
+              <div><strong>Status:</strong> Pending Approval</div>
+            </div>
+            <p style={{ fontSize: '0.8125rem', color: 'var(--muted)', marginBottom: '1.5rem' }}>
+              Once approved, your official Delegate Pass and QR code will be generated and unlocked here automatically.
+            </p>
+            <Link href="/delegate" className="btn-primary" style={{ display: 'inline-block', textDecoration: 'none' }}>
+              Return to Dashboard
+            </Link>
+          </div>
+        ) : (
+          /* State B: Payment Pending -> Fee Card & Mock PhonePe Checkout */
+          <div className="row g-4">
+            <div className="col-lg-6">
+              <div className="card-academic" style={{ height: '100%', padding: '2.25rem' }}>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '1.25rem' }}>
+                  Auto-Resolved Fee Category
+                </h3>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', fontSize: '0.875rem', marginBottom: '1.5rem' }}>
+                  <div>
+                    <span style={{ color: 'var(--muted)' }}>Delegate Profile Type:</span>
+                    <div style={{ fontWeight: 700, color: 'var(--navy-900)', textTransform: 'capitalize' }}>
+                      {profile?.delegateType} ({profile?.studentDetails?.programmeLevel?.toUpperCase() || profile?.roleAtConference})
+                    </div>
+                  </div>
+
+                  <div>
+                    <span style={{ color: 'var(--muted)' }}>Brochure Fee Category:</span>
+                    <div style={{ fontWeight: 800, color: 'var(--blue-600)', fontSize: '1.05rem' }}>
+                      {feeCalc.categoryLabel}
+                    </div>
+                  </div>
+
+                  {feeResolution.note && (
+                    <div style={{ backgroundColor: 'var(--amber-50)', color: '#92400E', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-sm)', fontSize: '0.75rem' }}>
+                      *{feeResolution.note}
+                    </div>
+                  )}
+
+                  <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
+                    <span style={{ color: 'var(--muted)' }}>Category Description:</span>
+                    <p style={{ color: 'var(--text)', fontSize: '0.8125rem', margin: '0.25rem 0 0 0', lineHeight: 1.5 }}>
+                      {feeItem.description}
+                    </p>
+                  </div>
+                </div>
+
+                <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1rem', borderRadius: 'var(--radius-md)', fontSize: '0.8125rem' }}>
+                  <strong>Note:</strong> Fee covers physical attendance, official kit, meals/refreshments for both days, and the verified certificate.
+                </div>
+              </div>
+            </div>
+
+            <div className="col-lg-6">
+              <div
+                className="card-dark"
+                style={{
+                  height: '100%',
+                  padding: '2.25rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between'
+                }}
+              >
+                <div>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--amber-500)', display: 'block', marginBottom: '0.25rem' }}>
+                    ORDER BREAKDOWN
+                  </span>
+                  <h3 style={{ fontSize: '1.35rem', color: '#FFFFFF', marginBottom: '1.25rem' }}>
+                    Conference Registration
+                  </h3>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.5rem', fontSize: '0.875rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255, 255, 255, 0.1)', paddingBottom: '0.5rem' }}>
+                      <span style={{ color: '#94A3B8' }}>Registration Window:</span>
+                      <span style={{ fontWeight: 700, color: '#FFFFFF' }}>
+                        {feeCalc.slab === 'early' ? 'Early Bird Concession' : 'Regular Rate'}
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255, 255, 255, 0.1)', paddingBottom: '0.5rem' }}>
+                      <span style={{ color: '#94A3B8' }}>Base Fee:</span>
+                      <span style={{ fontWeight: 700, color: '#FFFFFF' }}>{feeCalc.formattedAmount}</span>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255, 255, 255, 0.1)', paddingBottom: '0.5rem' }}>
+                      <span style={{ color: '#94A3B8' }}>Convenience / Processing:</span>
+                      <span style={{ fontWeight: 700, color: '#34D399' }}>₹0 (Sponsored)</span>
+                    </div>
+                  </div>
+
+                  <div style={{ backgroundColor: 'rgba(0, 0, 0, 0.3)', padding: '1.25rem', borderRadius: 'var(--radius-md)', textAlign: 'center', marginBottom: '1.5rem' }}>
+                    <span style={{ fontSize: '0.75rem', color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      Total Amount Due
+                    </span>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '2.5rem', fontWeight: 800, color: '#34D399', lineHeight: 1.1 }}>
+                      {feeCalc.formattedAmount}
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={handleStartPayment}
+                    className="btn-primary"
+                    style={{ width: '100%', padding: '0.85rem', backgroundColor: '#0B1F3A', borderColor: '#0B1F3A' }}
+                  >
+                    <Building size={18} />
+                    <span>Direct Bank Transfer & Verification</span>
+                  </button>
+                  <div style={{ textAlign: 'center', marginTop: '0.5rem', fontSize: '0.6875rem', color: '#94A3B8' }}>
+                    NEFT / RTGS / IMPS / Direct UPI QR with Payment Screenshot Verification
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Direct Bank Transfer & Screenshot Verification Modal */}
+        {showPaymentModal && (
+          <div
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: 'rgba(11, 31, 58, 0.75)',
+              backdropFilter: 'blur(4px)',
+              zIndex: 3000,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '1rem'
+            }}
+          >
+            <div
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderRadius: 'var(--radius-xl)',
+                width: '100%',
+                maxWidth: '520px',
+                padding: '2rem',
+                boxShadow: '0 20px 40px rgba(0, 0, 0, 0.3)',
+                maxHeight: '90vh',
+                overflowY: 'auto'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: '1rem', marginBottom: '1.25rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <div style={{ width: '32px', height: '32px', borderRadius: '8px', backgroundColor: 'var(--navy-900)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.85rem' }}>
+                    🏦
+                  </div>
+                  <div>
+                    <h4 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+                      Direct Bank Transfer & QR Verification
+                    </h4>
+                    <span style={{ fontSize: '0.6875rem', color: 'var(--blue-600)', fontWeight: 700 }}>
+                      Scan QR code or transfer funds, then upload payment proof
+                    </span>
+                  </div>
+                </div>
+
+                <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: 'var(--navy-900)', fontSize: '1.15rem' }}>
+                  {feeCalc.formattedAmount}
+                </div>
+              </div>
+
+              {/* Payment Method Selector ("How You Pay") */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <label className="form-label" style={{ marginBottom: '0.5rem', display: 'block' }}>
+                  Select Payment Method ("How You Pay") *
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.35rem' }}>
+                  {[
+                    { id: 'qr', label: 'QR Code' },
+                    { id: 'bank', label: 'Bank Transfer' },
+                    { id: 'upi', label: 'UPI Transfer' },
+                    { id: 'rtgs', label: 'RTGS' },
+                    { id: 'neft', label: 'NEFT' }
+                  ].map(m => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setSelectedPayMethod(m.id as any)}
+                      style={{
+                        padding: '0.4rem 0.2rem',
+                        borderRadius: 'var(--radius-sm)',
+                        fontSize: '0.72rem',
+                        fontWeight: 750,
+                        border: selectedPayMethod === m.id ? '2px solid var(--blue-600)' : '1px solid var(--border)',
+                        backgroundColor: selectedPayMethod === m.id ? 'var(--blue-50)' : 'var(--surface)',
+                        color: selectedPayMethod === m.id ? 'var(--blue-800)' : 'var(--muted)',
+                        cursor: 'pointer',
+                        textAlign: 'center'
+                      }}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Context helper based on method */}
+              <div style={{ backgroundColor: 'var(--surface-alt)', padding: '0.85rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1.25rem', fontSize: '0.775rem', color: 'var(--navy-900)' }}>
+                {selectedPayMethod === 'qr' || selectedPayMethod === 'upi' ? (
+                  <span>📱 <strong>UPI / QR Mode:</strong> Scan QR code or pay to UPI ID <code style={{ color: 'var(--blue-700)', fontWeight: 700 }}>{bankDetails.upi}</code></span>
+                ) : (
+                  <span>🏦 <strong>Bank / NEFT / RTGS Mode:</strong> Transfer to Acc No <code style={{ color: 'var(--blue-700)', fontWeight: 700 }}>{bankDetails.acc}</code>, IFSC <code style={{ color: 'var(--blue-700)', fontWeight: 700 }}>{bankDetails.ifsc}</code></span>
+                )}
+              </div>
+
+              {/* QR Code display */}
+              {(selectedPayMethod === 'qr' || selectedPayMethod === 'upi') && (
+                <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
+                  <div style={{ display: 'inline-block', padding: '0.75rem', backgroundColor: '#FFFFFF', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
+                    {qrCodeUrl ? (
+                      <img src={qrCodeUrl} alt="Conference QR Code" style={{ width: '140px', height: '140px', objectFit: 'contain' }} />
+                    ) : (
+                      <QRCodeSVG
+                        value={`upi://pay?pa=${bankDetails.upi}&pn=ETIMS27%20NSIT%20Bihta&am=${feeCalc.amountInr}&cu=INR`}
+                        size={140}
+                        level="H"
+                        includeMargin={true}
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div style={{ backgroundColor: 'var(--surface-alt)', padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', marginBottom: '1.25rem', fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                <div><strong>Bank Name:</strong> {bankDetails.name}</div>
+                <div><strong>Account No:</strong> <code style={{ fontWeight: 700, color: 'var(--blue-600)' }}>{bankDetails.acc}</code></div>
+                <div><strong>IFSC Code:</strong> <code style={{ fontWeight: 700, color: 'var(--blue-600)' }}>{bankDetails.ifsc}</code></div>
+                <div><strong>UPI ID:</strong> <code style={{ fontWeight: 700, color: 'var(--blue-600)' }}>{bankDetails.upi}</code></div>
+              </div>
+
+              {/* UTR Input & Verification Step */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <label className="form-label" htmlFor="utr-input">UTR / Transaction Reference Number *</label>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <input
+                    id="utr-input"
+                    type="text"
+                    required
+                    placeholder="e.g. UPI/239482019485 or UTR12345678"
+                    value={utrNumber}
+                    onChange={e => {
+                      setUtrNumber(e.target.value);
+                      setUtrVerified(false);
+                      setUtrError('');
+                    }}
+                    className="form-control-custom"
+                    style={{ flex: 1, fontFamily: 'var(--font-mono)' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleVerifyUtr}
+                    className="btn-secondary"
+                    style={{ padding: '0.5rem 1rem', fontSize: '0.8125rem', fontWeight: 750 }}
+                  >
+                    Verify UTR
+                  </button>
+                </div>
+
+                {utrError && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.3rem' }}>{utrError}</div>}
+                {utrVerified && <div style={{ color: 'var(--green-700)', fontSize: '0.75rem', marginTop: '0.3rem', fontWeight: 700 }}>✅ UTR Format Verified — Ready to Submit</div>}
+              </div>
+
+              <div style={{ marginBottom: '1.5rem' }}>
+                <label className="form-label" htmlFor="screenshot-input">Payment Screenshot Proof (.png, .jpg) *</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                  {screenshotUrl && (
+                    <div style={{ width: '50px', height: '50px', borderRadius: '6px', overflow: 'hidden', border: '1px solid var(--border)' }}>
+                      <img src={screenshotUrl} alt="Screenshot Proof" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    </div>
+                  )}
+                  <input
+                    id="screenshot-input"
+                    type="file"
+                    accept="image/*"
+                    onChange={e => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        const reader = new FileReader();
+                        reader.onload = ev => {
+                          if (ev.target?.result) setScreenshotUrl(ev.target.result as string);
+                        };
+                        reader.readAsDataURL(file);
+                      }
+                    }}
+                    className="form-control-custom"
+                    style={{ padding: '0.35rem', fontSize: '0.8rem', flex: 1 }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '0.75rem' }}>
+                <button
+                  type="button"
+                  disabled={isProcessing}
+                  onClick={() => setShowPaymentModal(false)}
+                  className="btn-secondary"
+                  style={{ flex: 1 }}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isProcessing || !utrVerified || !screenshotUrl}
+                  onClick={() => {
+                    if (!utrVerified) {
+                      alert('Please click "Verify UTR" and ensure your reference number is validated before submitting.');
+                      return;
+                    }
+                    if (!screenshotUrl) {
+                      alert('Please upload your payment screenshot proof before submitting.');
+                      return;
+                    }
+
+                    setIsProcessing(true);
+                    setTimeout(() => {
+                      const completed = PaymentService.completeBankTransferPayment(
+                        activeReg!.id,
+                        utrNumber.trim(),
+                        screenshotUrl || undefined
+                      );
+                      setActiveReg(completed || undefined);
+                      setIsProcessing(false);
+                      setShowPaymentModal(false);
+                    }, 1200);
+                  }}
+                  className="btn-primary"
+                  style={{ flex: 1.5, backgroundColor: 'var(--navy-900)', borderColor: 'var(--navy-900)' }}
+                >
+                  {isProcessing ? 'Submitting Proof...' : 'Submit Payment Proof'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}

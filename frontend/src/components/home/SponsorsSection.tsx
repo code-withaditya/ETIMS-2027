@@ -16,10 +16,14 @@ export interface SponsorItem {
 export const STORAGE_KEY_SPONSORS = 'etims.sponsorsList';
 
 export const DEFAULT_SPONSORS: SponsorItem[] = [
-  { id: 'sp-1', name: 'IEEE Bihar Subsection', tier: 'Title Sponsor', logoUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&auto=format&fit=crop&q=80', websiteUrl: 'https://ieee.org', displayOrder: 1, isActive: true },
-  { id: 'sp-2', name: 'Springer Nature', tier: 'Gold Sponsor', logoUrl: 'https://images.unsplash.com/photo-1599305445671-ac291c95aaa9?w=200&auto=format&fit=crop&q=80', websiteUrl: 'https://springer.com', displayOrder: 2, isActive: true },
-  { id: 'sp-3', name: 'Elsevier Publications', tier: 'Gold Sponsor', logoUrl: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=200&auto=format&fit=crop&q=80', websiteUrl: 'https://elsevier.com', displayOrder: 3, isActive: true },
-  { id: 'sp-4', name: 'TechCorp India', tier: 'Silver Sponsor', logoUrl: 'https://images.unsplash.com/photo-1572044162444-ad60f128bdea?w=200&auto=format&fit=crop&q=80', websiteUrl: 'https://example.com', displayOrder: 4, isActive: true },
+  { id: 'sp-1', name: 'Netaji Subhas Institute of Technology (NSIT)', tier: 'Host & Principal Organizer', logoUrl: '/college-logo.png', websiteUrl: 'https://nsit.ac.in', displayOrder: 1, isActive: true },
+  { id: 'sp-2', name: 'Bihar Engineering University (BEU)', tier: 'Affiliating University', logoUrl: '', websiteUrl: 'https://beu-bih.ac.in', displayOrder: 2, isActive: true },
+  { id: 'sp-3', name: 'SBTE & AKU Partners', tier: 'Academic Collaborator', logoUrl: '', websiteUrl: '', displayOrder: 3, isActive: true },
+  { id: 'sp-4', name: 'Industry Research & R&D Cell', tier: 'Sponsorship Slot', logoUrl: '', websiteUrl: '', displayOrder: 4, isActive: true },
+  { id: 'sp-5', name: 'IEEE Bihar Subsection', tier: 'Title Sponsor', logoUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&auto=format&fit=crop&q=80', websiteUrl: 'https://ieee.org', displayOrder: 5, isActive: true },
+  { id: 'sp-6', name: 'Springer Nature', tier: 'Gold Sponsor', logoUrl: 'https://images.unsplash.com/photo-1599305445671-ac291c95aaa9?w=200&auto=format&fit=crop&q=80', websiteUrl: 'https://springer.com', displayOrder: 6, isActive: true },
+  { id: 'sp-7', name: 'Elsevier Publications', tier: 'Gold Sponsor', logoUrl: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=200&auto=format&fit=crop&q=80', websiteUrl: 'https://elsevier.com', displayOrder: 7, isActive: true },
+  { id: 'sp-8', name: 'TechCorp India', tier: 'Silver Sponsor', logoUrl: 'https://images.unsplash.com/photo-1572044162444-ad60f128bdea?w=200&auto=format&fit=crop&q=80', websiteUrl: 'https://example.com', displayOrder: 8, isActive: true },
 ];
 
 export const SponsorsService = {

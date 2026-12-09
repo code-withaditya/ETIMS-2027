@@ -11,7 +11,7 @@ export const DelegateGate: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
-      router.push(`/delegate/login?redirect=${encodeURIComponent(pathname)}`);
+      router.push(`/participant/login?redirect=${encodeURIComponent(pathname)}`);
     }
   }, [isAuthenticated, isLoading, router, pathname]);
 

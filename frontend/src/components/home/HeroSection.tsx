@@ -62,7 +62,7 @@ export const HeroSection: React.FC = () => {
         {/* Three Primary CTAs */}
         <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
           <Link
-            href="/delegate/submit-paper"
+            href="/participant/submit-paper"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -83,7 +83,7 @@ export const HeroSection: React.FC = () => {
           </Link>
 
           <Link
-            href="/delegate/signup"
+            href="/participant/signup"
             style={{
               display: 'inline-flex',
               alignItems: 'center',

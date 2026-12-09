@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { MapPin, Mail, Phone, Send, CheckCircle2, Building, Info } from 'lucide-react';
+import Link from 'next/link';
+import { Mail, Phone, MapPin, Send, CheckCircle2, User, Building } from 'lucide-react';
 import { BROCHURE_DATA } from '@/data/brochureData';
-import { VenueMap } from '@/components/venue/VenueMap';
 
 export default function ContactPage() {
   const { contact, conference } = BROCHURE_DATA;
@@ -11,7 +11,7 @@ export default function ContactPage() {
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
-    category: 'Paper Submission Query',
+    category: 'General Conference Inquiry',
     message: ''
   });
 
@@ -19,133 +19,180 @@ export default function ContactPage() {
     e.preventDefault();
     if (!formData.fullName || !formData.email || !formData.message) return;
     setFormSubmitted(true);
-    setFormData({ fullName: '', email: '', category: 'Paper Submission Query', message: '' });
+    setFormData({ fullName: '', email: '', category: 'General Conference Inquiry', message: '' });
   };
 
   return (
-    <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg)' }}>
+    <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg, #F8FAFC)' }}>
       <div className="container-custom">
-        {/* Header Block */}
-        <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
-          <div className="badge-pill">Venue & Enquiries</div>
-          <h1 style={{ color: 'var(--navy-900)', marginBottom: '0.75rem' }}>
-            Venue & Convenor Contact
+        
+        {/* Hero Header Card */}
+        <div style={{ 
+          background: 'var(--surface, #FFFFFF)', 
+          border: '1px solid var(--border, #E2E8F0)', 
+          borderRadius: '24px', 
+          padding: '3rem 2.5rem', 
+          marginBottom: '3.5rem', 
+          textAlign: 'center', 
+          boxShadow: '0 4px 25px rgba(0,0,0,0.03)' 
+        }}>
+          <div style={{ 
+            display: 'inline-block',
+            background: 'var(--surface-alt, #F1F5F9)', 
+            color: 'var(--navy-900, #0B1F3A)', 
+            border: '1px solid var(--border, #E2E8F0)', 
+            padding: '0.25rem 1rem', 
+            borderRadius: '50px', 
+            fontSize: '0.8rem', 
+            fontWeight: 700, 
+            fontFamily: '"Plus Jakarta Sans", sans-serif',
+            marginBottom: '0.75rem',
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em'
+          }}>
+            CONFERENCE SECRETARIAT
+          </div>
+          
+          <h1 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: 'clamp(2.5rem, 4vw, 3.5rem)', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
+            Contact & Enquiries
           </h1>
-          <p style={{ color: 'var(--muted)', fontSize: '1.05rem', maxWidth: '750px', margin: '0 auto' }}>
-            Reach out to conference convenors or plan your in-person visit to NSIT Bihta, Patna.
+          
+          <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.2rem', color: 'var(--muted, #475569)', maxWidth: '850px', margin: '0 auto', fontStyle: 'italic', lineHeight: 1.5 }}>
+            Have questions regarding paper submissions, tracks, registration categories, or venue logistics? The ETIMS 2027 secretariat is here to assist.
           </p>
         </div>
 
-        <div className="row g-4 mb-5">
-          {/* Left: Venue Information Card */}
-          <div className="col-lg-5">
-            <div className="card-academic" style={{ height: '100%', padding: '2.25rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '1.5rem' }}>
-                <div className="icon-tile icon-tile-blue">
-                  <Building size={20} />
+        {/* Two-Column Layout */}
+        <div className="row g-4">
+          
+          {/* Left Column: Convenor Secretariat + Student Volunteer Helpdesk */}
+          <div className="col-lg-6">
+            <div style={{ background: 'var(--surface, #FFFFFF)', border: '1px solid var(--border, #E2E8F0)', borderRadius: '18px', padding: '2.25rem', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
+                  <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'rgba(245, 158, 11, 0.15)', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <User size={20} />
+                  </div>
+                  <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.4rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', margin: 0 }}>
+                    Convenor Secretariat
+                  </h3>
                 </div>
-                <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
-                  Venue Information
-                </h2>
-              </div>
 
-              {/* Institution mini card with pin */}
-              <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1.25rem', borderRadius: 'var(--radius-md)', marginBottom: '1.5rem' }}>
-                <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start' }}>
-                  <MapPin size={20} style={{ color: 'var(--amber-500)', marginTop: '0.2rem', flexShrink: 0 }} />
-                  <div>
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--navy-900)', margin: '0 0 0.25rem 0' }}>
-                      {conference.venueName}
-                    </h3>
-                    <p style={{ fontSize: '0.85rem', color: 'var(--muted)', margin: 0, lineHeight: 1.5 }}>
-                      {conference.venueAddress}
-                    </p>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--amber-600)', fontWeight: 600, display: 'inline-block', marginTop: '0.35rem' }}>
-                      {conference.venueDistance}
+                <div style={{ marginBottom: '1.75rem' }}>
+                  <h4 style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '1.25rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.2rem' }}>
+                    Dr. Atif Hussain
+                  </h4>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#D97706', textTransform: 'uppercase', marginBottom: '0.3rem', fontFamily: '"Plus Jakarta Sans", sans-serif', letterSpacing: '0.04em' }}>
+                    Conference Convenor
+                  </div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--muted, #475569)', fontFamily: '"Newsreader", Georgia, serif', marginBottom: '0.1rem' }}>
+                    Assistant Professor, Department of Civil Engineering
+                  </div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--navy-900, #0B1F3A)', fontFamily: '"Plus Jakarta Sans", sans-serif', fontWeight: 600 }}>
+                    Netaji Subhas Institute of Technology (NSIT)
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', fontFamily: '"Plus Jakarta Sans", sans-serif', fontSize: '0.9rem', marginBottom: '2rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(37, 99, 235, 0.12)', color: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <Mail size={16} />
+                    </div>
+                    <a href={`mailto:${contact.email}`} style={{ color: '#2563EB', fontWeight: 700, textDecoration: 'none' }}>
+                      {contact.email}
+                    </a>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(5, 150, 105, 0.12)', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <Phone size={16} />
+                    </div>
+                    <a href={`tel:${contact.phone.replace(/\s+/g, '')}`} className="tabular-nums" style={{ color: 'var(--navy-900, #0B1F3A)', fontWeight: 700, textDecoration: 'none' }}>
+                      {contact.phone}
+                    </a>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
+                    <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', color: '#DC2626', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '0.1rem' }}>
+                      <MapPin size={16} />
+                    </div>
+                    <span style={{ color: 'var(--muted, #475569)', fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.95rem', lineHeight: 1.5 }}>
+                      NSIT Campus, Amhara, Bihta, Patna – 801106, Bihar, India
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Accommodation & Travel Note */}
-              <div style={{ backgroundColor: 'var(--amber-50)', border: '1px solid var(--amber-100)', padding: '1.25rem', borderRadius: 'var(--radius-md)', marginBottom: '1.75rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#92400E', fontWeight: 700, fontSize: '0.875rem', marginBottom: '0.35rem' }}>
-                  <Info size={16} />
-                  <span>Accommodation & Travel Note</span>
+              {/* Nested Tinted Callout Box: Student Volunteer Helpdesk */}
+              <div style={{ background: 'var(--surface-alt, #F8FAFC)', border: '1px solid var(--border, #E2E8F0)', borderRadius: '14px', padding: '1.25rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                  <h5 style={{ fontFamily: '"Plus Jakarta Sans", sans-serif', fontSize: '0.875rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', margin: 0 }}>
+                    Student Volunteer Helpdesk
+                  </h5>
+                  <Link href="/volunteers/register" style={{ fontSize: '0.75rem', fontWeight: 800, color: '#D97706', textDecoration: 'none', fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
+                    Register as Volunteer →
+                  </Link>
                 </div>
-                <p style={{ fontSize: '0.8125rem', color: '#78350F', margin: 0, lineHeight: 1.5 }}>
-                  {conference.accommodationNote}
+                <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.875rem', color: 'var(--muted, #475569)', margin: 0, lineHeight: 1.5 }}>
+                  During the conference days, dedicated student volunteer teams will manage the hospitality desk, registration counter, and transport guidance.
                 </p>
               </div>
 
-              {/* Convenor Contact Details */}
-              <div>
-                <h3 style={{ fontSize: '0.9375rem', fontWeight: 700, color: 'var(--navy-900)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.85rem' }}>
-                  Convenor Details
-                </h3>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.875rem' }}>
-                  <div>
-                    <strong style={{ color: 'var(--navy-900)' }}>{contact.convenor}</strong>
-                    <div style={{ color: 'var(--muted)', fontSize: '0.8125rem' }}>{contact.convenorDesignation}</div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Mail size={16} style={{ color: 'var(--blue-600)', flexShrink: 0 }} />
-                    <a href={`mailto:${contact.email}`} style={{ color: 'var(--blue-600)', fontWeight: 600, textDecoration: 'none' }}>
-                      {contact.email}
-                    </a>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Phone size={16} style={{ color: 'var(--blue-600)', flexShrink: 0 }} />
-                    <a href={`tel:${contact.phone.replace(/\s+/g, '')}`} style={{ color: 'var(--blue-600)', fontWeight: 600, textDecoration: 'none' }}>
-                      {contact.phone}
-                    </a>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
 
-          {/* Right: Send an Enquiry Form */}
-          <div className="col-lg-7">
-            <div className="card-academic" style={{ height: '100%', padding: '2.25rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '1.5rem' }}>
-                <div className="icon-tile icon-tile-green">
+          {/* Right Column: Send an Official Enquiry Form */}
+          <div className="col-lg-6">
+            <div style={{ background: 'var(--surface, #FFFFFF)', border: '1px solid var(--border, #E2E8F0)', borderRadius: '18px', padding: '2.25rem', height: '100%', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
+                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'rgba(37, 99, 235, 0.12)', color: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Send size={20} />
                 </div>
-                <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
-                  Send an Enquiry
-                </h2>
+                <div>
+                  <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.4rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', margin: 0 }}>
+                    Send an Official Enquiry
+                  </h3>
+                  <div style={{ fontSize: '0.825rem', color: 'var(--muted, #475569)', fontFamily: '"Newsreader", Georgia, serif' }}>
+                    Fill out this form and the conference organizing team will reply to your registered email address.
+                  </div>
+                </div>
               </div>
 
               {formSubmitted ? (
                 <div style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>
-                  <div style={{ width: '60px', height: '60px', borderRadius: '50%', backgroundColor: 'var(--green-50)', color: 'var(--green-600)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem auto' }}>
+                  <div style={{ width: '60px', height: '60px', borderRadius: '50%', backgroundColor: 'rgba(22, 163, 74, 0.1)', color: '#16A34A', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem auto' }}>
                     <CheckCircle2 size={32} />
                   </div>
-                  <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '0.5rem' }}>
+                  <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.4rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)', marginBottom: '0.5rem' }}>
                     Enquiry Submitted Successfully
                   </h3>
-                  <p style={{ fontSize: '0.9375rem', color: 'var(--muted)', maxWidth: '420px', margin: '0 auto 1.5rem auto' }}>
+                  <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.95rem', color: 'var(--muted, #475569)', maxWidth: '420px', margin: '0 auto 1.5rem auto' }}>
                     Thank you for reaching out. The conference convenor team will review your enquiry and respond to your email.
                   </p>
                   <button
                     type="button"
                     onClick={() => setFormSubmitted(false)}
-                    className="btn-secondary"
-                    style={{ fontSize: '0.875rem' }}
+                    style={{
+                      background: 'var(--surface-alt, #F1F5F9)',
+                      color: 'var(--navy-900, #0B1F3A)',
+                      border: '1px solid var(--border, #E2E8F0)',
+                      padding: '0.6rem 1.5rem',
+                      borderRadius: '50px',
+                      fontWeight: 700,
+                      fontSize: '0.85rem',
+                      cursor: 'pointer',
+                      fontFamily: '"Plus Jakarta Sans", sans-serif'
+                    }}
                   >
                     Send another query
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
                   <div className="row g-3">
                     <div className="col-md-6">
-                      <label className="form-label" htmlFor="contact-name">
-                        Full Name <span style={{ color: 'var(--red-600)' }}>*</span>
+                      <label className="form-label" htmlFor="contact-name" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                        FULL NAME <span style={{ color: '#DC2626' }}>*</span>
                       </label>
                       <input
                         id="contact-name"
@@ -153,14 +200,15 @@ export default function ContactPage() {
                         required
                         value={formData.fullName}
                         onChange={e => setFormData({ ...formData, fullName: e.target.value })}
-                        placeholder="e.g. Dr. Ramesh Kumar"
+                        placeholder="Dr. / Prof. / Mr. / Ms."
                         className="form-control-custom"
+                        style={{ fontSize: '0.875rem' }}
                       />
                     </div>
 
                     <div className="col-md-6">
-                      <label className="form-label" htmlFor="contact-email">
-                        Email Address <span style={{ color: 'var(--red-600)' }}>*</span>
+                      <label className="form-label" htmlFor="contact-email" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                        EMAIL ADDRESS <span style={{ color: '#DC2626' }}>*</span>
                       </label>
                       <input
                         id="contact-email"
@@ -168,33 +216,35 @@ export default function ContactPage() {
                         required
                         value={formData.email}
                         onChange={e => setFormData({ ...formData, email: e.target.value })}
-                        placeholder="you@institution.edu.in"
+                        placeholder="you@institution.ac.in"
                         className="form-control-custom"
+                        style={{ fontSize: '0.875rem' }}
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="form-label" htmlFor="contact-category">
-                      Enquiry Category
+                    <label className="form-label" htmlFor="contact-category" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                      SUBJECT / AREA OF ENQUIRY
                     </label>
                     <select
                       id="contact-category"
                       value={formData.category}
                       onChange={e => setFormData({ ...formData, category: e.target.value })}
                       className="form-control-custom"
+                      style={{ fontSize: '0.875rem' }}
                     >
-                      <option value="Paper Submission Query">Paper Submission & Tracks</option>
-                      <option value="Registration & Fee Query">Registration Fees & PhonePe</option>
-                      <option value="Accommodation Request">Accommodation Request</option>
+                      <option value="General Conference Inquiry">General Conference Inquiry</option>
+                      <option value="Paper Submission & Tracks">Paper Submission & Tracks</option>
+                      <option value="Registration & Fees">Registration & Fees</option>
+                      <option value="Accommodation & Travel">Accommodation & Travel</option>
                       <option value="Sponsorship & Partnership">Sponsorship & Partnership</option>
-                      <option value="General Query">General Conference Query</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="form-label" htmlFor="contact-message">
-                      Message <span style={{ color: 'var(--red-600)' }}>*</span>
+                    <label className="form-label" htmlFor="contact-message" style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900, #0B1F3A)' }}>
+                      MESSAGE <span style={{ color: '#DC2626' }}>*</span>
                     </label>
                     <textarea
                       id="contact-message"
@@ -202,31 +252,40 @@ export default function ContactPage() {
                       required
                       value={formData.message}
                       onChange={e => setFormData({ ...formData, message: e.target.value })}
-                      placeholder="Please write your detailed query here..."
+                      placeholder="Provide details about your query..."
                       className="form-control-custom"
-                      style={{ height: 'auto' }}
+                      style={{ height: 'auto', fontSize: '0.875rem' }}
                     />
                   </div>
 
                   <div>
                     <button
                       type="submit"
-                      className="btn-primary"
-                      style={{ padding: '0.75rem 2rem' }}
+                      style={{
+                        background: '#F59E0B',
+                        color: '#0F172A',
+                        padding: '0.8rem 2rem',
+                        borderRadius: '50px',
+                        fontWeight: 700,
+                        fontSize: '0.9rem',
+                        border: 'none',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        fontFamily: '"Plus Jakarta Sans", sans-serif',
+                        boxShadow: '0 4px 15px rgba(245, 158, 11, 0.35)'
+                      }}
                     >
                       <Send size={16} />
-                      <span>Send Enquiry Message</span>
+                      <span>SUBMIT INQUIRY</span>
                     </button>
                   </div>
                 </form>
               )}
             </div>
           </div>
-        </div>
 
-        {/* Interactive Venue Map with offline fallback */}
-        <div style={{ marginTop: '2rem' }}>
-          <VenueMap />
         </div>
 
       </div>

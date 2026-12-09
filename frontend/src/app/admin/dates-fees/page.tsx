@@ -1,530 +1,373 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { Calendar, Save, RefreshCw, CheckCircle2, Plus, Trash2, AlertCircle, CreditCard } from 'lucide-react';
 import { BROCHURE_DATA, Milestone, FeeStructure } from '@/data/brochureData';
 import { STORE_KEYS } from '@/config/store-keys';
 import { StorageService } from '@/services/storage.service';
-import { AuthService } from '@/services/auth.service';
 import { useAdminAuth } from '@/context/AdminAuthProvider';
-import { api } from '@/services/apiClient';
-import { Calendar, CreditCard, Save, RefreshCw, CheckCircle2, Plus, Trash2, AlertCircle } from 'lucide-react';
+import { AuthService } from '@/services/auth.service';
 
 export default function AdminDatesFeesEditorPage() {
   const { session } = useAdminAuth();
-  const isSuperAdmin = session?.role === 'SUPER_ADMIN';
 
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [feeStructure, setFeeStructure] = useState<FeeStructure[]>([]);
-  const [savedSuccess, setSavedSuccess] = useState(false);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // New milestone form state (Super Admin only)
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newDateFormatted, setNewDateFormatted] = useState('');
-  const [newType, setNewType] = useState<'PROVISIONAL' | 'TENTATIVE'>('PROVISIONAL');
-  const [newDescription, setNewDescription] = useState('');
-
   useEffect(() => {
-    loadData();
+    const loadedMilestones = StorageService.get<Milestone[]>(STORE_KEYS.MILESTONES, BROCHURE_DATA.milestones);
+    const loadedFees = StorageService.get<FeeStructure[]>(STORE_KEYS.FEE_STRUCTURE, BROCHURE_DATA.feeStructure);
+    setMilestones(loadedMilestones);
+    setFeeStructure(loadedFees);
   }, []);
 
-  const loadData = async () => {
-    try {
-      const isReachable = await api.isBackendReachable();
-      if (isReachable) {
-        const mRes: any = await api.get('/milestones');
-        const fRes: any = await api.get('/fees');
-        if (mRes.success && mRes.milestones) {
-          const mappedMilestones = mRes.milestones.map((m: any) => ({
-            id: m.id,
-            title: m.title,
-            date: m.date,
-            dateFormatted: m.date_formatted,
-            isoDate: m.iso_date,
-            type: m.type,
-            description: m.description,
-            isConference: m.is_conference === 1,
-            sortOrder: m.sort_order
-          }));
-          setMilestones(mappedMilestones);
-          StorageService.set(STORE_KEYS.MILESTONES, mappedMilestones);
-        }
-        if (fRes.success && fRes.feeStructure) {
-          const mappedFees = fRes.feeStructure.map((f: any) => ({
-            category: f.category,
-            code: f.code,
-            earlyInr: f.early_inr,
-            regularInr: f.regular_inr,
-            description: f.description,
-            sortOrder: f.sort_order
-          }));
-          setFeeStructure(mappedFees);
-          StorageService.set(STORE_KEYS.FEE_STRUCTURE, mappedFees);
-        }
-        return;
-      }
-    } catch (e) {
-      // fallback to local storage
-    }
-
-    setMilestones(StorageService.get<Milestone[]>(STORE_KEYS.MILESTONES, BROCHURE_DATA.milestones));
-    setFeeStructure(StorageService.get<FeeStructure[]>(STORE_KEYS.FEE_STRUCTURE, BROCHURE_DATA.feeStructure));
-  };
-
-  const handleMilestoneChange = (idx: number, field: keyof Milestone, val: any) => {
+  const handleMilestoneChange = (index: number, field: keyof Milestone, val: any) => {
     const updated = [...milestones];
-    updated[idx] = { ...updated[idx], [field]: val };
+    updated[index] = { ...updated[index], [field]: val };
     setMilestones(updated);
   };
 
-  const handleFeeChange = (idx: number, field: keyof FeeStructure, val: any) => {
+  const handleFeeChange = (index: number, field: keyof FeeStructure, val: any) => {
     const updated = [...feeStructure];
-    updated[idx] = { ...updated[idx], [field]: val };
+    updated[index] = { ...updated[index], [field]: val };
     setFeeStructure(updated);
   };
 
-  const handleSaveAll = async () => {
+  const handleAddMilestone = () => {
+    const newM: Milestone = {
+      id: `m-${Date.now()}`,
+      title: 'New Conference Milestone',
+      date: '15 July 2027',
+      dateFormatted: '15 July 2027',
+      isoDate: new Date().toISOString(),
+      type: 'PROVISIONAL',
+      description: 'Official conference schedule and timeline item.'
+    };
+
+    const updated = [...milestones, newM];
+    setMilestones(updated);
+    setSuccessMsg('New milestone row added below. Edit details and click "Save All Changes & Publish".');
+    setTimeout(() => setSuccessMsg(null), 3500);
+  };
+
+  const handleDeleteMilestone = (id: string) => {
+    if (confirm('Are you sure you want to delete this milestone?')) {
+      const updated = milestones.filter(m => m.id !== id);
+      setMilestones(updated);
+      setSuccessMsg('Milestone removed successfully.');
+      setTimeout(() => setSuccessMsg(null), 3000);
+    }
+  };
+
+  const handleResetDefaults = () => {
+    if (confirm('Are you sure you want to reset all milestones and fee slabs to original brochure defaults?')) {
+      setMilestones(BROCHURE_DATA.milestones);
+      setFeeStructure(BROCHURE_DATA.feeStructure);
+      StorageService.set(STORE_KEYS.MILESTONES, BROCHURE_DATA.milestones);
+      StorageService.set(STORE_KEYS.FEE_STRUCTURE, BROCHURE_DATA.feeStructure);
+      setSuccessMsg('Reset to original brochure defaults successfully!');
+      setTimeout(() => setSuccessMsg(null), 3000);
+    }
+  };
+
+  const handleSaveAll = (e: React.FormEvent) => {
+    e.preventDefault();
     setErrorMsg(null);
+
     StorageService.set(STORE_KEYS.MILESTONES, milestones);
     StorageService.set(STORE_KEYS.FEE_STRUCTURE, feeStructure);
 
-    try {
-      const isReachable = await api.isBackendReachable();
-      if (isReachable) {
-        // Sync individual milestones and fees to backend
-        for (const m of milestones) {
-          await api.put(`/milestones/${m.id}`, {
-            title: m.title,
-            date: m.dateFormatted,
-            dateFormatted: m.dateFormatted,
-            isoDate: m.isoDate,
-            type: m.type,
-            description: m.description
-          });
-        }
-        for (const f of feeStructure) {
-          await api.put(`/fees/${f.code}`, {
-            category: f.category,
-            earlyInr: f.earlyInr,
-            regularInr: f.regularInr,
-            description: f.description
-          });
-        }
-      }
-    } catch (err: any) {
-      console.error('[API Sync Warning]', err);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('storage'));
     }
 
     AuthService.logAudit(
       session?.role || 'SUPER_ADMIN',
-      session?.name || 'Staff',
-      'DATES_FEES_UPDATED',
-      'Updated conference milestones and delegate fee structure.'
+      session?.name || 'Admin',
+      'UPDATE_DATES_FEES',
+      `Updated ${milestones.length} conference milestones and ${feeStructure.length} fee tiers.`
     );
 
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
-  };
-
-  const handleAddMilestone = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isSuperAdmin) {
-      setErrorMsg('Only Super Admin can add important dates.');
-      return;
-    }
-    setErrorMsg(null);
-
-    const newItem: Milestone = {
-      id: `m_${Date.now()}`,
-      title: newTitle.trim(),
-      date: newDateFormatted.trim(),
-      dateFormatted: newDateFormatted.trim(),
-      isoDate: new Date().toISOString(),
-      type: newType,
-      description: newDescription.trim(),
-      isConference: false
-    };
-
-    try {
-      const isReachable = await api.isBackendReachable();
-      if (isReachable) {
-        const res: any = await api.post('/milestones', {
-          title: newItem.title,
-          dateFormatted: newItem.dateFormatted,
-          type: newItem.type,
-          description: newItem.description
-        });
-        if (res.success && res.milestones) {
-          loadData();
-        }
-      } else {
-        const updated = [...milestones, newItem];
-        setMilestones(updated);
-        StorageService.set(STORE_KEYS.MILESTONES, updated);
-      }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to add milestone on backend.');
-      return;
-    }
-
-    setNewTitle('');
-    setNewDateFormatted('');
-    setNewDescription('');
-    setShowAddModal(false);
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
-  };
-
-  const handleDeleteMilestone = async (id: string, title: string) => {
-    if (!isSuperAdmin) {
-      setErrorMsg('Only Super Admin can delete important dates.');
-      return;
-    }
-
-    if (!confirm(`Are you sure you want to delete the milestone "${title}"?`)) return;
-    setErrorMsg(null);
-
-    try {
-      const isReachable = await api.isBackendReachable();
-      if (isReachable) {
-        const res: any = await api.delete(`/milestones/${id}`);
-        if (res.success && res.milestones) {
-          loadData();
-        }
-      } else {
-        const updated = milestones.filter(m => m.id !== id);
-        setMilestones(updated);
-        StorageService.set(STORE_KEYS.MILESTONES, updated);
-      }
-      setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 3000);
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to delete milestone.');
-    }
-  };
-
-  const handleResetDefaults = async () => {
-    if (!isSuperAdmin) {
-      setErrorMsg('Only Super Admin can reset configuration defaults.');
-      return;
-    }
-
-    if (confirm('Reset milestones and fee slabs to original brochure defaults?')) {
-      try {
-        const isReachable = await api.isBackendReachable();
-        if (isReachable) {
-          await api.post('/milestones/reset', {});
-          await api.post('/fees/reset', {});
-          loadData();
-        } else {
-          setMilestones(BROCHURE_DATA.milestones);
-          setFeeStructure(BROCHURE_DATA.feeStructure);
-          StorageService.set(STORE_KEYS.MILESTONES, BROCHURE_DATA.milestones);
-          StorageService.set(STORE_KEYS.FEE_STRUCTURE, BROCHURE_DATA.feeStructure);
-        }
-      } catch (err: any) {
-        setErrorMsg(err.message || 'Reset failed.');
-      }
-
-      AuthService.logAudit(
-        session?.role || 'SUPER_ADMIN',
-        session?.name || 'Staff',
-        'DATES_FEES_RESET',
-        'Reset milestones and fee structure to brochure defaults.'
-      );
-      setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 3000);
-    }
+    setSuccessMsg('All dates, milestones, and fee slabs saved and synchronized successfully!');
+    setTimeout(() => setSuccessMsg(null), 3500);
   };
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.75rem' }}>
+    <div style={{ maxWidth: '900px' }}>
+      <div style={{ marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+          <span className="badge-pill badge-amber" style={{ marginBottom: '0.5rem' }}>CMS Configuration</span>
+          <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
             Important Dates & Fee Slabs Editor
           </h2>
-          <span style={{ fontSize: '0.8125rem', color: 'var(--muted)' }}>
-            Updates propagate immediately to public milestone timelines, registration tables, and calculators
+          <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
+            Synchronize official conference timeline milestones and participant registration fee tiers across the public portal.
           </span>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          {isSuperAdmin && (
-            <button
-              type="button"
-              onClick={() => setShowAddModal(true)}
-              className="btn-primary"
-              style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem', backgroundColor: 'var(--blue-600)' }}
-            >
-              <Plus size={15} />
-              <span>Add Important Date</span>
-            </button>
-          )}
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={handleAddMilestone}
+            style={{
+              background: 'var(--blue-600)',
+              color: '#FFFFFF',
+              border: 'none',
+              padding: '0.55rem 1.1rem',
+              borderRadius: 'var(--radius-pill)',
+              fontWeight: 700,
+              fontSize: '0.8125rem',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              fontFamily: '"Plus Jakarta Sans", sans-serif',
+              boxShadow: '0 2px 8px rgba(37,99,235,0.3)'
+            }}
+          >
+            <Plus size={15} />
+            <span>+ Add Important Date</span>
+          </button>
 
           <button
             type="button"
             onClick={handleResetDefaults}
-            className="btn-secondary"
-            style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem' }}
+            style={{
+              background: 'var(--surface-alt)',
+              color: 'var(--navy-900)',
+              border: '1px solid var(--border)',
+              padding: '0.55rem 1.1rem',
+              borderRadius: 'var(--radius-pill)',
+              fontWeight: 700,
+              fontSize: '0.8125rem',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              fontFamily: '"Plus Jakarta Sans", sans-serif'
+            }}
           >
-            <RefreshCw size={14} />
+            <RefreshCw size={15} />
             <span>Reset Defaults</span>
           </button>
-
-          <button
-            type="button"
-            onClick={handleSaveAll}
-            className="btn-primary"
-            style={{ padding: '0.45rem 1.25rem', fontSize: '0.8125rem' }}
-          >
-            <Save size={15} />
-            <span>Save All Changes</span>
-          </button>
         </div>
       </div>
+
+      {successMsg && (
+        <div style={{ backgroundColor: 'var(--green-50)', color: 'var(--green-700)', padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', fontWeight: 600, marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <CheckCircle2 size={18} /> {successMsg}
+        </div>
+      )}
 
       {errorMsg && (
-        <div style={{ backgroundColor: 'var(--red-50)', border: '1px solid #FECACA', borderRadius: 'var(--radius-md)', padding: '0.85rem 1rem', color: 'var(--red-600)', fontSize: '0.875rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <AlertCircle size={18} />
-          <span>{errorMsg}</span>
+        <div style={{ backgroundColor: 'var(--red-50)', color: 'var(--red-600)', padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', fontWeight: 600, marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', border: '1px solid #FECACA' }}>
+          <AlertCircle size={18} /> {errorMsg}
         </div>
       )}
 
-      {savedSuccess && (
-        <div style={{ backgroundColor: 'var(--green-50)', border: '1px solid var(--green-200)', borderRadius: 'var(--radius-md)', padding: '0.85rem 1rem', color: 'var(--green-700)', fontSize: '0.875rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <CheckCircle2 size={18} />
-          <span>All milestones and fee schedules saved successfully! Public pages updated.</span>
-        </div>
-      )}
+      <form onSubmit={handleSaveAll} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+        
+        {/* 1. Conference Timeline Milestones Editor */}
+        <div className="card-academic" style={{ padding: '2rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <div className="icon-tile icon-tile-amber">
+                <Calendar size={20} />
+              </div>
+              <div>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+                  Conference Timeline Milestones ({milestones.length})
+                </h3>
+                <span style={{ fontSize: '0.775rem', color: 'var(--muted)' }}>
+                  Updates immediately sync with the homepage countdown and schedule page (/important-dates)
+                </span>
+              </div>
+            </div>
 
-      {/* Add Milestone Modal / Drawer for Super Admin */}
-      {showAddModal && isSuperAdmin && (
-        <div style={{ backgroundColor: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '1.5rem', marginBottom: '2rem' }}>
-          <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '1rem' }}>
-            Add New Conference Milestone / Important Date
-          </h3>
-          <form onSubmit={handleAddMilestone} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', alignItems: 'end' }}>
-            <div>
-              <label className="form-label" style={{ fontSize: '0.75rem' }}>Milestone Title *</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Camera-Ready Deadline"
-                value={newTitle}
-                onChange={e => setNewTitle(e.target.value)}
-                className="form-control-custom"
-              />
-            </div>
-            <div>
-              <label className="form-label" style={{ fontSize: '0.75rem' }}>Display Date *</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. 10 July 2027"
-                value={newDateFormatted}
-                onChange={e => setNewDateFormatted(e.target.value)}
-                className="form-control-custom"
-              />
-            </div>
-            <div>
-              <label className="form-label" style={{ fontSize: '0.75rem' }}>Status Pill</label>
-              <select
-                value={newType}
-                onChange={e => setNewType(e.target.value as any)}
-                className="form-control-custom"
-              >
-                <option value="PROVISIONAL">PROVISIONAL</option>
-                <option value="TENTATIVE">TENTATIVE</option>
-              </select>
-            </div>
-            <div style={{ gridColumn: '1 / -1' }}>
-              <label className="form-label" style={{ fontSize: '0.75rem' }}>Description / Details</label>
-              <input
-                type="text"
-                placeholder="Brief description of the milestone"
-                value={newDescription}
-                onChange={e => setNewDescription(e.target.value)}
-                className="form-control-custom"
-              />
-            </div>
-            <div style={{ display: 'flex', gap: '0.5rem', gridColumn: '1 / -1', marginTop: '0.5rem' }}>
-              <button type="submit" className="btn-primary" style={{ padding: '0.5rem 1.25rem', fontSize: '0.8125rem' }}>
-                Save & Add Milestone
-              </button>
-              <button type="button" onClick={() => setShowAddModal(false)} className="btn-secondary" style={{ padding: '0.5rem 1rem', fontSize: '0.8125rem' }}>
-                Cancel
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Section 1: Milestones Editor */}
-      <div className="card-academic mb-5" style={{ padding: '2rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Calendar size={20} style={{ color: 'var(--blue-600)' }} />
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
-              Conference Timeline Milestones
-            </h3>
-          </div>
-          {!isSuperAdmin && (
-            <span style={{ fontSize: '0.75rem', color: 'var(--amber-600)', fontWeight: 600 }}>
-              Note: Adding or deleting dates requires Super Admin privileges.
-            </span>
-          )}
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {milestones.map((m, idx) => (
-            <div
-              key={m.id}
+            <button
+              type="button"
+              onClick={handleAddMilestone}
               style={{
-                backgroundColor: 'var(--surface-alt)',
-                padding: '1.25rem',
-                borderRadius: 'var(--radius-md)',
-                display: 'flex',
-                gap: '1rem',
-                flexWrap: 'wrap',
-                alignItems: 'center'
+                background: 'var(--surface-alt)',
+                color: 'var(--blue-600)',
+                border: '1px solid var(--border)',
+                padding: '0.45rem 0.9rem',
+                borderRadius: 'var(--radius-pill)',
+                fontWeight: 700,
+                fontSize: '0.775rem',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem'
               }}
             >
-              <div style={{ width: '220px' }}>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>Milestone Title</label>
-                <input
-                  type="text"
-                  value={m.title}
-                  onChange={e => handleMilestoneChange(idx, 'title', e.target.value)}
-                  className="form-control-custom"
-                  style={{ fontSize: '0.875rem' }}
-                />
-              </div>
+              <Plus size={14} />
+              <span>+ Add Important Date</span>
+            </button>
+          </div>
 
-              <div style={{ width: '160px' }}>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>Display Date</label>
-                <input
-                  type="text"
-                  value={m.dateFormatted}
-                  onChange={e => handleMilestoneChange(idx, 'dateFormatted', e.target.value)}
-                  className="form-control-custom"
-                  style={{ fontSize: '0.875rem' }}
-                />
-              </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {milestones.map((m, idx) => (
+              <div key={m.id} style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '14px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                  <div style={{ flex: '1 1 260px' }}>
+                    <label className="form-label" style={{ fontSize: '0.75rem', fontWeight: 700 }}>Milestone Title</label>
+                    <input
+                      type="text"
+                      value={m.title}
+                      onChange={e => handleMilestoneChange(idx, 'title', e.target.value)}
+                      className="form-control-custom"
+                      style={{ fontWeight: 700, fontSize: '0.9rem' }}
+                    />
+                  </div>
 
-              <div style={{ width: '130px' }}>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>Status Pill</label>
-                <select
-                  value={m.type}
-                  onChange={e => handleMilestoneChange(idx, 'type', e.target.value)}
-                  className="form-control-custom"
-                  style={{ fontSize: '0.875rem' }}
-                >
-                  <option value="PROVISIONAL">PROVISIONAL</option>
-                  <option value="TENTATIVE">TENTATIVE</option>
-                </select>
-              </div>
+                  <div style={{ width: '200px', flexShrink: 0 }}>
+                    <label className="form-label" style={{ fontSize: '0.75rem', fontWeight: 700 }}>Display Date / Label</label>
+                    <input
+                      type="text"
+                      value={m.dateFormatted}
+                      onChange={e => {
+                        handleMilestoneChange(idx, 'dateFormatted', e.target.value);
+                        handleMilestoneChange(idx, 'date', e.target.value);
+                      }}
+                      className="form-control-custom"
+                      style={{ fontSize: '0.9rem' }}
+                    />
+                  </div>
 
-              <div style={{ flex: 1, minWidth: '220px' }}>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>Description</label>
-                <input
-                  type="text"
-                  value={m.description}
-                  onChange={e => handleMilestoneChange(idx, 'description', e.target.value)}
-                  className="form-control-custom"
-                  style={{ fontSize: '0.875rem' }}
-                />
-              </div>
+                  <div style={{ width: '160px', flexShrink: 0 }}>
+                    <label className="form-label" style={{ fontSize: '0.75rem', fontWeight: 700 }}>Status Pill</label>
+                    <select
+                      value={m.type || 'PROVISIONAL'}
+                      onChange={e => handleMilestoneChange(idx, 'type', e.target.value)}
+                      className="form-control-custom"
+                      style={{ fontSize: '0.85rem' }}
+                    >
+                      <option value="PROVISIONAL">PROVISIONAL</option>
+                      <option value="TENTATIVE">TENTATIVE</option>
+                      <option value="KEY DEADLINE">KEY DEADLINE</option>
+                      <option value="MAIN DURATION TARGET">MAIN DURATION TARGET</option>
+                      <option value="CONFIRMED">CONFIRMED</option>
+                    </select>
+                  </div>
 
-              {isSuperAdmin && (
-                <div style={{ display: 'flex', alignItems: 'end', paddingTop: '1.2rem' }}>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteMilestone(m.id, m.title)}
-                    title="Delete Milestone"
-                    style={{
-                      background: 'var(--red-50)',
-                      border: '1px solid #FECACA',
-                      color: 'var(--red-600)',
-                      borderRadius: 'var(--radius-sm)',
-                      padding: '0.5rem 0.75rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.3rem',
-                      fontSize: '0.75rem',
-                      fontWeight: 600
-                    }}
-                  >
-                    <Trash2 size={14} />
-                    <span>Delete</span>
-                  </button>
+                  <div style={{ paddingTop: '1.25rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteMilestone(m.id)}
+                      title="Delete Milestone"
+                      style={{ background: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', borderRadius: '8px', padding: '0.5rem', cursor: 'pointer' }}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
-              )}
+
+                <div>
+                  <label className="form-label" style={{ fontSize: '0.75rem', fontWeight: 700 }}>Description / Subtitle</label>
+                  <input
+                    type="text"
+                    value={m.description}
+                    onChange={e => handleMilestoneChange(idx, 'description', e.target.value)}
+                    className="form-control-custom"
+                    style={{ fontSize: '0.85rem' }}
+                  />
+                </div>
+
+              </div>
+            ))}
+          </div>
+
+        </div>
+
+        {/* 2. Participant Fee Slabs (INR) Editor */}
+        <div className="card-academic" style={{ padding: '2rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
+            <div className="icon-tile icon-tile-green">
+              <CreditCard size={20} />
             </div>
-          ))}
-        </div>
-      </div>
+            <div>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+                Participant Fee Slabs (INR) ({feeStructure.length})
+              </h3>
+              <span style={{ fontSize: '0.775rem', color: 'var(--muted)' }}>
+                Updates immediately sync with the registration fees page (/fees) and fee calculator
+              </span>
+            </div>
+          </div>
 
-      {/* Section 2: Fee Slabs Editor */}
-      <div className="card-academic" style={{ padding: '2rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem' }}>
-          <CreditCard size={20} style={{ color: 'var(--green-600)' }} />
-          <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
-            Delegate Fee Slabs (INR)
-          </h3>
-        </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {feeStructure.map((fee, idx) => (
+              <div key={fee.code} style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '14px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                  <div style={{ flex: '1 1 280px' }}>
+                    <label className="form-label" style={{ fontSize: '0.75rem', fontWeight: 700 }}>Category Name ({fee.code})</label>
+                    <input
+                      type="text"
+                      value={fee.category}
+                      onChange={e => handleFeeChange(idx, 'category', e.target.value)}
+                      className="form-control-custom"
+                      style={{ fontWeight: 700, fontSize: '0.9rem' }}
+                    />
+                  </div>
 
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '650px' }}>
-            <thead>
-              <tr style={{ backgroundColor: 'var(--surface-alt)', borderBottom: '1px solid var(--border)', fontSize: '0.75rem', color: 'var(--muted)', textTransform: 'uppercase' }}>
-                <th style={{ padding: '0.75rem 1rem' }}>Category</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Early Bird (INR)</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Regular (INR)</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {feeStructure.map((fee, idx) => (
-                <tr key={fee.code} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--navy-900)' }}>
-                    {fee.category}
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem', width: '140px' }}>
+                  <div style={{ width: '160px' }}>
+                    <label className="form-label" style={{ fontSize: '0.75rem', fontWeight: 700 }}>Early Bird (INR ₹)</label>
                     <input
                       type="number"
                       value={fee.earlyInr}
-                      onChange={e => handleFeeChange(idx, 'earlyInr', parseInt(e.target.value) || 0)}
+                      onChange={e => handleFeeChange(idx, 'earlyInr', Number(e.target.value))}
                       className="form-control-custom"
-                      style={{ fontFamily: 'var(--font-mono)' }}
+                      style={{ fontWeight: 800, color: '#16A34A', fontSize: '0.95rem' }}
                     />
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem', width: '140px' }}>
+                  </div>
+
+                  <div style={{ width: '160px' }}>
+                    <label className="form-label" style={{ fontSize: '0.75rem', fontWeight: 700 }}>Regular (INR ₹)</label>
                     <input
                       type="number"
                       value={fee.regularInr}
-                      onChange={e => handleFeeChange(idx, 'regularInr', parseInt(e.target.value) || 0)}
+                      onChange={e => handleFeeChange(idx, 'regularInr', Number(e.target.value))}
                       className="form-control-custom"
-                      style={{ fontFamily: 'var(--font-mono)' }}
+                      style={{ fontWeight: 800, fontSize: '0.95rem' }}
                     />
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem' }}>
-                    <input
-                      type="text"
-                      value={fee.description}
-                      onChange={e => handleFeeChange(idx, 'description', e.target.value)}
-                      className="form-control-custom"
-                      style={{ fontSize: '0.8125rem' }}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="form-label" style={{ fontSize: '0.75rem', fontWeight: 700 }}>Description / Eligibility Note</label>
+                  <input
+                    type="text"
+                    value={fee.description}
+                    onChange={e => handleFeeChange(idx, 'description', e.target.value)}
+                    className="form-control-custom"
+                    style={{ fontSize: '0.85rem' }}
+                  />
+                </div>
+
+              </div>
+            ))}
+          </div>
+
         </div>
-      </div>
+
+        {/* Global Save Button */}
+        <div style={{ textAlign: 'right', paddingBottom: '2rem' }}>
+          <button
+            type="submit"
+            className="btn-primary"
+            style={{ padding: '0.85rem 2.5rem', fontSize: '1rem' }}
+          >
+            <Save size={18} />
+            <span>Save All Changes & Publish</span>
+          </button>
+        </div>
+
+      </form>
     </div>
   );
 }

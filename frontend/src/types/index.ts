@@ -107,7 +107,7 @@ export interface PaperSubmission {
   updatedAt: string;
 }
 
-export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'PENDING_VERIFICATION' | 'VERIFIED' | 'REJECTED';
+export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'PENDING_VERIFICATION' | 'VERIFIED' | 'REJECTED' | 'NOT_VERIFIED';
 
 export interface DelegateRegistration {
   id: string; // e.g. REG-ETIMS27-8492
@@ -122,11 +122,14 @@ export interface DelegateRegistration {
   slab: 'early' | 'regular';
   amountInr: number;
   paymentStatus: PaymentStatus;
-  paymentMethod?: 'upi_qr' | 'upi_id' | 'netbanking';
+  paymentMethod?: 'upi_qr' | 'upi_id' | 'netbanking' | 'bank_transfer';
   transactionId?: string;
+  screenshotUrl?: string;
   receiptNumber?: string;
   paidAt?: string;
   qrPayload?: string;
+  verificationNote?: string;
+  verifiedBy?: string;
   isCheckedIn: boolean;
   checkedInAt?: string;
   checkedInBy?: string;

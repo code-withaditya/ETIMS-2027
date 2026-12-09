@@ -12,15 +12,99 @@ export default function AdminRegistrationsPage() {
   const [registrations, setRegistrations] = useState<DelegateRegistration[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [sortBy, setSortBy] = useState<'status' | 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc' | 'name'>('date_desc');
   const [activeModalReg, setActiveModalReg] = useState<DelegateRegistration | null>(null);
+
+  // Bulk Reconciliation states
+  const [reconAudits, setReconAudits] = useState<any[]>([]);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [reconPreview, setReconPreview] = useState<{ fileName: string; fileContent: string; matchedRegIds: string[]; totalRows: number } | null>(null);
+  const [reconSuccessMsg, setReconSuccessMsg] = useState<string | null>(null);
 
   const refreshList = () => {
     setRegistrations(PaymentService.getAll());
+    setReconAudits(PaymentService.getReconAudits());
   };
 
   useEffect(() => {
     refreshList();
   }, []);
+
+  const handleCsvUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (uploadEvent) => {
+      const csvText = uploadEvent.target?.result as string;
+      if (csvText) {
+        const lines = csvText.split(/\r?\n/).filter(l => l.trim().length > 0);
+        const utrTokens = new Set<string>();
+
+        lines.forEach(line => {
+          const cols = line.split(/,|\t/).map(c => c.replace(/^"|"$/g, '').trim());
+          cols.forEach(col => {
+            if (col.length >= 6 && /^[a-zA-Z0-9\-_]+$/.test(col)) {
+              utrTokens.add(col.toLowerCase());
+            }
+          });
+        });
+
+        const allRegs = PaymentService.getAll();
+        const matchedIds: string[] = [];
+
+        allRegs.forEach(reg => {
+          if (reg.transactionId) {
+            const cleanTxn = reg.transactionId.replace(/^UTR-|^TXN-/, '').toLowerCase();
+            if (utrTokens.has(cleanTxn) || utrTokens.has(reg.transactionId.toLowerCase())) {
+              matchedIds.push(reg.id);
+            }
+          }
+        });
+
+        setReconPreview({
+          fileName: file.name,
+          fileContent: csvText,
+          matchedRegIds: matchedIds,
+          totalRows: lines.length
+        });
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handleApplyBulkRecon = () => {
+    if (!reconPreview) return;
+    const actor = session?.name || 'Super Admin';
+
+    reconPreview.matchedRegIds.forEach(regId => {
+      const reg = PaymentService.getById(regId);
+      if (reg && reg.paymentStatus !== 'VERIFIED') {
+        PaymentService.adminVerifyPayment(regId, actor);
+      }
+    });
+
+    PaymentService.saveReconAudit({
+      fileName: reconPreview.fileName,
+      fileContent: reconPreview.fileContent,
+      verifiedAt: new Date().toISOString(),
+      matchedCount: reconPreview.matchedRegIds.length,
+      totalRows: reconPreview.totalRows,
+      adminName: actor
+    });
+
+    AuthService.logAudit(
+      session?.role || 'SUPER_ADMIN',
+      actor,
+      'BULK_PAYMENT_RECONCILIATION',
+      `Reconciled bank CSV "${reconPreview.fileName}": ${reconPreview.matchedRegIds.length} payments verified.`
+    );
+
+    setReconSuccessMsg(`Bulk reconciliation complete! Verified ${reconPreview.matchedRegIds.length} matching payments.`);
+    setReconPreview(null);
+    refreshList();
+    setTimeout(() => setReconSuccessMsg(null), 5000);
+  };
 
   const filtered = registrations.filter(r => {
     const matchesStatus = statusFilter === 'all' || r.paymentStatus === statusFilter;
@@ -31,13 +115,36 @@ export default function AdminRegistrationsPage() {
       r.delegateEmail.toLowerCase().includes(term) ||
       (r.transactionId && r.transactionId.toLowerCase().includes(term));
     return matchesStatus && matchesSearch;
+  }).sort((a, b) => {
+    if (sortBy === 'date_desc') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    if (sortBy === 'date_asc') return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    if (sortBy === 'amount_desc') return b.amountInr - a.amountInr;
+    if (sortBy === 'amount_asc') return a.amountInr - b.amountInr;
+    if (sortBy === 'name') return a.delegateName.localeCompare(b.delegateName);
+    if (sortBy === 'status') {
+      const aPend = a.paymentStatus !== 'VERIFIED' ? 0 : 1;
+      const bPend = b.paymentStatus !== 'VERIFIED' ? 0 : 1;
+      return aPend - bPend;
+    }
+    return 0;
   });
+
+  const [verificationNoteInput, setVerificationNoteInput] = useState('');
 
   const handleApprove = (regId: string) => {
     const actor = session?.name || 'Staff Admin';
-    PaymentService.adminVerifyPayment(regId, actor);
+    PaymentService.adminVerifyPayment(regId, actor, verificationNoteInput);
     refreshList();
     setActiveModalReg(null);
+    setVerificationNoteInput('');
+  };
+
+  const handleMarkNotVerified = (regId: string) => {
+    const actor = session?.name || 'Staff Admin';
+    PaymentService.adminMarkNotVerified(regId, actor, verificationNoteInput);
+    refreshList();
+    setActiveModalReg(null);
+    setVerificationNoteInput('');
   };
 
   const exportCsv = () => {
@@ -89,31 +196,63 @@ export default function AdminRegistrationsPage() {
         </button>
       </div>
 
-      {/* Filter and Search */}
-      <div className="card-academic" style={{ padding: '1.25rem', marginBottom: '1.5rem', display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <div style={{ flex: 1, minWidth: '260px', position: 'relative' }}>
-          <Search size={16} style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)' }} />
-          <input
-            type="text"
-            placeholder="Search Pass Code, ID, Name, Email, UTR..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="form-control-custom"
-            style={{ paddingLeft: '2.5rem', fontSize: '0.875rem' }}
-          />
+      {reconSuccessMsg && (
+        <div style={{ backgroundColor: 'var(--green-50)', color: 'var(--green-700)', padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', fontWeight: 600, marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <CheckCircle2 size={18} /> {reconSuccessMsg}
+        </div>
+      )}
+
+      {/* Bulk Payment Reconciliation & Sorting Control Bar */}
+      <div className="card-academic mb-4" style={{ padding: '1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
+          <div>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+              Bulk Bank Statement Reconciliation & UTR Matching
+            </h3>
+            <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+              Upload bank statement CSV to reconcile and verify UTRs in bulk, storing audit records for future review
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setShowHistoryModal(true)}
+              className="btn-secondary"
+              style={{ fontSize: '0.8rem', padding: '0.5rem 1rem' }}
+            >
+              📜 View Reconciliation History ({reconAudits.length})
+            </button>
+
+            <label className="btn-primary" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8125rem', padding: '0.5rem 1.25rem' }}>
+              <Download size={15} /> Upload Bank CSV Statement
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleCsvUpload}
+                style={{ display: 'none' }}
+              />
+            </label>
+          </div>
         </div>
 
-        <select
-          value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value)}
-          className="form-control-custom"
-          style={{ width: 'auto', fontSize: '0.875rem' }}
-        >
-          <option value="all">All Payment Statuses</option>
-          <option value="VERIFIED">Verified (Pass Issued)</option>
-          <option value="PENDING_VERIFICATION">Pending Verification</option>
-          <option value="pending">Pending</option>
-        </select>
+        {/* Sorting controls */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border)', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--navy-900)' }}>Sort Payments By:</span>
+          <select
+            value={sortBy}
+            onChange={e => setSortBy(e.target.value as any)}
+            className="form-control-custom"
+            style={{ width: 'auto', fontSize: '0.8125rem', padding: '0.35rem 0.75rem' }}
+          >
+            <option value="status">Payment Status (Pending First)</option>
+            <option value="date_desc">Registration Date (Newest First)</option>
+            <option value="date_asc">Registration Date (Oldest First)</option>
+            <option value="amount_desc">Amount (High to Low)</option>
+            <option value="amount_asc">Amount (Low to High)</option>
+            <option value="name">Delegate Name (A–Z)</option>
+          </select>
+        </div>
       </div>
 
       {/* Table */}
@@ -235,7 +374,7 @@ export default function AdminRegistrationsPage() {
               </button>
             </div>
 
-            <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1rem', borderRadius: 'var(--radius-md)', marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1rem', borderRadius: 'var(--radius-md)', marginBottom: '1.25rem', fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               <div><strong>Email:</strong> {activeModalReg.delegateEmail}</div>
               <div><strong>Mobile:</strong> {activeModalReg.delegateMobile}</div>
               <div><strong>Institution:</strong> {activeModalReg.institution}</div>
@@ -243,26 +382,236 @@ export default function AdminRegistrationsPage() {
               <div><strong>Amount Due:</strong> ₹{activeModalReg.amountInr.toLocaleString('en-IN')}</div>
               <div><strong>Transaction / UTR Reference:</strong> <code style={{ color: 'var(--blue-700)', fontWeight: 700 }}>{activeModalReg.transactionId || 'None'}</code></div>
               <div><strong>Payment Mode:</strong> {activeModalReg.paymentMethod?.toUpperCase() || 'Bank Transfer / UPI'}</div>
+              {activeModalReg.screenshotUrl && (
+                <div style={{ marginTop: '0.5rem' }}>
+                  <strong>Payment Proof Screenshot:</strong>
+                  <div style={{ marginTop: '0.5rem', maxWidth: '200px', maxHeight: '180px', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border)' }}>
+                    <img src={activeModalReg.screenshotUrl} alt="Payment Proof" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  </div>
+                </div>
+              )}
+              {activeModalReg.verificationNote && (
+                <div style={{ marginTop: '0.5rem', backgroundColor: 'var(--surface)', padding: '0.75rem', borderRadius: '6px', border: '1px solid var(--border)' }}>
+                  <strong>Previous Verification Note:</strong>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text)', marginTop: '0.2rem' }}>{activeModalReg.verificationNote}</div>
+                </div>
+              )}
             </div>
+
+            {/* Verification Note Input & Quick Chips */}
+            <div style={{ marginBottom: '1.5rem' }}>
+              <label className="form-label" htmlFor="admin-ver-note">Verification Note / Remark *</label>
+              <textarea
+                id="admin-ver-note"
+                rows={2}
+                value={verificationNoteInput}
+                onChange={e => setVerificationNoteInput(e.target.value)}
+                placeholder="Enter remarks for verification or rejection..."
+                className="form-control-custom"
+                style={{ fontSize: '0.85rem', resize: 'vertical' }}
+              />
+              <div style={{ display: 'flex', gap: '0.35rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
+                {[
+                  "UTR matched in bank statement",
+                  "Verified via bank statement reconciliation",
+                  "UTR not found in statement",
+                  "Blur screenshot / re-upload required",
+                  "Amount mismatch"
+                ].map((chip, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setVerificationNoteInput(chip)}
+                    style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', padding: '0.15rem 0.5rem', fontSize: '0.7rem', fontWeight: 600, color: 'var(--navy-900)', cursor: 'pointer' }}
+                  >
+                    + {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => handleMarkNotVerified(activeModalReg.id)}
+                style={{ padding: '0.5rem 1rem', fontSize: '0.8rem', backgroundColor: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', borderRadius: 'var(--radius-md)', fontWeight: 750, cursor: 'pointer' }}
+              >
+                Mark Not Verified
+              </button>
+
+              <div style={{ display: 'flex', gap: '0.75rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setActiveModalReg(null)}
+                  className="btn-secondary"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleApprove(activeModalReg.id)}
+                  className="btn-primary"
+                  style={{ backgroundColor: 'var(--green-600)', borderColor: 'var(--green-600)' }}
+                >
+                  <ShieldCheck size={16} />
+                  <span>Verify & Unlock Pass</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Reconciliation Preview Modal */}
+      {reconPreview && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0, left: 0, right: 0, bottom: 0,
+            backgroundColor: 'rgba(11, 31, 58, 0.75)',
+            backdropFilter: 'blur(3px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zIndex: 2500,
+            padding: '1rem'
+          }}
+          onClick={() => setReconPreview(null)}
+        >
+          <div
+            className="card-academic"
+            style={{ width: '100%', maxWidth: '580px', padding: '2rem' }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border)', paddingBottom: '0.75rem', marginBottom: '1.25rem' }}>
+              <div>
+                <span className="badge-pill badge-blue" style={{ marginBottom: '0.25rem' }}>CSV Reconciliation Preview</span>
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+                  File: {reconPreview.fileName}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReconPreview(null)}
+                style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: '1.25rem', cursor: 'pointer' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1.25rem', borderRadius: 'var(--radius-md)', marginBottom: '1.5rem', fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+              <div><strong>Total CSV Rows / Tokens Parsed:</strong> {reconPreview.totalRows}</div>
+              <div><strong>Matching Payments Found:</strong> <strong style={{ color: 'var(--green-700)', fontSize: '1.05rem' }}>{reconPreview.matchedRegIds.length}</strong></div>
+              <div><strong>Unmatched / Pending Rows:</strong> {Math.max(0, reconPreview.totalRows - reconPreview.matchedRegIds.length)}</div>
+            </div>
+
+            <p style={{ fontSize: '0.8125rem', color: 'var(--muted)', marginBottom: '1.5rem', lineHeight: 1.5 }}>
+              Clicking apply will verify all matching payment records, issue their delegate passes, log audit entries, and save this bank statement CSV into reconciliation history.
+            </p>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
               <button
                 type="button"
-                onClick={() => setActiveModalReg(null)}
+                onClick={() => setReconPreview(null)}
                 className="btn-secondary"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={() => handleApprove(activeModalReg.id)}
+                onClick={handleApplyBulkRecon}
                 className="btn-primary"
                 style={{ backgroundColor: 'var(--green-600)', borderColor: 'var(--green-600)' }}
               >
                 <ShieldCheck size={16} />
-                <span>Approve & Unlock Delegate Pass</span>
+                <span>Apply Bulk Verification ({reconPreview.matchedRegIds.length} Payments)</span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reconciliation History Modal */}
+      {showHistoryModal && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0, left: 0, right: 0, bottom: 0,
+            backgroundColor: 'rgba(11, 31, 58, 0.75)',
+            backdropFilter: 'blur(3px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zIndex: 2500,
+            padding: '1rem'
+          }}
+          onClick={() => setShowHistoryModal(false)}
+        >
+          <div
+            className="card-academic"
+            style={{ width: '100%', maxWidth: '700px', padding: '2rem', maxHeight: '85vh', overflowY: 'auto' }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border)', paddingBottom: '0.75rem', marginBottom: '1.25rem' }}>
+              <div>
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+                  Bank Statement Reconciliation History ({reconAudits.length})
+                </h3>
+                <span style={{ fontSize: '0.775rem', color: 'var(--muted)' }}>
+                  Stored audit records of past uploaded CSV files and verified counts
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHistoryModal(false)}
+                style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: '1.25rem', cursor: 'pointer' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {reconAudits.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--muted)', fontSize: '0.875rem' }}>
+                No past reconciliation audits stored yet. Upload a bank statement CSV to begin.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {reconAudits.map(audit => (
+                  <div key={audit.id} style={{ backgroundColor: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '1.25rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
+                      <div>
+                        <span className="mono-track-pill">{audit.id}</span>
+                        <h4 style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--navy-900)', margin: '0.35rem 0 0.2rem 0' }}>
+                          📄 {audit.fileName}
+                        </h4>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+                          Verified by <strong>{audit.adminName}</strong> on {new Date(audit.verifiedAt).toLocaleString('en-IN')}
+                        </div>
+                      </div>
+
+                      <div style={{ textAlign: 'right' }}>
+                        <span className="badge-pill badge-green" style={{ fontSize: '0.75rem' }}>
+                          Matched: {audit.matchedCount} / {audit.totalRows} rows
+                        </span>
+                        <div style={{ marginTop: '0.5rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const blob = new Blob([audit.fileContent], { type: 'text/csv' });
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement('a');
+                              a.href = url;
+                              a.download = audit.fileName;
+                              a.click();
+                            }}
+                            className="btn-secondary"
+                            style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
+                          >
+                            Download Stored CSV
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

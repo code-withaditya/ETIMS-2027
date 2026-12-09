@@ -32,7 +32,7 @@ export const BottomActionBar: React.FC<BottomActionBarProps> = ({ onOpenMenu }) 
       }}
     >
       <Link
-        href={isAuthenticated ? "/delegate/submit-paper" : "/delegate/login?redirect=/delegate/submit-paper"}
+        href={isAuthenticated ? "/participant/submit-paper" : "/participant/login?redirect=/participant/submit-paper"}
         style={{
           flex: 1,
           display: 'flex',
@@ -51,7 +51,7 @@ export const BottomActionBar: React.FC<BottomActionBarProps> = ({ onOpenMenu }) 
       </Link>
 
       <Link
-        href={isAuthenticated ? "/delegate/register" : "/delegate/signup"}
+        href={isAuthenticated ? "/participant/register" : "/participant/signup"}
         style={{
           flex: 1.2,
           display: 'flex',

@@ -32,10 +32,60 @@ interface KnowledgeChunk {
 
 export const INITIAL_BROCHURE_ENTRIES: CustomKnowledgeEntry[] = [
   {
+    id: 'brochure-about',
+    title: 'About ETIMS 2027 & NSIT Bihta Venue',
+    category: 'Venue',
+    content: 'ETIMS 2027 (1st National Conference on Emerging Technologies, Innovation and Multidisciplinary Studies) is scheduled for 23–24 July 2027 in physical mode at Netaji Subhas Institute of Technology (NSIT), Amhara, Bihta, Patna – 801106, Bihar, India. Established in 2007 on a 9.2-acre campus, approved by AICTE & DST Bihar, and affiliated with BEU, SBTE & AKU. Expected attendance: ~200–300 participants featuring keynote and invited lectures, oral and poster sessions, and panel discussions. Awards include Best Paper, Best Student Paper, and Best Poster.\n\nLeadership:\n• Chief Patron: Mr. M. M. Singh\n• Patron: Mrs. Nitu Singh\n• Co-Patron: Dr. Jyotirmayee Dalei\n• Convenor: Dr. Atif Hussain (etims2027@nsiterp.in | +91 83402 58426)\n• Co-Convenors: Dr. Rajan, Mr. Deepansh, Dr. Gautam Kumar Yadav, Md. Farrukh, Mr. Nilanjan Manna',
+    isActive: true,
+    source: 'Brochure',
+    updatedBy: 'Official Brochure',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'brochure-tracks-all',
+    title: 'All 8 Technical Tracks (T1–T8) & Submission Guidelines',
+    category: 'Tracks',
+    content: 'ETIMS 2027 spans 8 Technical Tracks:\n• T1: Computer Science and AI\n• T2: Civil Engineering and Infrastructure\n• T3: Electrical Engineering\n• T4: Mechanical and Manufacturing Engineering\n• T5: Electronics and Communication Engineering\n• T6: Applied Science\n• T7: Management\n• T8: Humanities and Library Science\n\nSubmission Guidelines:\n• Abstract Word Count: Strictly 250 to 300 words.\n• Manuscript Type: Original, unpublished research or review papers.\n• File Format: PDF or DOCX (max 10 MB).\n• Peer Review & Presentation: Rigorous peer review; at least one author of each accepted manuscript must complete registration and present in person at NSIT Bihta.',
+    isActive: true,
+    source: 'Brochure',
+    updatedBy: 'Official Brochure',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'brochure-reg-login',
+    title: 'Participant Registration, Login & Profile Details',
+    category: 'Rules',
+    content: 'Participants can sign up at /delegate/signup/, log in at /delegate/login/, and manage conference profile details at /delegate/profile/. Registration includes conference participation, kit/materials, physical session refreshments/meals, and applicable certificate.',
+    isActive: true,
+    source: 'Brochure',
+    updatedBy: 'Official Brochure',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'brochure-sponsors',
+    title: 'Sponsors & Partners & Sponsorship Inquiry',
+    category: 'Custom Notes',
+    content: 'ETIMS 2027 is proudly supported by leading academic bodies (IEEE Bihar Subsection, Springer Nature, Elsevier Publications), affiliating universities (BEU, SBTE, AKU), and industry technology pioneers. View active patrons and partners on the landing page at /#sponsors. For sponsorship inquiries, contact Convenor Dr. Atif Hussain at etims2027@nsiterp.in.',
+    isActive: true,
+    source: 'Brochure',
+    updatedBy: 'Official Brochure',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'brochure-volunteers',
+    title: 'NSIT Student Volunteers Registration & Login',
+    category: 'Custom Notes',
+    content: 'NSIT student volunteers can register at /volunteers/register and log in at /admin/login/ using staff credentials to assist with guest check-ins, delegate badge scanning, and venue management.',
+    isActive: true,
+    source: 'Brochure',
+    updatedBy: 'Official Brochure',
+    createdAt: new Date().toISOString()
+  },
+  {
     id: 'brochure-fee',
-    title: 'Registration & Delegate Fee Structure',
+    title: 'Registration & Participant Fee Structure',
     category: 'Fees',
-    content: 'Faculty / Academicians: Early Bird ₹2,500 | Regular ₹3,000\nIndustry Professionals: Early Bird ₹3,500 | Regular ₹4,000\nResearch Scholars / PG Students: Early Bird ₹1,500 | Regular ₹2,000\nUG Students: Early Bird ₹800 | Regular ₹1,000\nNon-presenting Co-author / Attendee: ₹500\n\nEarly bird registration is applicable up to 20 June 2027. Regular registration is open until 10 July 2027.',
+    content: 'Registration Fee Structure (INR — Early Bird / Regular):\n• Faculty / Academicians: Early Bird ₹2,500 | Regular ₹3,000\n• Industry Professionals: Early Bird ₹3,500 | Regular ₹4,000\n• Research Scholars / PG Students: Early Bird ₹1,500 | Regular ₹2,000\n• UG Students: Early Bird ₹800 | Regular ₹1,000\n• Non-presenting Co-author / Attendee: ₹500 | Regular ₹500\n\nNote: Registration includes conference participation, participant kit/materials, physical session refreshments/meals, and applicable certificate. Publication charges, if any, will be notified separately following publisher confirmation. No general free registration slab is listed in current brochure records. For special waiver or institutional queries, contact Convenor Dr. Atif Hussain at etims2027@nsiterp.in.',
     isActive: true,
     source: 'Brochure',
     updatedBy: 'Official Brochure',
@@ -45,27 +95,7 @@ export const INITIAL_BROCHURE_ENTRIES: CustomKnowledgeEntry[] = [
     id: 'brochure-dates',
     title: 'Important Milestones & Dates',
     category: 'Dates',
-    content: 'Call for Papers Opens: January 2027\nFull Paper Submission Deadline: 30 March 2027\nNotification of Acceptance: 31 May 2027\nCamera-ready Full Manuscript & Early Bird Registration: 20 June 2027\nFinal Registration Deadline: 10 July 2027\nConference Dates: 23–24 July 2027 (Physical Mode at NSIT Bihta, Patna)',
-    isActive: true,
-    source: 'Brochure',
-    updatedBy: 'Official Brochure',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'brochure-tracks',
-    title: '8 Technical Tracks (T1–T8)',
-    category: 'Tracks',
-    content: 'T1: Computer Science and AI\nT2: Civil Engineering and Infrastructure\nT3: Electrical Engineering\nT4: Mechanical and Manufacturing Engineering\nT5: Electronics and Communication Engineering\nT6: Applied Science\nT7: Management\nT8: Humanities and Library Science',
-    isActive: true,
-    source: 'Brochure',
-    updatedBy: 'Official Brochure',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'brochure-rules',
-    title: 'Paper Submission & Abstract Guidelines',
-    category: 'Rules',
-    content: 'Abstract Word Count: Strictly 250 to 300 words. Manuscript Type: Original, unpublished research or review papers. File Format: PDF or DOCX (max 10 MB). Presentation Requirement: At least one author of each accepted manuscript must complete registration and present in person at NSIT Bihta.',
+    content: 'Important Conference Dates (Tentative / Provisional):\n• Call for Papers Opens: 5 January 2027\n• Full Paper Submission Deadline: 30 March 2027\n• Notification of Acceptance: 31 May 2027\n• Camera-ready Full Manuscript Deadline: 20 June 2027\n• Early Bird Registration Deadline: 20 June 2027\n• Final Registration Deadline: 10 July 2027\n• Conference Dates: 23–24 July 2027 (Physical Mode at NSIT Bihta, Patna)',
     isActive: true,
     source: 'Brochure',
     updatedBy: 'Official Brochure',
@@ -75,7 +105,7 @@ export const INITIAL_BROCHURE_ENTRIES: CustomKnowledgeEntry[] = [
     id: 'brochure-venue',
     title: 'Venue & Secretariat Contact',
     category: 'Venue',
-    content: 'Netaji Subhas Institute of Technology (NSIT), Amhara, Bihta, Patna – 801106, Bihar, India.\nConference Convenor: Dr. Atif Hussain\nEmail: etims2027@nsiterp.in\nPhone: +91 83402 58426',
+    content: 'Netaji Subhas Institute of Technology (NSIT), Amhara, Bihta, Patna – 801106, Bihar, India.\nConference Convenor: Dr. Atif Hussain\nEmail: etims2027@nsiterp.in\nPhone: +91 83402 58426\nTravel: Bihta is located ~30 km west of Patna, well connected by rail (Bihta/Patna Junction) and air (Jay Prakash Narayan International Airport, Patna) with campus transit support.',
     isActive: true,
     source: 'Brochure',
     updatedBy: 'Official Brochure',
@@ -124,11 +154,21 @@ export const AiKnowledgeService = {
   }
 };
 
-export const AiService = {
-  async queryAssistant(query: string): Promise<{ text: string; sourceUrl?: string; sourceLabel?: string }> {
-    // Simulate brief thinking delay for realistic UX
-    await new Promise(resolve => setTimeout(resolve, 400));
+export const STORE_KEYS_AI_TOGGLE = 'etims_ai_assistant_on';
 
+export const AiService = {
+  isAiEnabled(): boolean {
+    if (typeof window === 'undefined') return true;
+    const val = localStorage.getItem(STORE_KEYS_AI_TOGGLE);
+    return val !== 'false';
+  },
+
+  setAiEnabled(enabled: boolean): void {
+    if (typeof window === 'undefined') return;
+    localStorage.setItem(STORE_KEYS_AI_TOGGLE, String(enabled));
+  },
+
+  async queryAssistant(query: string): Promise<{ text: string; sourceUrl?: string; sourceLabel?: string }> {
     const normalized = query.toLowerCase().trim();
     if (!normalized) {
       return {
@@ -136,10 +176,31 @@ export const AiService = {
       };
     }
 
-    // Check all active records (Brochure and Custom)
+    try {
+      const activeEntries = AiKnowledgeService.getCustomEntries().filter(e => e.isActive);
+      const res = await fetch('/api/ai-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, activeKnowledge: activeEntries })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        return {
+          text: data.text,
+          sourceUrl: data.sourceUrl,
+          sourceLabel: data.sourceLabel
+        };
+      }
+    } catch (err) {
+      console.error('API ai-chat call failed, falling back to local heuristic RAG:', err);
+    }
+
+    // Fallback local heuristic RAG if API fails
+    await new Promise(resolve => setTimeout(resolve, 300));
     const activeEntries = AiKnowledgeService.getCustomEntries().filter(e => e.isActive);
     for (const ent of activeEntries) {
-      if (normalized.includes(ent.title.toLowerCase()) || normalized.includes(ent.category.toLowerCase()) || ent.content.toLowerCase().includes(normalized)) {
+      if (normalized.includes(ent.title.toLowerCase()) || normalized.includes(ent.category.toLowerCase())) {
         return {
           text: `**${ent.title}** (${ent.category}):\n\n${ent.content}`,
           sourceUrl: '/admin/ai-knowledge',
@@ -148,23 +209,8 @@ export const AiService = {
       }
     }
 
-    // General AI / Technical Support Support
-    if (
-      normalized.includes('what is') || normalized.includes('how to') || normalized.includes('explain') || 
-      normalized.includes('python') || normalized.includes('javascript') || normalized.includes('machine learning') || 
-      normalized.includes('artificial intelligence') || normalized.includes('neural') || normalized.includes('algorithm') || 
-      normalized.includes('science') || normalized.includes('research') || normalized.includes('help') || normalized.includes('code')
-    ) {
-      return {
-        text: `As your ETIMS 2027 intelligent conference assistant, I am happy to help answer general academic, engineering, and technology questions as well!\n\nRegarding your query about "${query}":\n\n• **Core Principle:** In technical research and multidisciplinary studies, clear conceptual structuring, robust methodology, and precise implementation are paramount.\n• **Context:** If you are preparing a paper for ETIMS 2027 across our 8 Technical Tracks (T1–T8), ensure your methodology aligns with contemporary state-of-the-art standards.\n\nFor specific conference deadlines, fee slabs, or venue details for ETIMS 2027 at NSIT Bihta, please feel free to ask or reach out to Convenor Dr. Atif Hussain at etims2027@nsiterp.in.`,
-        sourceUrl: '/tracks',
-        sourceLabel: 'ETIMS 2027 Research Assistance'
-      };
-    }
-
-    // Grounded Fallback with Contact Details
     return {
-      text: `I have searched the approved ETIMS 2027 conference records and custom knowledge base for your query. While exact details aren't explicitly listed in our current knowledge chunks, our team is here to assist.\n\nPlease contact Conference Convenor Dr. Atif Hussain directly at **etims2027@nsiterp.in** or call **+91 83402 58426** for prompt clarification.`,
+      text: `I have searched the approved ETIMS 2027 conference records. For specific inquiries not covered here, please contact Conference Convenor Dr. Atif Hussain directly at **etims2027@nsiterp.in** or call **+91 83402 58426**.`,
       sourceUrl: '/contact',
       sourceLabel: 'Convenor Secretariat Contact'
     };

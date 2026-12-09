@@ -17,12 +17,12 @@ export default function AdminSettingsPage() {
   const [closedMessage, setClosedMessage] = useState('Registrations for ETIMS 2027 have been temporarily suspended by the Admin.');
   const [savedSettings, setSavedSettings] = useState(false);
 
-  // Payment Gateway Mode states
-  const [gatewayMode, setGatewayMode] = useState<'phonepe' | 'bank_transfer'>('phonepe');
+  // Payment Gateway Mode states (Direct Bank Transfer with QR & Screenshot)
   const [bankName, setBankName] = useState('State Bank of India (NSIT Bihta Conference A/C)');
   const [bankAccNo, setBankAccNo] = useState('39820100012345');
   const [bankIfsc, setBankIfsc] = useState('SBIN0015123');
   const [upiId, setUpiId] = useState('nsit.etims2027@sbi');
+  const [qrCodeUrl, setQrCodeUrl] = useState('');
   const [savedPaymentSettings, setSavedPaymentSettings] = useState(false);
 
   // Sponsors Manager states
@@ -44,8 +44,6 @@ export default function AdminSettingsPage() {
     const storedMsg = localStorage.getItem('etims_reg_closed_msg');
     if (storedMsg !== null) setClosedMessage(storedMsg);
 
-    const storedMode = localStorage.getItem('etims_gateway_mode');
-    if (storedMode === 'phonepe' || storedMode === 'bank_transfer') setGatewayMode(storedMode);
     const storedBName = localStorage.getItem('etims_bank_name');
     if (storedBName) setBankName(storedBName);
     const storedBAcc = localStorage.getItem('etims_bank_acc');
@@ -54,6 +52,8 @@ export default function AdminSettingsPage() {
     if (storedBIfsc) setBankIfsc(storedBIfsc);
     const storedUpi = localStorage.getItem('etims_bank_upi');
     if (storedUpi) setUpiId(storedUpi);
+    const storedQr = localStorage.getItem('etims_bank_qr');
+    if (storedQr) setQrCodeUrl(storedQr);
 
     setSponsors(SponsorsService.getAll());
   }, []);
@@ -75,17 +75,20 @@ export default function AdminSettingsPage() {
 
   const handleSavePaymentSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    localStorage.setItem('etims_gateway_mode', gatewayMode);
+    localStorage.setItem('etims_gateway_mode', 'bank_transfer');
     localStorage.setItem('etims_bank_name', bankName);
     localStorage.setItem('etims_bank_acc', bankAccNo);
     localStorage.setItem('etims_bank_ifsc', bankIfsc);
     localStorage.setItem('etims_bank_upi', upiId);
+    if (qrCodeUrl) {
+      localStorage.setItem('etims_bank_qr', qrCodeUrl);
+    }
     setSavedPaymentSettings(true);
     AuthService.logAudit(
       session?.role || 'SUPER_ADMIN',
       session?.name || 'Super Admin',
       'UPDATE_PAYMENT_GATEWAY_MODE',
-      `Active Payment Gateway Mode: ${gatewayMode}`
+      `Active Payment Gateway Mode: Direct Bank Transfer + QR Code & Screenshot Verification`
     );
     setTimeout(() => setSavedPaymentSettings(false), 3000);
   };
@@ -333,111 +336,94 @@ export default function AdminSettingsPage() {
           </div>
           <div>
             <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
-              Payment Gateway Mode & Bank Details Manager
+              Bank Details & QR Code Manager (Sole Payment Mode)
             </h3>
             <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-              Choose between automated PhonePe Gateway or Direct Bank Transfer with payment screenshot verification
+              Configure conference bank remittance details and upload the active Payment QR Code image for delegate screenshot verification
             </span>
           </div>
         </div>
 
         {savedPaymentSettings && (
           <div style={{ backgroundColor: 'var(--green-50)', color: 'var(--green-700)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', fontWeight: 600, marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <CheckCircle2 size={18} /> Payment gateway configuration updated successfully!
+            <CheckCircle2 size={18} /> Bank remittance and QR code settings updated successfully!
           </div>
         )}
 
         <form onSubmit={handleSavePaymentSettings}>
-          <div style={{ marginBottom: '1.5rem' }}>
-            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: 'var(--navy-900)', marginBottom: '0.5rem' }}>
-              Active Payment Integration Mode
-            </label>
-            <div style={{ display: 'flex', gap: '1rem' }}>
-              <button
-                type="button"
-                onClick={() => setGatewayMode('phonepe')}
-                style={{
-                  flex: 1,
-                  padding: '0.75rem',
-                  borderRadius: 'var(--radius-md)',
-                  fontWeight: 750,
-                  fontSize: '0.875rem',
-                  border: gatewayMode === 'phonepe' ? '2px solid var(--blue-600)' : '1px solid var(--border)',
-                  backgroundColor: gatewayMode === 'phonepe' ? 'var(--blue-50)' : 'var(--surface)',
-                  color: gatewayMode === 'phonepe' ? 'var(--blue-800)' : 'var(--muted)',
-                  cursor: 'pointer'
-                }}
-              >
-                📱 PhonePe Payment Gateway (Automated)
-              </button>
-              <button
-                type="button"
-                onClick={() => setGatewayMode('bank_transfer')}
-                style={{
-                  flex: 1,
-                  padding: '0.75rem',
-                  borderRadius: 'var(--radius-md)',
-                  fontWeight: 750,
-                  fontSize: '0.875rem',
-                  border: gatewayMode === 'bank_transfer' ? '2px solid var(--blue-600)' : '1px solid var(--border)',
-                  backgroundColor: gatewayMode === 'bank_transfer' ? 'var(--blue-50)' : 'var(--surface)',
-                  color: gatewayMode === 'bank_transfer' ? 'var(--blue-800)' : 'var(--muted)',
-                  cursor: 'pointer'
-                }}
-              >
-                🏛️ Direct Bank Transfer + Screenshot Verification
-              </button>
+          <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1.25rem', borderRadius: 'var(--radius-md)', marginBottom: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <h4 style={{ fontSize: '0.95rem', fontWeight: 750, color: 'var(--navy-900)', margin: 0 }}>
+              Conference Bank Account, UPI & QR Code
+            </h4>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div>
+                <label className="form-label" style={{ fontSize: '0.8125rem' }}>Bank & Account Name</label>
+                <input
+                  type="text"
+                  value={bankName}
+                  onChange={e => setBankName(e.target.value)}
+                  className="form-control-custom"
+                />
+              </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '0.8125rem' }}>Account Number</label>
+                <input
+                  type="text"
+                  value={bankAccNo}
+                  onChange={e => setBankAccNo(e.target.value)}
+                  className="form-control-custom"
+                />
+              </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '0.8125rem' }}>IFSC Code</label>
+                <input
+                  type="text"
+                  value={bankIfsc}
+                  onChange={e => setBankIfsc(e.target.value)}
+                  className="form-control-custom"
+                />
+              </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '0.8125rem' }}>Conference UPI ID</label>
+                <input
+                  type="text"
+                  value={upiId}
+                  onChange={e => setUpiId(e.target.value)}
+                  className="form-control-custom"
+                />
+              </div>
+            </div>
+
+            <div style={{ marginTop: '0.5rem' }}>
+              <label className="form-label" style={{ fontSize: '0.8125rem' }}>Payment QR Code Image (Upload / Replace)</label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                {qrCodeUrl && (
+                  <div style={{ width: '80px', height: '80px', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border)', background: '#fff' }}>
+                    <img src={qrCodeUrl} alt="QR Preview" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                  </div>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onload = ev => {
+                        if (ev.target?.result) setQrCodeUrl(ev.target.result as string);
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                  className="form-control-custom"
+                  style={{ padding: '0.4rem', fontSize: '0.8125rem', flex: 1 }}
+                />
+              </div>
             </div>
           </div>
 
-          {gatewayMode === 'bank_transfer' && (
-            <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1.25rem', borderRadius: 'var(--radius-md)', marginBottom: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <h4 style={{ fontSize: '0.95rem', fontWeight: 750, color: 'var(--navy-900)', margin: 0 }}>
-                Conference Bank Account & UPI Details (Shown to Delegates)
-              </h4>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                <div>
-                  <label className="form-label" style={{ fontSize: '0.8125rem' }}>Bank & Account Name</label>
-                  <input
-                    type="text"
-                    value={bankName}
-                    onChange={e => setBankName(e.target.value)}
-                    className="form-control-custom"
-                  />
-                </div>
-                <div>
-                  <label className="form-label" style={{ fontSize: '0.8125rem' }}>Account Number</label>
-                  <input
-                    type="text"
-                    value={bankAccNo}
-                    onChange={e => setBankAccNo(e.target.value)}
-                    className="form-control-custom"
-                  />
-                </div>
-                <div>
-                  <label className="form-label" style={{ fontSize: '0.8125rem' }}>IFSC Code</label>
-                  <input
-                    type="text"
-                    value={bankIfsc}
-                    onChange={e => setBankIfsc(e.target.value)}
-                    className="form-control-custom"
-                  />
-                </div>
-                <div>
-                  <label className="form-label" style={{ fontSize: '0.8125rem' }}>Conference UPI ID</label>
-                  <input
-                    type="text"
-                    value={upiId}
-                    onChange={e => setUpiId(e.target.value)}
-                    className="form-control-custom"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
           <button type="submit" className="btn-primary">
-            Save Payment Gateway Settings
+            Save Payment & QR Code Settings
           </button>
         </form>
       </div>

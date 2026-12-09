@@ -3,14 +3,16 @@
 import React, { useState, useEffect } from 'react';
 import { useAdminAuth } from '@/context/AdminAuthProvider';
 import { AuthService } from '@/services/auth.service';
-import { AiKnowledgeService, CustomKnowledgeEntry } from '@/services/ai.service';
-import { Bot, Plus, Trash2, Edit2, ShieldCheck, Search, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
+import { AiKnowledgeService, CustomKnowledgeEntry, AiService } from '@/services/ai.service';
+import { Bot, Plus, Trash2, Edit2, ShieldCheck, Search, CheckCircle2, ChevronDown, ChevronUp, Lock, Unlock, Upload, FileText } from 'lucide-react';
 
 export default function AdminAiKnowledgePage() {
   const { session } = useAdminAuth();
   const [entries, setEntries] = useState<CustomKnowledgeEntry[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  const [aiEnabled, setAiEnabled] = useState(true);
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<CustomKnowledgeEntry['category']>('FAQs');
@@ -21,7 +23,53 @@ export default function AdminAiKnowledgePage() {
 
   useEffect(() => {
     setEntries(AiKnowledgeService.getCustomEntries());
+    setAiEnabled(AiService.isAiEnabled());
   }, []);
+
+  const handleToggleAiGlobal = (enabled: boolean) => {
+    AiService.setAiEnabled(enabled);
+    setAiEnabled(enabled);
+    AuthService.logAudit(
+      session?.role || 'SUPER_ADMIN',
+      session?.name || 'Super Admin',
+      'UPDATE_AI_ASSISTANT_STATUS',
+      `AI Assistant Master Status: ${enabled ? 'ON' : 'OFF'}`
+    );
+  };
+
+  const handleAddFileRecord = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (uploadEvent) => {
+      const fileText = uploadEvent.target?.result as string;
+      if (fileText) {
+        const recordTitle = title.trim() || `Document: ${file.name}`;
+        AiKnowledgeService.addEntry({
+          title: recordTitle,
+          category,
+          content: fileText.substring(0, 8000),
+          isActive,
+          updatedBy: session?.name || 'Staff Admin'
+        }, session?.name || 'Staff Admin');
+
+        setTitle('');
+        setContent('');
+        setIsActive(true);
+        setEntries(AiKnowledgeService.getCustomEntries());
+        setSuccessMsg(`Successfully uploaded "${file.name}" and added to Stored Knowledge Records!`);
+        setTimeout(() => setSuccessMsg(null), 4000);
+        AuthService.logAudit(
+          session?.role || 'SUPER_ADMIN',
+          session?.name || 'Admin',
+          'UPLOAD_AI_DOCUMENT',
+          `Uploaded file for RAG indexing: ${file.name}`
+        );
+      }
+    };
+    reader.readAsText(file);
+  };
 
   const handleSaveEntry = (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,11 +177,79 @@ export default function AdminAiKnowledgePage() {
         </div>
       )}
 
+      {/* AI Assistant Master Toggle Card */}
+      <div className="card-academic mb-4" style={{ padding: '1.75rem 2rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div className="icon-tile" style={{ backgroundColor: aiEnabled ? 'var(--green-50)' : 'var(--red-50)', color: aiEnabled ? 'var(--green-600)' : 'var(--red-600)' }}>
+              {aiEnabled ? <Unlock size={20} /> : <Lock size={20} />}
+            </div>
+            <div>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+                AI Assistant Live Status: {aiEnabled ? 'ON (Active across site)' : 'OFF (Hidden across site)'}
+              </h3>
+              <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+                Master toggle to show or hide the floating ETIMS 2027 AI Assistant widget on all public pages
+              </span>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <button
+              type="button"
+              onClick={() => handleToggleAiGlobal(true)}
+              style={{
+                padding: '0.6rem 1.25rem',
+                borderRadius: 'var(--radius-md)',
+                fontWeight: 750,
+                fontSize: '0.8125rem',
+                border: aiEnabled ? '2px solid var(--green-600)' : '1px solid var(--border)',
+                backgroundColor: aiEnabled ? 'var(--green-50)' : 'var(--surface)',
+                color: aiEnabled ? 'var(--green-800)' : 'var(--muted)',
+                cursor: 'pointer'
+              }}
+            >
+              🟢 AI ON
+            </button>
+            <button
+              type="button"
+              onClick={() => handleToggleAiGlobal(false)}
+              style={{
+                padding: '0.6rem 1.25rem',
+                borderRadius: 'var(--radius-md)',
+                fontWeight: 750,
+                fontSize: '0.8125rem',
+                border: !aiEnabled ? '2px solid var(--red-600)' : '1px solid var(--border)',
+                backgroundColor: !aiEnabled ? 'var(--red-50)' : 'var(--surface)',
+                color: !aiEnabled ? 'var(--red-800)' : 'var(--muted)',
+                cursor: 'pointer'
+              }}
+            >
+              🔴 AI OFF
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* Add / Edit Form */}
       <div className="card-academic mb-4" style={{ padding: '2rem' }}>
-        <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '1.25rem' }}>
-          {editingId ? 'Edit Knowledge Record' : 'Add New Custom Knowledge Record'}
-        </h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
+          <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+            {editingId ? 'Edit Knowledge Record' : 'Add New Knowledge Record or Upload Document'}
+          </h3>
+
+          {!editingId && (
+            <label className="btn-secondary" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8125rem', padding: '0.45rem 1rem' }}>
+              <Upload size={15} /> Upload File / Document (.pdf, .txt, .md)
+              <input
+                type="file"
+                accept=".pdf,.txt,.md,.csv,.json"
+                onChange={handleAddFileRecord}
+                style={{ display: 'none' }}
+              />
+            </label>
+          )}
+        </div>
 
         <form onSubmit={handleSaveEntry}>
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '1rem', marginBottom: '1.25rem' }}>
@@ -265,8 +381,39 @@ export default function AdminAiKnowledgePage() {
 
                     <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
                       Updated by <strong>{ent.updatedBy || 'System'}</strong> on {new Date(ent.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                    </div>
-                  </div>
+        </div>
+      </div>
+
+      {/* Upload PDF / Files Card */}
+      <div className="card-academic mb-4" style={{ padding: '1.75rem 2rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div className="icon-tile" style={{ backgroundColor: 'var(--blue-50)', color: 'var(--blue-600)' }}>
+              <Upload size={20} />
+            </div>
+            <div>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+                Upload ETIMS 2027 PDF / Files for RAG Indexing
+              </h3>
+              <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+                Upload PDF, TXT, MD, CSV, or JSON documents to augment the Gemini AI Knowledge Base instantly
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <label className="btn-primary" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.25rem', fontSize: '0.8125rem' }}>
+              <FileText size={16} /> Choose Document (.pdf, .txt, .md)
+              <input
+                type="file"
+                accept=".pdf,.txt,.md,.csv,.json"
+                onChange={handleAddFileRecord}
+                style={{ display: 'none' }}
+              />
+            </label>
+          </div>
+        </div>
+      </div>
 
                   <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexShrink: 0 }}>
                     <button

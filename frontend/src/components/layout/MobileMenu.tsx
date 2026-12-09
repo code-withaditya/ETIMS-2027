@@ -45,10 +45,10 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
     { href: '/about', label: 'About Conference (Vision & Scope)' },
     { href: '/about-nsit', label: 'About Host NSIT Bihta' },
     { href: '/committees', label: 'Organising Committees' },
-    { href: '/tracks', label: '8 Technical Tracks (T1–T8)' },
-    { href: '/important-dates', label: 'Important Dates & Milestones' },
-    { href: '/papers/submit', label: 'Paper Submission Guidelines' },
-    { href: '/registration', label: 'Registration Fees & PhonePe' },
+    { href: '/tracks', label: 'Technical Tracks (T1–T8)' },
+    { href: '/important-dates', label: 'Conference Schedule & Timeline' },
+    { href: '/submission', label: 'Full Paper Submission Portal' },
+
     { href: '/contact', label: 'Venue & Contact' },
     { href: '/admin/login', label: 'Staff Admin Portal' },
     { href: '/faq', label: 'Frequently Asked Questions' },
@@ -133,7 +133,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
               </div>
               <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem' }}>
                 <Link
-                  href="/delegate"
+                  href="/participant"
                   onClick={onClose}
                   style={{
                     flex: 1,
@@ -177,7 +177,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               <Link
-                href="/delegate/login"
+                href="/participant/login"
                 onClick={onClose}
                 style={{
                   display: 'flex',
@@ -198,7 +198,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
                 Delegate Login
               </Link>
               <Link
-                href="/delegate/signup"
+                href="/participant/signup"
                 onClick={onClose}
                 style={{
                   display: 'flex',

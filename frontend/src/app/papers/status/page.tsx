@@ -101,7 +101,7 @@ export default function PaperStatusLookupPage() {
                 No Submission Found
               </h4>
               <p style={{ fontSize: '0.875rem', color: 'var(--muted)', margin: 0 }}>
-                No paper matches the reference code <strong>{paperId}</strong> in local records. Please check the ID or log into your delegate dashboard.
+                 No paper matches the reference code <strong>{paperId}</strong> in local records. Please check the ID or log into your participant dashboard.
               </p>
             </div>
           )}

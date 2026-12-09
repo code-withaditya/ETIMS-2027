@@ -23,10 +23,10 @@ export const SITE_CONFIG = {
     schedule: "/schedule",
     faq: "/faq",
     announcements: "/announcements",
-    delegateLogin: "/delegate/login",
-    delegateSignup: "/delegate/signup",
-    delegateRegister: "/delegate/register",
-    delegateDashboard: "/delegate",
+    delegateLogin: "/participant/login",
+    delegateSignup: "/participant/signup",
+    delegateRegister: "/participant/register",
+    delegateDashboard: "/participant",
     adminLogin: "/admin/login",
     adminDashboard: "/admin"
   }

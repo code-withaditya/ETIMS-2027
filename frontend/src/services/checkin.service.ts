@@ -13,55 +13,71 @@ export interface ScanCheckinResult {
 
 export const CheckinService = {
   processScan(qrOrPassId: string, scannedBy: string): ScanCheckinResult {
-    let registrationId = qrOrPassId.trim();
+    const rawInput = qrOrPassId.trim();
+    let registrationId = rawInput;
+    let isLegacyPass = false;
 
-    // Check if it's full QR payload
-    if (qrOrPassId.includes('|')) {
-      const verified = parseAndVerifyQrPayload(qrOrPassId);
-      if (!verified.isValidFormat || !verified.registrationId) {
-        AuthService.logAudit('SUPER_ADMIN', scannedBy, 'QR_SCAN_INVALID', `Failed checksum or format: ${qrOrPassId}`);
-        return {
-          status: 'RED',
-          message: verified.error || 'Invalid QR code. The pass does not match ETIMS 2027 security standards.'
-        };
-      }
+    // Use robust qrPayload parser with backward-compatible legacy pass support
+    const verified = parseAndVerifyQrPayload(rawInput);
+    if (verified.isValidFormat && verified.registrationId) {
       registrationId = verified.registrationId;
+      isLegacyPass = !!verified.isLegacy;
+    } else {
+      // Fallback clean-up for legacy or manual strings
+      const match = rawInput.match(/REG-ETIMS27-[0-9]+/i);
+      if (match) {
+        registrationId = match[0];
+        isLegacyPass = true;
+      }
     }
 
     // Lookup registration
-    const reg = PaymentService.getById(registrationId);
+    const allRegs = PaymentService.getAll();
+    let reg = allRegs.find(r => r.id.toLowerCase() === registrationId.toLowerCase());
+
+    // If not found in primary list, check legacy keys or fallback storage
+    if (!reg) {
+      for (const r of allRegs) {
+        if (r.delegateId.toLowerCase() === registrationId.toLowerCase() || r.delegateEmail.toLowerCase() === registrationId.toLowerCase()) {
+          reg = r;
+          break;
+        }
+      }
+    }
+
     if (!reg) {
       AuthService.logAudit('SUPER_ADMIN', scannedBy, 'SCAN_UNKNOWN_PASS', `Pass ID not found in database: ${registrationId}`);
       return {
         status: 'RED',
-        message: `Pass ID "${registrationId}" not found in conference records.`
+        message: `Pass ID or QR Payload "${rawInput.substring(0, 24)}..." not found in conference records.`
       };
     }
 
-    if (reg.paymentStatus !== 'paid') {
-      AuthService.logAudit('SUPER_ADMIN', scannedBy, 'SCAN_UNPAID_PASS', `Attempted check-in on unpaid pass ${registrationId}`);
+    const isPaidOrVerified = reg.paymentStatus === 'paid' || reg.paymentStatus === 'VERIFIED';
+    if (!isPaidOrVerified) {
+      AuthService.logAudit('SUPER_ADMIN', scannedBy, 'SCAN_UNPAID_PASS', `Attempted check-in on unpaid pass ${reg.id}`);
       return {
         status: 'RED',
         registration: reg,
-        message: `Registration fee payment is PENDING. Delegate must complete payment before check-in.`
+        message: `Registration status is PENDING/UNPAID. Pass verification required before check-in.`
       };
     }
 
     // Check if already checked in
     if (reg.isCheckedIn) {
       const timeStr = reg.checkedInAt ? new Date(reg.checkedInAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'earlier';
-      AuthService.logAudit('SUPER_ADMIN', scannedBy, 'SCAN_DUPLICATE', `Duplicate scan for ${reg.delegateName} (${registrationId})`);
+      AuthService.logAudit('SUPER_ADMIN', scannedBy, 'SCAN_DUPLICATE', `Duplicate scan for ${reg.delegateName} (${reg.id})`);
       return {
         status: 'AMBER',
         registration: reg,
         checkedInTimeFormatted: timeStr,
-        message: `Already checked in today at ${timeStr}. Duplicate entry flagged.`
+        message: `Already checked in today at ${timeStr}. Duplicate entry flagged (${isLegacyPass ? 'Legacy Pass' : 'Current Pass'}).`
       };
     }
 
     // Mark checked in
     const list = PaymentService.getAll();
-    const idx = list.findIndex(r => r.id === registrationId);
+    const idx = list.findIndex(r => r.id === reg!.id);
     const now = new Date().toISOString();
     list[idx].isCheckedIn = true;
     list[idx].checkedInAt = now;
@@ -76,15 +92,15 @@ export const CheckinService = {
       'SUPER_ADMIN',
       scannedBy,
       'CHECK_IN_SUCCESS',
-      `Checked in ${reg.delegateName} (${reg.categoryLabel}). Time: ${timeFormatted}`,
-      registrationId
+      `Checked in ${reg.delegateName} (${reg.categoryLabel}) [${isLegacyPass ? 'Legacy Pass' : 'Current Pass'}]. Time: ${timeFormatted}`,
+      reg.id
     );
 
     return {
       status: 'GREEN',
       registration: list[idx],
       checkedInTimeFormatted: timeFormatted,
-      message: `Check-in successful! Welcome ${reg.delegateName} to ETIMS 2027.`,
+      message: `Check-in successful! Welcome ${reg.delegateName} to ETIMS 2027 (${isLegacyPass ? 'Legacy Pass Recognized' : 'Current Pass'}).`,
       canUndo: true
     };
   },
@@ -120,8 +136,11 @@ export const CheckinService = {
 
   getStats(): { totalRegistered: number; totalPaid: number; checkedInCount: number } {
     const list = PaymentService.getAll();
-    const totalRegistered = list.length;
-    const totalPaid = list.filter(r => r.paymentStatus === 'paid').length;
+    
+    // Deduplicate unique delegates for accurate totals
+    const uniqueDelegates = new Set(list.map(r => r.delegateId || r.delegateEmail));
+    const totalRegistered = uniqueDelegates.size;
+    const totalPaid = list.filter(r => r.paymentStatus === 'paid' || r.paymentStatus === 'VERIFIED').length;
     const checkedInCount = list.filter(r => r.isCheckedIn).length;
 
     return { totalRegistered, totalPaid, checkedInCount };

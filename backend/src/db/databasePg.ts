@@ -186,6 +186,10 @@ export async function initDatabase() {
     client.release();
     console.log('[DB] PostgreSQL tables and indexes successfully initialized.');
     await seedPostgresDatabase(pool);
+
+    // Initialize Email Center tables
+    const { createEmailTables } = await import('./emailDb');
+    await createEmailTables(pool);
   } catch (error) {
     console.error('[DB] Error initializing PostgreSQL database:', error);
   }

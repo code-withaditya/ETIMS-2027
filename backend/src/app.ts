@@ -15,6 +15,7 @@ import announcementsRoutes from './routes/announcements.routes';
 import datesFeesRoutes from './routes/datesFees.routes';
 import auditRoutes from './routes/audit.routes';
 import aiRoutes from './routes/ai.routes';
+import emailRoutes from './routes/email.routes';
 
 export const app = express();
 
@@ -94,6 +95,7 @@ app.use('/api/announcements', announcementsRoutes);
 app.use('/api', datesFeesRoutes);
 app.use('/api/audit-log', auditRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/admin/email', emailRoutes);
 
 // Global Error Handler
 app.use(errorHandler);

@@ -3,68 +3,116 @@
 import React, { useState, useEffect } from 'react';
 import { useAdminAuth } from '@/context/AdminAuthProvider';
 import { AuthService } from '@/services/auth.service';
-import { NoticeService, LandingNotice } from '@/components/home/NoticeBanner';
+import { NoticeService, LandingNotice, STORAGE_KEY_NOTICE } from '@/components/home/NoticeBanner';
 import { BellRing, FileText, CheckCircle2, Upload, Trash2, Eye } from 'lucide-react';
+
+export interface HistoricNotice extends LandingNotice {
+  id: string;
+}
+
+const HISTORY_KEY = 'etims.noticeHistory';
 
 export default function AdminNoticePage() {
   const { session } = useAdminAuth();
 
   const [isEnabled, setIsEnabled] = useState(true);
-  const [contentType, setContentType] = useState<'text' | 'pdf'>('text');
   const [title, setTitle] = useState('');
   const [bodyText, setBodyText] = useState('');
   const [pdfDataUrl, setPdfDataUrl] = useState('');
   const [pdfFileName, setPdfFileName] = useState('');
-  const [caption, setCaption] = useState('');
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [history, setHistory] = useState<HistoricNotice[]>([]);
 
   useEffect(() => {
     const current = NoticeService.get();
     if (current) {
       setIsEnabled(current.isEnabled);
-      setContentType(current.contentType);
       setTitle(current.title || '');
       setBodyText(current.bodyText || '');
       setPdfDataUrl(current.pdfDataUrl || '');
       setPdfFileName(current.pdfFileName || '');
-      setCaption(current.caption || '');
+    }
+
+    if (typeof window !== 'undefined') {
+      try {
+        const histRaw = localStorage.getItem(HISTORY_KEY);
+        if (histRaw) {
+          setHistory(JSON.parse(histRaw));
+        } else {
+          // Initialize with current if any
+          if (current && (current.bodyText || current.pdfDataUrl)) {
+            const initial: HistoricNotice[] = [{ ...current, id: 'NOT-01' }];
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(initial));
+            setHistory(initial);
+          }
+        }
+      } catch {
+        // ignore
+      }
     }
   }, []);
 
   const handleSaveNotice = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (contentType === 'pdf' && !pdfDataUrl) {
-      alert('Please upload a valid PDF document attachment.');
+    if (!bodyText.trim() && !pdfDataUrl) {
+      alert('Please provide either notice text or attach a PDF document.');
       return;
     }
 
     const updated: LandingNotice = {
       isEnabled,
-      contentType,
+      contentType: pdfDataUrl ? 'pdf' : 'text',
       title: title.trim(),
       bodyText: bodyText.trim(),
-      pdfDataUrl: contentType === 'pdf' ? pdfDataUrl : undefined,
-      pdfFileName: contentType === 'pdf' ? pdfFileName : undefined,
-      caption: contentType === 'pdf' ? caption.trim() : undefined,
+      pdfDataUrl: pdfDataUrl || undefined,
+      pdfFileName: pdfFileName || undefined,
       updatedAt: new Date().toISOString()
     };
 
     NoticeService.save(updated);
+
+    // Save to history list
+    const newHistItem: HistoricNotice = {
+      ...updated,
+      id: `NOT-${Math.floor(1000 + Math.random() * 9000)}`
+    };
+    const nextHist = [newHistItem, ...history.filter(h => h.bodyText !== updated.bodyText)];
+    setHistory(nextHist);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(nextHist));
+    }
+
     setSavedSuccess(true);
 
     AuthService.logAudit(
       session?.role || 'SUPER_ADMIN',
       session?.name || 'Admin',
       'UPDATE_LANDING_NOTICE',
-      `Updated landing page notice. Status: ${isEnabled ? 'ON' : 'OFF'}, Type: ${contentType}`
+      `Published unified notice. Status: ${isEnabled ? 'ON' : 'OFF'}, Title: ${title || 'Untitled'}`
     );
 
     setTimeout(() => setSavedSuccess(false), 3000);
   };
 
+  const handleDeleteHistoric = (id: string) => {
+    if (confirm('Are you sure you want to delete this notice from the archive list?')) {
+      const nextHist = history.filter(h => h.id !== id);
+      setHistory(nextHist);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(nextHist));
+      }
+      AuthService.logAudit(
+        session?.role || 'SUPER_ADMIN',
+        session?.name || 'Admin',
+        'DELETE_LANDING_NOTICE',
+        `Deleted archived notice ID: ${id}`
+      );
+    }
+  };
+
   const handleClearNotice = () => {
-    if (confirm('Are you sure you want to clear and disable the landing page notice?')) {
+    if (confirm('Are you sure you want to clear and disable the current notice?')) {
       const empty: LandingNotice = {
         isEnabled: false,
         contentType: 'text',
@@ -78,7 +126,6 @@ export default function AdminNoticePage() {
       setBodyText('');
       setPdfDataUrl('');
       setPdfFileName('');
-      setCaption('');
       setSavedSuccess(true);
 
       AuthService.logAudit(
@@ -93,25 +140,27 @@ export default function AdminNoticePage() {
   };
 
   return (
-    <div style={{ maxWidth: '780px' }}>
+    <div style={{ maxWidth: '820px' }}>
       <div style={{ marginBottom: '2rem' }}>
-        <span className="badge-pill badge-blue" style={{ marginBottom: '0.5rem' }}>CMS Banner Manager</span>
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+        <span className="badge-pill badge-blue" style={{ marginBottom: '0.5rem' }}>CMS Notice Manager</span>
+        <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
           Landing Page Notice Manager
         </h2>
-        <span style={{ fontSize: '0.8125rem', color: 'var(--muted)' }}>
-          Create, toggle On/Off, and broadcast urgent text or PDF announcements directly to the public home page banner.
+        <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
+          Publish unified announcements with optional text and PDF file attachments.
         </span>
       </div>
 
       {savedSuccess && (
         <div style={{ backgroundColor: 'var(--green-50)', color: 'var(--green-700)', padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', fontWeight: 600, marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <CheckCircle2 size={18} /> Notice configuration saved and published successfully!
+          <CheckCircle2 size={18} /> Notice saved and published successfully!
         </div>
       )}
 
-      <div className="card-academic" style={{ padding: '2rem' }}>
+      {/* Notice Composer Card */}
+      <div className="card-academic mb-4" style={{ padding: '2rem' }}>
         <form onSubmit={handleSaveNotice}>
+          
           {/* On / Off Toggle */}
           <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1.25rem', borderRadius: 'var(--radius-md)', marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
@@ -119,7 +168,7 @@ export default function AdminNoticePage() {
                 Notice Banner Live Status
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-                {isEnabled ? '🟢 Currently visible on the public landing page banner.' : '🔴 Currently turned off / hidden from visitors.'}
+                {isEnabled ? '🟢 Currently visible on the public notices board and announcements page.' : '🔴 Currently turned off / hidden from visitors.'}
               </div>
             </div>
 
@@ -141,48 +190,7 @@ export default function AdminNoticePage() {
             </button>
           </div>
 
-          {/* Notice Content Mode Selector */}
-          <div style={{ marginBottom: '1.5rem' }}>
-            <label className="form-label">Notice Content Format</label>
-            <div style={{ display: 'flex', gap: '1rem' }}>
-              <button
-                type="button"
-                onClick={() => setContentType('text')}
-                style={{
-                  flex: 1,
-                  padding: '0.75rem',
-                  borderRadius: 'var(--radius-md)',
-                  fontWeight: 750,
-                  fontSize: '0.875rem',
-                  border: contentType === 'text' ? '2px solid var(--blue-600)' : '1px solid var(--border)',
-                  backgroundColor: contentType === 'text' ? 'var(--blue-50)' : 'var(--surface)',
-                  color: contentType === 'text' ? 'var(--blue-800)' : 'var(--muted)',
-                  cursor: 'pointer'
-                }}
-              >
-                📝 Text Only Announcement
-              </button>
-              <button
-                type="button"
-                onClick={() => setContentType('pdf')}
-                style={{
-                  flex: 1,
-                  padding: '0.75rem',
-                  borderRadius: 'var(--radius-md)',
-                  fontWeight: 750,
-                  fontSize: '0.875rem',
-                  border: contentType === 'pdf' ? '2px solid var(--blue-600)' : '1px solid var(--border)',
-                  backgroundColor: contentType === 'pdf' ? 'var(--blue-50)' : 'var(--surface)',
-                  color: contentType === 'pdf' ? 'var(--blue-800)' : 'var(--muted)',
-                  cursor: 'pointer'
-                }}
-              >
-                📄 PDF Document Attachment
-              </button>
-            </div>
-          </div>
-
-          {/* Common Title */}
+          {/* Optional Title */}
           <div style={{ marginBottom: '1.25rem' }}>
             <label className="form-label" htmlFor="notice-title">Notice Title / Heading (Optional)</label>
             <input
@@ -195,90 +203,68 @@ export default function AdminNoticePage() {
             />
           </div>
 
-          {/* Mode A: Text Only */}
-          {contentType === 'text' && (
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label className="form-label" htmlFor="notice-body">Notice Body Text *</label>
-              <textarea
-                id="notice-body"
-                rows={4}
-                required
-                value={bodyText}
-                onChange={e => setBodyText(e.target.value)}
-                placeholder="Enter urgent announcement or important delegate guidelines..."
-                className="form-control-custom"
-                style={{ resize: 'vertical' }}
-              />
-            </div>
-          )}
+          {/* Unified Body Text (Optional) */}
+          <div style={{ marginBottom: '1.25rem' }}>
+            <label className="form-label" htmlFor="notice-body">Notice Body Text (Optional if attaching PDF)</label>
+            <textarea
+              id="notice-body"
+              rows={4}
+              value={bodyText}
+              onChange={e => setBodyText(e.target.value)}
+              placeholder="Enter urgent announcement or important delegate guidelines..."
+              className="form-control-custom"
+              style={{ resize: 'vertical' }}
+            />
+          </div>
 
-          {/* Mode B: PDF Attachment */}
-          {contentType === 'pdf' && (
-            <div style={{ marginBottom: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <label className="form-label" htmlFor="pdf-upload">Upload PDF Document (.pdf) *</label>
-                <input
-                  id="pdf-upload"
-                  type="file"
-                  accept="application/pdf"
-                  onChange={e => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      if (file.type !== 'application/pdf') {
-                        alert('Please select a valid PDF document (.pdf).');
-                        return;
-                      }
-                      setPdfFileName(file.name);
-                      const reader = new FileReader();
-                      reader.onload = (uploadEvt) => {
-                        if (uploadEvt.target?.result) {
-                          setPdfDataUrl(uploadEvt.target.result as string);
-                        }
-                      };
-                      reader.readAsDataURL(file);
+          {/* Optional PDF File Attachment */}
+          <div style={{ marginBottom: '1.75rem', backgroundColor: 'var(--surface-alt)', padding: '1.25rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
+            <label className="form-label" htmlFor="pdf-upload" style={{ display: 'block', marginBottom: '0.5rem' }}>
+              Optional PDF Document Attachment (Not Compulsory)
+            </label>
+            <input
+              id="pdf-upload"
+              type="file"
+              accept="application/pdf"
+              onChange={e => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  if (file.type !== 'application/pdf') {
+                    alert('Please select a valid PDF document (.pdf).');
+                    return;
+                  }
+                  setPdfFileName(file.name);
+                  const reader = new FileReader();
+                  reader.onload = (uploadEvt) => {
+                    if (uploadEvt.target?.result) {
+                      setPdfDataUrl(uploadEvt.target.result as string);
                     }
-                  }}
-                  className="form-control-custom"
-                  style={{ padding: '0.4rem' }}
-                />
-                {pdfFileName && (
-                  <div style={{ fontSize: '0.75rem', color: 'var(--green-600)', fontWeight: 700, marginTop: '0.35rem' }}>
-                    ✓ Attached PDF: {pdfFileName}
-                  </div>
-                )}
+                  };
+                  reader.readAsDataURL(file);
+                }
+              }}
+              style={{ fontSize: '0.85rem' }}
+            />
+            {pdfFileName && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.75rem' }}>
+                <span style={{ fontSize: '0.775rem', color: 'var(--green-600)', fontWeight: 700 }}>
+                  ✓ Attached File: {pdfFileName}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => { setPdfDataUrl(''); setPdfFileName(''); }}
+                  style={{ background: 'none', border: 'none', color: 'var(--red-600)', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  Remove File
+                </button>
               </div>
-
-              <div>
-                <label className="form-label" htmlFor="notice-caption">Short Label / Caption Text (Optional)</label>
-                <input
-                  id="notice-caption"
-                  type="text"
-                  value={caption}
-                  onChange={e => setCaption(e.target.value)}
-                  placeholder="e.g. Click below to download the official circular circular PDF."
-                  className="form-control-custom"
-                />
-              </div>
-
-              {pdfDataUrl && (
-                <div>
-                  <a
-                    href={pdfDataUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--blue-600)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', textDecoration: 'none' }}
-                  >
-                    <Eye size={15} /> Preview Attached PDF Document ↗
-                  </a>
-                </div>
-              )}
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Action Buttons */}
           <div style={{ display: 'flex', gap: '0.75rem', borderTop: '1px solid var(--border)', paddingTop: '1.5rem' }}>
             <button type="submit" className="btn-primary">
-              Save & Publish Notice Banner
+              Save & Publish Notice
             </button>
             <button
               type="button"
@@ -291,6 +277,79 @@ export default function AdminNoticePage() {
           </div>
         </form>
       </div>
+
+      {/* Saved / Old Notices List (Delete Option Only, No Edit) */}
+      <div className="card-academic" style={{ padding: '2rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
+          <div className="icon-tile" style={{ backgroundColor: 'var(--blue-50)', color: 'var(--blue-600)' }}>
+            <BellRing size={20} />
+          </div>
+          <div>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+              Published Notices Archive ({history.length})
+            </h3>
+            <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+              Previously published announcements and circulars (Delete option only)
+            </span>
+          </div>
+        </div>
+
+        {history.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--muted)', fontSize: '0.85rem', fontStyle: 'italic' }}>
+            No archived notices found.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {history.map(item => (
+              <div key={item.id} style={{ backgroundColor: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                    <span style={{ fontSize: '0.7rem', fontWeight: 800, backgroundColor: item.isEnabled ? 'var(--green-50)' : 'var(--surface)', color: item.isEnabled ? 'var(--green-700)' : 'var(--muted)', padding: '0.1rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border)' }}>
+                      {item.isEnabled ? 'ACTIVE' : 'INACTIVE'}
+                    </span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+                      {new Date(item.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </span>
+                  </div>
+
+                  <h4 style={{ fontSize: '1rem', fontWeight: 750, color: 'var(--navy-900)', margin: '0 0 0.35rem 0' }}>
+                    {item.title || 'Untitled Notice'}
+                  </h4>
+
+                  <p style={{ fontSize: '0.85rem', color: 'var(--muted)', margin: 0, lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    {item.bodyText || (item.pdfFileName ? `[PDF Attachment: ${item.pdfFileName}]` : '')}
+                  </p>
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteHistoric(item.id)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.3rem',
+                      padding: '0.35rem 0.75rem',
+                      backgroundColor: 'var(--red-50)',
+                      color: 'var(--red-600)',
+                      border: '1px solid #FECACA',
+                      borderRadius: 'var(--radius-pill)',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    <Trash2 size={13} />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
     </div>
   );
 }
