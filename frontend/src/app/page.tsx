@@ -1177,8 +1177,8 @@ export default function HomePage() {
                         gap: '0.75rem',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
-                        <span className="track-badge-circle" style={{ width: '36px', height: '36px', fontSize: '0.72rem' }}>23–24</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 0 }}>
+                        
                         <div>
                           <div style={{ fontFamily: 'var(--font-heading)', fontSize: '1.12rem', fontWeight: 700, color: 'var(--burgundy)' }}>
                             Conference Dates (Physical Mode · Tentative)
