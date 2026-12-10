@@ -44,6 +44,20 @@ const nextConfig = {
       },
     ];
   },
+  async redirects() {
+    return [
+      {
+        source: '/announcements',
+        destination: '/notices',
+        permanent: true,
+      },
+      {
+        source: '/announcements/',
+        destination: '/notices',
+        permanent: true,
+      },
+    ];
+  },
   webpack: (config, { dev }) => {
     if (dev) {
       config.cache = false;

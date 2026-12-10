@@ -22,7 +22,7 @@ export const SITE_CONFIG = {
     contact: "/contact",
     schedule: "/schedule",
     faq: "/faq",
-    announcements: "/announcements",
+    announcements: "/notices",
     delegateLogin: "/participant/login",
     delegateSignup: "/participant/signup",
     delegateRegister: "/participant/register",

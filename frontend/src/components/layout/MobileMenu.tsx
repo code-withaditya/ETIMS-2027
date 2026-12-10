@@ -48,7 +48,6 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
     { href: '/fees', label: 'Registration Fee Tiers' },
     { href: '/submission', label: 'Full Paper Submission Portal' },
     { href: '/notices', label: 'Notices & Circulars' },
-    { href: '/announcements', label: 'Announcements & Updates' },
     { href: '/verify-certificate', label: 'Verify Certificate' },
     { href: '/volunteers/register', label: 'Student Volunteers' },
     { href: '/venue', label: 'Venue & Access' },
