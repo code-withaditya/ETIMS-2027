@@ -45,14 +45,18 @@ export class PaymentsController {
 
   /**
    * Initiate Payment Proof Submission (Supports multipart file upload or data URL)
+   * Idempotent: repeat Idempotency-Key returns the existing record (200).
+   * One active registration per delegate; UTR must be unique among non-rejected.
    */
   static async initiatePayment(req: AuthRequest, res: Response) {
+    const client = await db.connect();
     try {
       const delegateId = req.user?.userId;
       if (!delegateId) {
         return res.status(401).json({ success: false, message: 'Unauthorized' });
       }
 
+      const idempotencyKey = req.headers['idempotency-key'] as string | undefined;
       const { categoryCode, paymentMode, transactionId, screenshotUrl } = req.body;
       const uploadedFile = req.file;
 
@@ -67,72 +71,97 @@ export class PaymentsController {
       const isEarlyBird = Date.now() <= new Date('2027-06-20T23:59:59+05:30').getTime();
       const amount = isEarlyBird ? fee.early_inr : fee.regular_inr;
 
-      const existingRes = await db.query('SELECT * FROM registrations WHERE delegate_id = $1', [
-        delegateId,
-      ]);
-      const existing = existingRes.rows[0];
-      if (existing && existing.payment_status === 'VERIFIED') {
-        return res.status(400).json({
-          success: false,
-          message: 'Payment already verified and confirmed for this delegate.',
+      // Idempotency: if this key was already processed, return the existing record.
+      if (idempotencyKey) {
+        const existingKeyRes = await db.query(
+          'SELECT * FROM registrations WHERE idempotency_key = $1',
+          [idempotencyKey]
+        );
+        if (existingKeyRes.rows.length > 0) {
+          const existing = existingKeyRes.rows[0];
+          return res.status(200).json({
+            success: true,
+            message: 'Payment proof already submitted for this request. Returning existing record.',
+            registrationId: existing.id,
+            amount: Number(existing.amount_paid),
+            paymentStatus: existing.payment_status,
+            idempotent: true,
+          });
+        }
+      }
+
+      // One active registration per delegate (not REJECTED/CANCELLED/DUPLICATE).
+      const activeRes = await db.query(
+        `SELECT * FROM registrations WHERE delegate_id = $1 AND payment_status NOT IN ('REJECTED','CANCELLED','DUPLICATE') ORDER BY created_at ASC LIMIT 1`,
+        [delegateId]
+      );
+      if (activeRes.rows.length > 0) {
+        const existing = activeRes.rows[0];
+        return res.status(200).json({
+          success: true,
+          message: 'An active registration already exists for this delegate. Returning existing record.',
+          registrationId: existing.id,
+          amount: Number(existing.amount_paid),
+          paymentStatus: existing.payment_status,
+          duplicate: true,
         });
       }
 
-      const regId = existing
-        ? existing.id
-        : `REG-2027-${String(Math.floor(100 + Math.random() * 900))}${Date.now().toString(36).slice(-2).toUpperCase()}`;
-      const now = new Date().toISOString();
-      const txnRef = transactionId || `TXN_${Date.now()}`;
+      // Normalize UTR: trim + uppercase. Must be unique among non-rejected records.
+      const rawUtr = (transactionId || '').trim();
+      const utrNormalized = rawUtr.toUpperCase() || null;
 
-      let screenshotUrlStored: string | null = screenshotUrl || existing?.payment_screenshot || null;
+      if (utrNormalized) {
+        const utrRes = await db.query(
+          `SELECT id FROM registrations WHERE utr_normalized = $1 AND payment_status NOT IN ('REJECTED','CANCELLED','DUPLICATE') LIMIT 1`,
+          [utrNormalized]
+        );
+        if (utrRes.rows.length > 0) {
+          return res.status(409).json({
+            success: false,
+            message: 'This UTR / transaction reference is already used by another registration.',
+          });
+        }
+      }
+
+      await client.query('BEGIN');
+
+      const regId = `REG-ETIMS27-${String(Math.floor(1000 + Math.random() * 9000))}`;
+      const now = new Date().toISOString();
+      const txnRef = rawUtr || `TXN_${Date.now()}`;
+
+      let screenshotUrlStored: string | null = screenshotUrl || null;
       if (uploadedFile) {
         const blob = await uploadFile(uploadedFile.buffer, uploadedFile.originalname, uploadedFile.mimetype);
         screenshotUrlStored = blob.url;
       }
 
-      if (existing) {
-        await db.query(
-          `UPDATE registrations SET
-             category_code = $1, category_name = $2, is_early_bird = $3,
-             base_fee = $4, amount_paid = $5, payment_mode = $6, phonepe_txn_id = $7,
-             payment_screenshot = $8, payment_status = 'PENDING_VERIFICATION', updated_at = $9
-           WHERE id = $10`,
-          [
-            fee.code,
-            fee.category,
-            isEarlyBird ? 1 : 0,
-            amount,
-            amount,
-            paymentMode || 'UPI_QR',
-            txnRef,
-            screenshotUrlStored,
-            now,
-            regId,
-          ]
-        );
-      } else {
-        await db.query(
-          `INSERT INTO registrations (
-             id, delegate_id, category_code, category_name, is_early_bird,
-             base_fee, amount_paid, payment_status, payment_mode, phonepe_txn_id,
-             payment_screenshot, created_at, updated_at
-           ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING_VERIFICATION', $8, $9, $10, $11, $12)`,
-          [
-            regId,
-            delegateId,
-            fee.code,
-            fee.category,
-            isEarlyBird ? 1 : 0,
-            amount,
-            amount,
-            paymentMode || 'UPI_QR',
-            txnRef,
-            screenshotUrlStored,
-            now,
-            now,
-          ]
-        );
-      }
+      await db.query(
+        `INSERT INTO registrations (
+           id, delegate_id, category_code, category_name, is_early_bird,
+           base_fee, amount_paid, payment_status, payment_mode, phonepe_txn_id,
+           bank_ref_no, payment_screenshot, idempotency_key, utr_normalized,
+           created_at, updated_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING_VERIFICATION', $8, $9, $10, $11, $12, $13, $14, $15)`,
+        [
+          regId,
+          delegateId,
+          fee.code,
+          fee.category,
+          isEarlyBird ? 1 : 0,
+          amount,
+          amount,
+          paymentMode || 'UPI_QR',
+          txnRef,
+          screenshotUrlStored,
+          idempotencyKey || null,
+          utrNormalized,
+          now,
+          now,
+        ]
+      );
+
+      await client.query('COMMIT');
 
       res.json({
         success: true,
@@ -141,10 +170,14 @@ export class PaymentsController {
         registrationId: regId,
         amount,
         paymentStatus: 'PENDING_VERIFICATION',
+        idempotent: false,
       });
     } catch (error: any) {
+      try { await client.query('ROLLBACK'); } catch { /* ignore rollback errors */ }
       console.error('[PaymentsController.initiatePayment Error]:', error);
       res.status(500).json({ success: false, message: error.message || 'Failed to initiate payment.' });
+    } finally {
+      client.release();
     }
   }
 
@@ -225,6 +258,26 @@ export class PaymentsController {
       const updatedRes = await db.query('SELECT * FROM registrations WHERE id = $1', [registrationId]);
       const updated = updatedRes.rows[0];
 
+      // Auto-mark other pending duplicates of this delegate as DUPLICATE (audit-logged, no hard delete).
+      await db.query(
+        `UPDATE registrations SET payment_status = 'DUPLICATE', verification_note = COALESCE(verification_note, 'Marked duplicate after primary registration verified'), verified_by = $2, updated_at = $3
+         WHERE delegate_id = $1 AND id != $4 AND payment_status NOT IN ('VERIFIED','REJECTED','CANCELLED','DUPLICATE')`,
+        [updated.delegate_id, verifiedBy, now, registrationId]
+      );
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'DUPLICATE_MARKED_AUTO', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          now,
+          req.user?.userId || 'admin',
+          verifiedBy,
+          req.user?.role || 'SUPER_ADMIN',
+          `Auto-marked duplicate pending registrations for delegate ${updated.delegate_id} after verifying ${registrationId}`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
       const userRes = await db.query(
         `SELECT u.email, u.name, dp.email as profile_email, dp.full_name as profile_name
          FROM users u
@@ -236,33 +289,84 @@ export class PaymentsController {
       const recipientEmail = user?.email || user?.profile_email;
       const recipientName = user?.name || user?.profile_name || 'Delegate';
 
-      let mailResult: { success: boolean; error?: string } = { success: false };
-      if (recipientEmail) {
-        mailResult = await sendMail('payment_approved', {
-          to: recipientEmail,
-          delegateId: updated.delegate_id,
-          registrationId,
-          receiptNumber,
-          name: recipientName,
-          transactionId: bankRefNo,
-          amount: updated.amount_paid,
-          paymentMethod: updated.payment_mode || 'UPI / Bank Transfer',
-          paymentDate: new Date(now).toLocaleDateString('en-IN', { dateStyle: 'medium' }),
-          note: note || undefined,
-        });
-      }
+      // Fire-and-forget email: do not wait for delivery before responding.
+      const mailPromise = (async () => {
+        if (!recipientEmail) return { success: false };
+        try {
+          return await sendMail('payment_approved', {
+            to: recipientEmail,
+            delegateId: updated.delegate_id,
+            registrationId,
+            receiptNumber,
+            name: recipientName,
+            transactionId: bankRefNo,
+            amount: updated.amount_paid,
+            paymentMethod: updated.payment_mode || 'UPI / Bank Transfer',
+            paymentDate: new Date(now).toLocaleDateString('en-IN', { dateStyle: 'medium' }),
+            note: note || undefined,
+          });
+        } catch (err) {
+          console.error('[Payment Email Background Error]:', err);
+          return { success: false, error: String(err) };
+        }
+      })();
 
       res.json({
         success: true,
         message: 'Payment verified and confirmed successfully! Delegate pass unlocked.',
         registration: updated,
         qrDataUrl,
-        emailSent: mailResult.success,
-        emailError: mailResult.error,
+        emailSent: false, // email is sent in background; check /admin/email logs for delivery status
+        emailPending: true,
       });
     } catch (error: any) {
       console.error('[PaymentsController.verifyPayment Error]:', error);
       res.status(500).json({ success: false, message: error.message || 'Failed to verify payment.' });
+    }
+  }
+
+  /**
+   * Admin Mark a registration as DUPLICATE (audit-logged, no hard delete)
+   */
+  static async markDuplicate(req: AuthRequest, res: Response) {
+    try {
+      const { registrationId, reason, keepOriginalId } = req.body;
+      if (!registrationId) {
+        return res.status(400).json({ success: false, message: 'registrationId is required.' });
+      }
+
+      const regRes = await db.query('SELECT * FROM registrations WHERE id = $1', [registrationId]);
+      const reg = regRes.rows[0];
+      if (!reg) {
+        return res.status(404).json({ success: false, message: 'Registration record not found.' });
+      }
+
+      const now = new Date().toISOString();
+      const verifiedBy = req.user?.name || 'Staff Admin';
+
+      await db.query(
+        `UPDATE registrations SET payment_status = 'DUPLICATE', verification_note = COALESCE($1, verification_note), verified_by = $2, updated_at = $3 WHERE id = $4`,
+        [reason || 'Marked as duplicate registration', verifiedBy, now, registrationId]
+      );
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'DUPLICATE_MARKED_MANUAL', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          now,
+          req.user?.userId || 'admin',
+          verifiedBy,
+          req.user?.role || 'SUPER_ADMIN',
+          `Manually marked registration ${registrationId} as DUPLICATE. Reason: ${reason || 'None'}. Keep original: ${keepOriginalId || 'N/A'}`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      res.json({ success: true, message: 'Registration marked as DUPLICATE.' });
+    } catch (error: any) {
+      console.error('[PaymentsController.markDuplicate Error]:', error);
+      res.status(500).json({ success: false, message: error.message || 'Failed to mark duplicate.' });
     }
   }
 

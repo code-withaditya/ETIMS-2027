@@ -12,9 +12,9 @@ const needsSsl =
 export const pool = new Pool({
   connectionString: ENV.DATABASE_URL,
   ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
-  max: 10,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 10000,
+  max: Number(process.env.DB_POOL_MAX) || (process.env.VERCEL ? 2 : 10),
+  idleTimeoutMillis: Number(process.env.DB_IDLE_TIMEOUT_MS) || 30000,
+  connectionTimeoutMillis: Number(process.env.DB_CONNECT_TIMEOUT_MS) || 10000,
 });
 
 let initPromise: Promise<void> | null = null;
@@ -139,6 +139,8 @@ export async function initDatabase(): Promise<void> {
         verified_by TEXT,
         is_checked_in INTEGER DEFAULT 0,
         checkin_timestamp TEXT,
+        idempotency_key TEXT,
+        utr_normalized TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
       );
@@ -146,6 +148,8 @@ export async function initDatabase(): Promise<void> {
       ALTER TABLE registrations ADD COLUMN IF NOT EXISTS payment_screenshot TEXT;
       ALTER TABLE registrations ADD COLUMN IF NOT EXISTS verification_note TEXT;
       ALTER TABLE registrations ADD COLUMN IF NOT EXISTS verified_by TEXT;
+      ALTER TABLE registrations ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
+      ALTER TABLE registrations ADD COLUMN IF NOT EXISTS utr_normalized TEXT;
 
       -- Check-in Logs
       CREATE TABLE IF NOT EXISTS checkin_logs (
@@ -275,11 +279,16 @@ export async function initDatabase(): Promise<void> {
       CREATE INDEX IF NOT EXISTS idx_papers_status ON papers(status);
       CREATE INDEX IF NOT EXISTS idx_registrations_delegate ON registrations(delegate_id);
       CREATE INDEX IF NOT EXISTS idx_registrations_status ON registrations(payment_status);
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_registrations_idempotency_key ON registrations(idempotency_key) WHERE idempotency_key IS NOT NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_registrations_utr_unique ON registrations(utr_normalized) WHERE utr_normalized IS NOT NULL AND payment_status NOT IN ('REJECTED','CANCELLED','DUPLICATE');
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_registrations_one_active_per_delegate ON registrations(delegate_id) WHERE payment_status NOT IN ('REJECTED','CANCELLED','DUPLICATE');
+      CREATE INDEX IF NOT EXISTS idx_registrations_utr ON registrations(utr_normalized);
       CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_logs(timestamp);
       CREATE INDEX IF NOT EXISTS idx_sponsors_order ON sponsors(display_order);
       CREATE INDEX IF NOT EXISTS idx_volunteers_status ON volunteers(status);
       CREATE INDEX IF NOT EXISTS idx_volunteers_email_lower ON volunteers(LOWER(email));
       CREATE INDEX IF NOT EXISTS idx_certs_ref ON issued_certificates(reference_id);
+      CREATE INDEX IF NOT EXISTS idx_email_logs_created_at ON email_logs(created_at);
     `;
 
     const client = await pool.connect();
@@ -301,4 +310,20 @@ export async function initDatabase(): Promise<void> {
   });
 
   return initPromise;
+}
+
+/**
+ * Cheap runtime connection check: just verifies the pool can run a trivial query.
+ * Used on every API request instead of the full schema+seed init.
+ */
+export async function dbHealthCheck(): Promise<void> {
+  await pool.query('SELECT 1');
+}
+
+/**
+ * One-time database initialization: creates schema, indexes, and seeds.
+ * Intended to be run via `npm run db:init` (migration step), not on every request.
+ */
+export async function initDatabaseOnce(): Promise<void> {
+  return initDatabase();
 }

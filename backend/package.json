@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "npx tsc",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "db:init": "tsx -e \"import('./src/db/databasePg.ts').then(m => m.initDatabaseOnce()).then(() => console.log('[DB:INIT] Done.')).catch(e => { console.error(e); process.exit(1); })\""
   },
   "keywords": [
     "etims2027",

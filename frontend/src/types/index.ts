@@ -107,7 +107,7 @@ export interface PaperSubmission {
   updatedAt: string;
 }
 
-export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'PENDING_VERIFICATION' | 'VERIFIED' | 'REJECTED' | 'NOT_VERIFIED';
+export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'PENDING_VERIFICATION' | 'VERIFIED' | 'REJECTED' | 'NOT_VERIFIED' | 'DUPLICATE';
 
 export interface DelegateRegistration {
   id: string; // e.g. REG-ETIMS27-8492

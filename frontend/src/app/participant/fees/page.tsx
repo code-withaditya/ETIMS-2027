@@ -70,6 +70,15 @@ function DelegateFeesContent() {
 
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
+  const submitRef = useRef<boolean>(false);
+
+  // Generate a fresh idempotency key per payment attempt; keep until success.
+  const resetIdempotencyKey = () => {
+    const key = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `etims-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    setIdempotencyKey(key);
+    submitRef.current = false;
+  };
 
   // QR Code canvas reference
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -166,6 +175,7 @@ function DelegateFeesContent() {
   }, [activeReg, passTheme]);
 
   const handleStartPayment = () => {
+    resetIdempotencyKey();
     if (!activeReg) {
       const initiated = PaymentService.initiateRegistration(
         session!.delegateId,
@@ -686,8 +696,9 @@ function DelegateFeesContent() {
 
                 <button
                   type="button"
-                  disabled={isProcessing || !utrVerified || !screenshotUrl}
+                  disabled={isProcessing || submitRef.current || !utrVerified || !screenshotUrl}
                   onClick={async () => {
+                    if (submitRef.current) return; // ignore immediate double-click
                     if (!utrVerified) {
                       alert('Please click "Verify UTR" and ensure your reference number is validated before submitting.');
                       return;
@@ -696,7 +707,11 @@ function DelegateFeesContent() {
                       alert('Please upload your payment screenshot proof before submitting.');
                       return;
                     }
-
+                    if (!idempotencyKey) {
+                      alert('Payment request key missing. Please reopen the payment modal and try again.');
+                      return;
+                    }
+                    submitRef.current = true;
                     setIsProcessing(true);
                     try {
                       const payRes = await api
@@ -705,10 +720,13 @@ function DelegateFeesContent() {
                           paymentMode: selectedPayMethod.toUpperCase(),
                           transactionId: utrNumber.trim(),
                           screenshotUrl,
+                        }, {
+                          headers: { 'Idempotency-Key': idempotencyKey },
                         })
                         .catch((err) => {
-                          console.error('[Payment Initiate API Warning]:', err);
-                          return null;
+                          // On failure, reset idempotency key so the user can retry.
+                          resetIdempotencyKey();
+                          throw err;
                         });
 
                       const completed = PaymentService.completeBankTransferPayment(
@@ -729,7 +747,7 @@ function DelegateFeesContent() {
                   className="btn-primary"
                   style={{ flex: 1.5, backgroundColor: 'var(--navy-900)', borderColor: 'var(--navy-900)' }}
                 >
-                  {isProcessing ? 'Submitting Proof...' : 'Submit Payment Proof'}
+                  {isProcessing || submitRef.current ? 'Submitting…' : 'Submit Payment Proof'}
                 </button>
               </div>
             </div>

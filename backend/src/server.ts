@@ -29,7 +29,7 @@ for (const dir of requiredDirs) {
   }
 }
 
-// Initialize and seed PostgreSQL database on start (safe for serverless cold start)
+// Initialize and seed PostgreSQL database once at startup (idempotent, safe for cold starts).
 initDatabase().catch(err => {
   console.error('[Startup Error] Failed to initialize PostgreSQL database:', err);
 });

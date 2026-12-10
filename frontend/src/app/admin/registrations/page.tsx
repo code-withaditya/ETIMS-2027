@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { PaymentService } from '@/services/payment.service';
 import { DelegateRegistration } from '@/types';
-import { Search, Download, CheckCircle2, Clock, XCircle, CreditCard, ShieldCheck } from 'lucide-react';
+import { Search, Download, CheckCircle2, Clock, XCircle, CreditCard, ShieldCheck, RefreshCw } from 'lucide-react';
 import { useAdminAuth } from '@/context/AdminAuthProvider';
 import { AuthService } from '@/services/auth.service';
 import { api } from '@/services/apiClient';
@@ -11,6 +11,7 @@ import { api } from '@/services/apiClient';
 export default function AdminRegistrationsPage() {
   const { session } = useAdminAuth();
   const [registrations, setRegistrations] = useState<DelegateRegistration[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState<'status' | 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc' | 'name'>('date_desc');
@@ -21,8 +22,12 @@ export default function AdminRegistrationsPage() {
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [reconPreview, setReconPreview] = useState<{ fileName: string; fileContent: string; matchedRegIds: string[]; totalRows: number } | null>(null);
   const [reconSuccessMsg, setReconSuccessMsg] = useState<string | null>(null);
+  const loadRef = useRef<boolean>(false);
 
   const refreshList = async () => {
+    if (loadRef.current) return; // prevent overlapping loads
+    loadRef.current = true;
+    setLoading(true);
     const localRegs = PaymentService.getAll();
     setReconAudits(PaymentService.getReconAudits());
     try {
@@ -56,6 +61,9 @@ export default function AdminRegistrationsPage() {
       setRegistrations([...dbRegs, ...localRegs.filter((lr) => !seen.has(lr.id))]);
     } catch {
       setRegistrations(localRegs);
+    } finally {
+      setLoading(false);
+      loadRef.current = false;
     }
   };
 
@@ -178,6 +186,23 @@ export default function AdminRegistrationsPage() {
     return 0;
   });
 
+  // Detect duplicates: same delegate_id appearing more than once among non-rejected records.
+  const dupDelegateIds = new Set<string>();
+  const delegateCounts = new Map<string, DelegateRegistration[]>();
+  filtered.forEach(r => {
+    if (r.paymentStatus !== 'REJECTED' && r.paymentStatus !== 'DUPLICATE') {
+      const list = delegateCounts.get(r.delegateId) || [];
+      list.push(r);
+      delegateCounts.set(r.delegateId, list);
+    }
+  });
+  delegateCounts.forEach((list) => {
+    if (list.length > 1) {
+      list.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+      list.slice(1).forEach(r => dupDelegateIds.add(r.id));
+    }
+  });
+
   const [verificationNoteInput, setVerificationNoteInput] = useState('');
 
   const handleApprove = async (regId: string) => {
@@ -237,6 +262,17 @@ export default function AdminRegistrationsPage() {
     const actor = session?.name || 'Staff Admin';
     PaymentService.adminMarkNotVerified(regId, actor, verificationNoteInput);
     await api.post('/payments/reject', { registrationId: regId, reason: verificationNoteInput }).catch(() => {});
+    await refreshList();
+    setActiveModalReg(null);
+    setVerificationNoteInput('');
+  };
+
+  const handleMarkDuplicate = async (regId: string) => {
+    const actor = session?.name || 'Staff Admin';
+    await api.post<{ success: boolean }>('/payments/mark-duplicate', {
+      registrationId: regId,
+      reason: verificationNoteInput || 'Marked as duplicate registration',
+    }).catch(() => {});
     await refreshList();
     setActiveModalReg(null);
     setVerificationNoteInput('');
@@ -352,7 +388,26 @@ export default function AdminRegistrationsPage() {
 
       {/* Table */}
       <div className="card-academic" style={{ padding: 0, overflowX: 'auto' }}>
-        {filtered.length === 0 ? (
+        {loading ? (
+          <div style={{ padding: '3.5rem 1rem', textAlign: 'center', color: 'var(--muted)', fontSize: '0.875rem' }}>
+            <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
+              <RefreshCw size={24} style={{ animation: 'spin 1s linear infinite', color: 'var(--navy-900)' }} />
+              <span>Loading registrations…</span>
+            </div>
+            <div style={{ marginTop: '1rem' }}>
+              <button
+                type="button"
+                onClick={refreshList}
+                className="btn-secondary"
+                style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem' }}
+                disabled={loadRef.current}
+              >
+                <RefreshCw size={16} /> <span>Refresh</span>
+              </button>
+            </div>
+            <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+          </div>
+        ) : filtered.length === 0 ? (
           <div style={{ padding: '3.5rem 1rem', textAlign: 'center', color: 'var(--muted)', fontSize: '0.875rem' }}>
             No payment or registration records found matching search.
           </div>
@@ -372,10 +427,12 @@ export default function AdminRegistrationsPage() {
             <tbody>
               {filtered.map(r => {
                 const isVerified = r.paymentStatus === 'VERIFIED' || r.paymentStatus === 'paid';
+                const isDuplicate = r.paymentStatus === 'DUPLICATE' || dupDelegateIds.has(r.id);
                 return (
                   <tr key={r.id} style={{ borderBottom: '1px solid var(--border)', fontSize: '0.875rem' }}>
                     <td style={{ padding: '1rem 1.25rem' }}>
                       <span className="mono-track-pill">{r.id}</span>
+                      {isDuplicate && <span style={{ color: 'var(--red-600)', fontWeight: 800, fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>&nbsp;DUPLICATE</span>}
                       <div style={{ fontSize: '0.7rem', color: 'var(--muted)', marginTop: '0.2rem' }}>
                         {new Date(r.createdAt).toLocaleDateString('en-IN')}
                       </div>
@@ -532,6 +589,14 @@ export default function AdminRegistrationsPage() {
                 style={{ padding: '0.5rem 1rem', fontSize: '0.8rem', backgroundColor: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', borderRadius: 'var(--radius-md)', fontWeight: 750, cursor: 'pointer' }}
               >
                 Mark Not Verified
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleMarkDuplicate(activeModalReg.id)}
+                style={{ padding: '0.5rem 1rem', fontSize: '0.8rem', backgroundColor: 'var(--amber-50)', color: '#92400E', border: '1px solid #FCD34D', borderRadius: 'var(--radius-md)', fontWeight: 750, cursor: 'pointer' }}
+              >
+                Mark as Duplicate
               </button>
 
               <div style={{ display: 'flex', gap: '0.75rem' }}>

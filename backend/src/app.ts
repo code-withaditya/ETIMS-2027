@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { ENV } from './config/env';
 import { errorHandler } from './middleware/errorHandler';
-import { initDatabase } from './db/databasePg';
+import { initDatabase, dbHealthCheck } from './db/databasePg';
 
 // Route imports
 import authRoutes from './routes/auth.routes';
@@ -74,15 +74,15 @@ app.use(
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
-// Ensure PostgreSQL schema & seed are ready on serverless cold start before API handlers execute
-app.use('/api', async (req, res, next) => {
-  if (req.path === '/health') return next();
+// Ensure PostgreSQL is reachable on serverless cold start (cheap connection check only).
+// Full schema + seed is run once via `npm run db:init`, not on every request.
+app.use('/api', async (_req, res, next) => {
   try {
-    await initDatabase();
+    await dbHealthCheck();
     next();
   } catch (err) {
-    console.error('[DB Cold-Start Init Error]:', err);
-    res.status(500).json({ success: false, message: 'Database initialization failed.' });
+    console.error('[DB Cold-Start Check Error]:', err);
+    res.status(500).json({ success: false, message: 'Database connection check failed.' });
   }
 });
 
@@ -100,7 +100,7 @@ app.get('/', (_req, res) => {
 app.get('/api/health', async (_req, res) => {
   let dbStatus = 'connected';
   try {
-    await initDatabase();
+    await dbHealthCheck();
   } catch {
     dbStatus = 'error';
   }

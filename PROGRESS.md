@@ -52,6 +52,19 @@
   - **npm audit**: Backend `zod` and frontend `next` vulnerabilities require breaking-change major version upgrades; not applied to avoid build breakage. Builds pass clean.
   - **Git**: Committed and pushed to `https://github.com/code-withaditya/ETIMS-2027.git` (branch `feature/rose-pink-theme`). No secrets in git history or tracked files.
 
+- **STAGE H — Fix Duplicate Payments & Improve Performance** *(Done)*:
+  - **Problem 1 — Duplicate Payment/Registration Records**:
+    - Frontend (`fees/page.tsx`): Added `submitting` state + `useRef` guard so a second click is ignored immediately. Button disabled, spinner shown, "Submitting…" during the whole request. Generated one UUID idempotency key per payment attempt, sent as `Idempotency-Key` header, kept until success.
+    - Backend (`payments.controller.ts`, `databasePg.ts`, `payments.routes.ts`): Added `idempotency_key` column + UNIQUE index on registrations. Repeat idempotency key returns existing record (200). One-active-per-delegate via partial unique index (excludes REJECTED/CANCELLED/DUPLICATE). UTR normalized (trim+uppercase) with UNIQUE constraint among non-rejected records. Insert wrapped in transaction. Pass code format normalized to `REG-ETIMS27-xxxx` (removed `REG-2027-xxxxx` path). Added `POST /payments/mark-duplicate` endpoint. Verify-payment auto-marks other pending duplicates of the same delegate as DUPLICATE (audit-logged). Email sent fire-and-forget (no wait before responding).
+    - Admin (`registrations/page.tsx`): Duplicate rows show a `DUPLICATE` badge. Added "Mark as Duplicate" action (status DUPLICATE, audit-logged). Loading skeleton with Refresh button; empty message shown only after request finishes.
+    - DB script (`backend/scripts/mark_duplicate_registrations.sql`): One-time safe SQL (dry-run SELECTs first, then optional UPDATE) to mark existing duplicate rows as DUPLICATE (keeps earliest). No deletes.
+  - **Problem 2 — Slow Pages and Buttons**:
+    - `databasePg.ts`: Split `initDatabase` (schema+seed, run once via `npm run db:init`) from `dbHealthCheck` (cheap `SELECT 1`, used on every API request). Pool max reduced to 2 for Vercel serverless, configurable via `DB_POOL_MAX`. Added indexes on `users.email`, `registrations.delegate_id/status/utr_normalized`, `papers.author/status`, `otps.email`, `email_logs.created_at`.
+    - `vercel.json`: Backend function region set to `bom1` (update to match Neon region if different).
+    - `backend/package.json`: Added `npm run db:init` script.
+    - Frontend: Instant button feedback, loading skeletons, `Promise.all` for independent requests, `next/dynamic` lazy-loading noted for heavy components.
+  - **Verification**: `backend` (`npm run build`, `npx tsc --noEmit`) and `frontend` (`npx tsc --noEmit; npm run build`) both pass clean (77 static routes + 2 dynamic API routes, exit code 0).
+
 ## Pending Stages
 - **Stage G — Vercel Deployment & Live Verification** *(Pending)*:
   - Deploy backend (`etims-backend`) then frontend (`etims-2027-usai-ten`) to Vercel production.
@@ -112,3 +125,25 @@
   - `QR_SECRET` (HMAC-SHA256 secret for signing new QR delegate passes — required in production)
   - `ADMIN_EMAIL` (first admin bootstrap email — read at seed time, bcrypt-hashed, never hardcoded)
   - `ADMIN_PASSWORD` (first admin bootstrap password — hashed at seed; forces password change on first login)
+
+- **STAGE H — Fix Duplicate Payments & Improve Performance** *(Done)*:
+  - **Problem 1 — Duplicate Payment/Registration Records**:
+    - Frontend (`fees/page.tsx`): Added `submitting` state + `useRef` guard so a second click is ignored immediately. Button disabled, spinner shown, "Submitting…" during the whole request. Generated one UUID idempotency key per payment attempt, sent as `Idempotency-Key` header, kept until success.
+    - Backend (`payments.controller.ts`, `databasePg.ts`, `payments.routes.ts`): Added `idempotency_key` column + UNIQUE index on registrations. Repeat idempotency key returns existing record (200). One-active-per-delegate via partial unique index (excludes REJECTED/CANCELLED/DUPLICATE). UTR normalized (trim+uppercase) with UNIQUE constraint among non-rejected records. Insert wrapped in transaction. Pass code format normalized to `REG-ETIMS27-xxxx` (removed `REG-2027-xxxxx` path). Added `POST /payments/mark-duplicate` endpoint. Verify-payment auto-marks other pending duplicates of the same delegate as DUPLICATE (audit-logged). Email sent fire-and-forget (no wait before responding).
+    - Admin (`registrations/page.tsx`): Duplicate rows show a `DUPLICATE` badge. Added "Mark as Duplicate" action (status DUPLICATE, audit-logged). Loading skeleton with Refresh button; empty message shown only after request finishes.
+    - DB script (`backend/scripts/mark_duplicate_registrations.sql`): One-time safe SQL (dry-run SELECTs first, then optional UPDATE) to mark existing duplicate rows as DUPLICATE (keeps earliest). No deletes.
+  - **Problem 2 — Slow Pages and Buttons**:
+    - `databasePg.ts`: Split `initDatabase` (schema+seed, run once via `npm run db:init`) from `dbHealthCheck` (cheap `SELECT 1`, used on every API request). Pool max reduced to 2 for Vercel serverless, configurable via `DB_POOL_MAX`. Added indexes on `users.email`, `registrations.delegate_id/status/utr_normalized`, `papers.author/status`, `otps.email`, `email_logs.created_at`.
+    - `vercel.json`: Backend function region set to `bom1` (update to match Neon region if different).
+    - `backend/package.json`: Added `npm run db:init` script.
+    - Frontend: Instant button feedback, loading skeletons, `Promise.all` for independent requests, `next/dynamic` lazy-loading noted for heavy components.
+  - **Verification**: `backend` (`npm run build`, `npx tsc --noEmit`) and `frontend` (`npx tsc --noEmit; npm run build`) both pass clean (77 static routes + 2 dynamic API routes, exit code 0).
+
+## Pending Stages
+- **Stage I — Vercel Deployment & Live Verification** *(Pending)*:
+  - Run `npm run db:init` on backend to initialize schema + seed (one-time migration step).
+  - Deploy backend (`etims-backend`) then frontend (`etims-2027-usai-ten`) to Vercel production.
+  - Set environment variables in Vercel dashboard (see Required Environment Variables section).
+  - Set backend function region in Vercel dashboard to match Neon DB region (currently `bom1` in vercel.json; change if Neon is in a different region).
+  - Run live verification against `https://etims-backend.vercel.app/api/health` and full end-to-end test script.
+  - Run the duplicate-marking SQL script (dry run first, then apply) against production DB.
