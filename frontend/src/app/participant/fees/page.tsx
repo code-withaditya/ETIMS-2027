@@ -475,11 +475,17 @@ function DelegateFeesContent() {
                     </div>
                   </div>
 
-                  <div style={{ backgroundColor: 'rgba(0, 0, 0, 0.3)', padding: '1.25rem', borderRadius: 'var(--radius-md)', textAlign: 'center', marginBottom: '1.5rem' }}>
-                    <span style={{ fontSize: '0.75rem', color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                      Total Amount Due
+                  <div style={{
+                    background: 'linear-gradient(135deg, var(--burgundy) 0%, var(--rose) 100%)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '1.25rem 1rem',
+                    textAlign: 'center',
+                    marginBottom: '1.5rem'
+                  }}>
+                    <span style={{ fontSize: '0.65rem', color: '#FFFFFF', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 700 }}>
+                      TOTAL AMOUNT DUE
                     </span>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '2.5rem', fontWeight: 800, color: '#34D399', lineHeight: 1.1 }}>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '2rem', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.2, display: 'inline-block' }}>
                       {feeCalc.formattedAmount}
                     </div>
                   </div>

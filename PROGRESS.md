@@ -144,6 +144,7 @@
   - Removed 3 campus cards from Why NSIT section (UI only).
   - Removed 23-24 circle badge from the conference dates timeline card (UI only).
   - Redesigned Verify Payment modal to fit one screen (UI only).
+  - Rebuilt Order Breakdown card on fees page (UI only).
 
 ## Pending Stages
 - **Stage I — Vercel Deployment & Live Verification** *(Pending)*:
