@@ -464,36 +464,26 @@ export default function AdminRegistrationsPage() {
       {/* Admin Payment Verification Modal */}
       {activeModalReg && (
         <div
+          className="modal-overlay"
+          onClick={() => setActiveModalReg(null)}
           style={{
             position: 'fixed',
-            top: 0, left: 0, right: 0, bottom: 0,
+            inset: 0,
             backgroundColor: 'rgba(11, 31, 58, 0.7)',
             backdropFilter: 'blur(3px)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
             zIndex: 2000,
-            padding: '1rem'
+            padding: '1rem',
+            overflow: 'hidden',
           }}
-          onClick={() => setActiveModalReg(null)}
-          >
-            <div
-            className="modal-overlay"
-            onClick={() => setActiveModalReg(null)}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              backgroundColor: 'rgba(0,0,0,0.5)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              zIndex: 2000,
-              padding: '1rem',
-              overflow: 'hidden',
-            }}
-          >
-            <div
+        >
+          <div
             className="modal-container"
+            onClick={(e) => e.stopPropagation()}
             style={{
-              position: 'fixed',
+              position: 'relative',
               width: 'min(980px, 94vw)',
               maxHeight: 'calc(100dvh - 2rem)',
               backgroundColor: 'var(--surface)',
@@ -501,7 +491,6 @@ export default function AdminRegistrationsPage() {
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
-              margin: '1rem',
               boxShadow: 'var(--shadow-lg)',
               color: 'var(--text)',
               fontFamily: 'var(--font-sans)',
@@ -520,7 +509,7 @@ export default function AdminRegistrationsPage() {
                 }}
               >
                 <div>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--burgundy)', margin: 0 }}>
+                  <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--burgundy)', margin: 0, overflowWrap: 'anywhere' }}>
                     Verify Payment: {activeModalReg.delegateName}
                   </h3>
                   <span
@@ -535,7 +524,7 @@ export default function AdminRegistrationsPage() {
                       fontSize: '0.68rem',
                       fontWeight: 700,
                       fontFamily: 'var(--font-sans)',
-                      marginLeft: '0.5rem',
+                      marginTop: '0.25rem',
                     }}
                   >
                     Verification Pending
@@ -563,97 +552,112 @@ export default function AdminRegistrationsPage() {
                 style={{
                   flex: 1,
                   display: 'flex',
+                  flexWrap: 'wrap',
                   overflowY: 'auto',
                   padding: '1rem 1.5rem',
                   gap: '1rem',
-                  alignItems: 'stretch',
+                  alignItems: 'flex-start',
                 }}
               >
-                {/* Left column - details grid, full width on mobile, narrower on desktop */}
+                {/* Left column - details grid, 2-column or 3-column with min-width: 0 and overflow-wrap */}
                 <div
                   style={{
-                    flex: '1 1 100%',
+                    flex: '1 1 360px',
                     minWidth: '0',
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                    gap: '0.75rem',
-                  marginRight: '1rem',
-                }}
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                    gap: '0.85rem',
+                  }}
                 >
-                  <div>
-                    <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.25rem' }}>
+                  <div style={{ minWidth: '0', overflowWrap: 'anywhere' }}>
+                    <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.2rem' }}>
                       Email
                     </div>
-                    <div style={{ fontSize: '0.95rem', color: 'var(--text)', fontFamily: 'var(--font-sans)' }}>
+                    <div style={{ fontSize: '0.9rem', color: 'var(--text)', fontFamily: 'var(--font-sans)', overflowWrap: 'anywhere', wordBreak: 'break-all' }}>
                       {activeModalReg.delegateEmail}
                     </div>
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.25rem' }}>
+                  <div style={{ minWidth: '0', overflowWrap: 'anywhere' }}>
+                    <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.2rem' }}>
                       Mobile
                     </div>
-                    <div style={{ fontSize: '0.95rem', color: 'var(--text)', fontFamily: 'var(--font-sans)' }}>
+                    <div style={{ fontSize: '0.9rem', color: 'var(--text)', fontFamily: 'var(--font-sans)', overflowWrap: 'anywhere' }}>
                       {activeModalReg.delegateMobile}
                     </div>
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.25rem' }}>
+                  <div style={{ minWidth: '0', overflowWrap: 'anywhere' }}>
+                    <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.2rem' }}>
                       Institution
                     </div>
-                    <div style={{ fontSize: '0.95rem', color: 'var(--text)', fontFamily: 'var(--font-sans)' }}>
+                    <div style={{ fontSize: '0.9rem', color: 'var(--text)', fontFamily: 'var(--font-sans)', overflowWrap: 'anywhere' }}>
                       {activeModalReg.institution}
                     </div>
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.25rem' }}>
+                  <div style={{ minWidth: '0', overflowWrap: 'anywhere' }}>
+                    <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.2rem' }}>
                       Category
                     </div>
-                    <div style={{ fontSize: '0.95rem', color: 'var(--text)', fontFamily: 'var(--font-sans)' }}>
+                    <div style={{ fontSize: '0.9rem', color: 'var(--text)', fontFamily: 'var(--font-sans)', overflowWrap: 'anywhere' }}>
                       {activeModalReg.categoryLabel} ({activeModalReg.slab.toUpperCase()})
                     </div>
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.25rem' }}>
+                  <div style={{ minWidth: '0', overflowWrap: 'anywhere' }}>
+                    <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.2rem' }}>
                       Amount Due
                     </div>
-                    <div style={{ fontSize: '0.95rem', color: 'var(--burgundy)', fontWeight: 700, fontFamily: 'var(--font-sans)' }}>
+                    <div style={{ fontSize: '0.9rem', color: 'var(--burgundy)', fontWeight: 700, fontFamily: 'var(--font-sans)' }}>
                       ₹{activeModalReg.amountInr.toLocaleString('en-IN')}
                     </div>
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.25rem' }}>
+                  <div style={{ minWidth: '0', overflowWrap: 'anywhere' }}>
+                    <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.2rem' }}>
                       Transaction / UTR Reference
                     </div>
-                    <div style={{ fontSize: '0.95rem', color: 'var(--text)', fontFamily: 'var(--font-sans)' }}>
-                      <code style={{ color: 'var(--blue-700)', fontWeight: 700 }}>{activeModalReg.transactionId || 'None'}</code>
+                    <div style={{ fontSize: '0.9rem', color: 'var(--text)', fontFamily: 'var(--font-sans)', overflowWrap: 'anywhere' }}>
+                      <code style={{ color: 'var(--blue-700)', fontWeight: 700, overflowWrap: 'anywhere' }}>{activeModalReg.transactionId || 'None'}</code>
                     </div>
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.25rem' }}>
+                  <div style={{ minWidth: '0', overflowWrap: 'anywhere' }}>
+                    <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.2rem' }}>
                       Payment Mode
                     </div>
-                    <div style={{ fontSize: '0.95rem', color: 'var(--text)', fontFamily: 'var(--font-sans)' }}>
+                    <div style={{ fontSize: '0.9rem', color: 'var(--text)', fontFamily: 'var(--font-sans)', overflowWrap: 'anywhere' }}>
                       {activeModalReg.paymentMethod?.toUpperCase() || 'Bank Transfer / UPI'}
                     </div>
                   </div>
+                  {activeModalReg.verificationNote && (
+                    <div style={{ minWidth: '0', overflowWrap: 'anywhere', gridColumn: '1 / -1', backgroundColor: 'var(--surface-alt)', padding: '0.6rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
+                      <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.2rem' }}>
+                        Previous Verification Note
+                      </div>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--text)', overflowWrap: 'anywhere' }}>
+                        {activeModalReg.verificationNote}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Right column - screenshot */}
                 <div
                   style={{
-                    flex: '0 0 260px',
+                    flex: '0 0 240px',
+                    minWidth: '200px',
                     maxHeight: '260px',
                   }}
                 >
+                  <div style={{ fontSize: '0.65rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.2rem' }}>
+                    Payment Proof Screenshot
+                  </div>
                   {activeModalReg.screenshotUrl && (
                     <div
                       style={{
                         width: '100%',
-                        maxHeight: '260px',
+                        maxHeight: '220px',
                         borderRadius: 'var(--radius-md)',
                         overflow: 'hidden',
                         border: '1px solid var(--border)',
                         backgroundColor: 'var(--surface-alt)',
+                        cursor: 'pointer',
                       }}
                     >
                       <img
@@ -661,7 +665,7 @@ export default function AdminRegistrationsPage() {
                         alt="Payment Proof"
                         style={{
                           width: '100%',
-                          height: '100%',
+                          height: '210px',
                           objectFit: 'contain',
                           background: 'var(--surface-alt)',
                         }}
@@ -673,7 +677,7 @@ export default function AdminRegistrationsPage() {
                     <div
                       style={{
                         width: '100%',
-                        height: '100%',
+                        height: '180px',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -693,16 +697,16 @@ export default function AdminRegistrationsPage() {
               {/* Verification Note / Remark * textarea and quick chips */}
               <div
                 style={{
-                  padding: '0 1.5rem 1rem',
-                  marginTop: '0.75rem',
+                  padding: '0 1.5rem 0.75rem',
                   borderTop: '1px solid var(--border)',
                   width: '100%',
+                  flexShrink: 0,
                 }}
               >
-                <label className="form-label" style={{ fontSize: '0.75rem', color: 'var(--muted)', marginBottom: '0.3rem', display: 'block' }}>
+                <label className="form-label" style={{ fontSize: '0.75rem', color: 'var(--muted)', margin: '0.5rem 0 0.3rem 0', display: 'block' }}>
                   Verification Note / Remark *
                 </label>
-                <div style={{ display: 'flex', gap: '0.35rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: '0.35rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
                   {[
                     "UTR matched in bank statement",
                     "Verified via bank statement reconciliation",
@@ -742,6 +746,7 @@ export default function AdminRegistrationsPage() {
                     fontSize: '0.85rem',
                     resize: 'vertical',
                     minHeight: '50px',
+                    maxHeight: '100px',
                     border: '1px solid var(--border)',
                     borderRadius: 'var(--radius-md)',
                     padding: '0.5rem',
@@ -754,14 +759,15 @@ export default function AdminRegistrationsPage() {
               {/* Footer - always visible, never cut */}
               <div
                 style={{
-                  padding: '0 1.5rem 1rem',
-                  marginTop: '0.75rem',
+                  padding: '0.75rem 1.5rem 1rem',
                   borderTop: '1px solid var(--border)',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
                   width: '100%',
                   flexShrink: 0,
+                  gap: '0.5rem',
+                  flexWrap: 'wrap',
                 }}
               >
                 <button
@@ -821,105 +827,6 @@ export default function AdminRegistrationsPage() {
                   </button>
                 </div>
               </div>
-              <div>
-                <span className="mono-track-pill">{activeModalReg.id}</span>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--navy-900)', marginTop: '0.35rem' }}>
-                  Verify Payment: {activeModalReg.delegateName}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveModalReg(null)}
-                style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: '1.25rem', cursor: 'pointer' }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1rem', borderRadius: 'var(--radius-md)', marginBottom: '1.25rem', fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <div><strong>Email:</strong> {activeModalReg.delegateEmail}</div>
-              <div><strong>Mobile:</strong> {activeModalReg.delegateMobile}</div>
-              <div><strong>Institution:</strong> {activeModalReg.institution}</div>
-              <div><strong>Category:</strong> {activeModalReg.categoryLabel} ({activeModalReg.slab.toUpperCase()})</div>
-              <div><strong>Amount Due:</strong> ₹{activeModalReg.amountInr.toLocaleString('en-IN')}</div>
-              <div><strong>Transaction / UTR Reference:</strong> <code style={{ color: 'var(--blue-700)', fontWeight: 700 }}>{activeModalReg.transactionId || 'None'}</code></div>
-              <div><strong>Payment Mode:</strong> {activeModalReg.paymentMethod?.toUpperCase() || 'Bank Transfer / UPI'}</div>
-              {activeModalReg.screenshotUrl && (
-                <div style={{ marginTop: '0.5rem' }}>
-                  <strong>Payment Proof Screenshot:</strong>
-                  <div style={{ marginTop: '0.5rem', maxWidth: '200px', maxHeight: '180px', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border)' }}>
-                    <img src={activeModalReg.screenshotUrl} alt="Payment Proof" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  </div>
-                </div>
-              )}
-              {activeModalReg.verificationNote && (
-                <div style={{ marginTop: '0.5rem', backgroundColor: 'var(--surface)', padding: '0.75rem', borderRadius: '6px', border: '1px solid var(--border)' }}>
-                  <strong>Previous Verification Note:</strong>
-                  <div style={{ fontSize: '0.8125rem', color: 'var(--text)', marginTop: '0.2rem' }}>{activeModalReg.verificationNote}</div>
-                </div>
-              )}
-            </div>
-
-            {/* Verification Note Input & Quick Chips */}
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label className="form-label" htmlFor="admin-ver-note">Verification Note / Remark *</label>
-              <textarea
-                id="admin-ver-note"
-                rows={2}
-                value={verificationNoteInput}
-                onChange={e => setVerificationNoteInput(e.target.value)}
-                placeholder="Enter remarks for verification or rejection..."
-                className="form-control-custom"
-                style={{ fontSize: '0.85rem', resize: 'vertical' }}
-              />
-              <div style={{ display: 'flex', gap: '0.35rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
-                {[
-                  "UTR matched in bank statement",
-                  "Verified via bank statement reconciliation",
-                  "UTR not found in statement",
-                  "Blur screenshot / re-upload required",
-                  "Amount mismatch"
-                ].map((chip, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setVerificationNoteInput(chip)}
-                    style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', padding: '0.15rem 0.5rem', fontSize: '0.7rem', fontWeight: 600, color: 'var(--navy-900)', cursor: 'pointer' }}
-                  >
-                    + {chip}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => handleMarkNotVerified(activeModalReg.id)}
-                style={{ padding: '0.5rem 1rem', fontSize: '0.8rem', backgroundColor: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', borderRadius: 'var(--radius-md)', fontWeight: 750, cursor: 'pointer' }}
-              >
-                Mark Not Verified
-              </button>
-
-              <div style={{ display: 'flex', gap: '0.75rem' }}>
-                <button
-                  type="button"
-                  onClick={() => setActiveModalReg(null)}
-                  className="btn-secondary"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleApprove(activeModalReg.id)}
-                  className="btn-primary"
-                  style={{ backgroundColor: 'var(--green-600)', borderColor: 'var(--green-600)' }}
-                >
-                  <ShieldCheck size={16} />
-                  <span>Verify & Unlock Pass</span>
-                </button>
-              </div>
-            </div>
           </div>
         </div>
       )}
