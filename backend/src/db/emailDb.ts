@@ -41,6 +41,7 @@ export async function createEmailTables(pool: Pool) {
       error TEXT,
       metadata_json TEXT,
       message_id TEXT,
+      dedupe_key TEXT,
       created_at TEXT NOT NULL
     );
 
@@ -50,6 +51,7 @@ export async function createEmailTables(pool: Pool) {
     CREATE INDEX IF NOT EXISTS idx_email_logs_status ON email_logs(status);
     CREATE INDEX IF NOT EXISTS idx_email_logs_type ON email_logs(type);
     CREATE INDEX IF NOT EXISTS idx_email_logs_created ON email_logs(created_at);
+    CREATE INDEX IF NOT EXISTS idx_email_logs_dedupe ON email_logs(dedupe_key) WHERE dedupe_key IS NOT NULL;
   `;
   try {
     await pool.query(query);

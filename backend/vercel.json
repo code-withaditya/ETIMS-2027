@@ -4,7 +4,7 @@
     {
       "src": "src/server.ts",
       "use": "@vercel/node",
-      "config": { "region": "bom1" }
+      "config": { "region": "sin1" }
     }
   ],
   "routes": [

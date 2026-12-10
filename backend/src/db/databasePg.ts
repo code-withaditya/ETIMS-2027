@@ -102,9 +102,24 @@ export async function initDatabase(): Promise<void> {
         status TEXT NOT NULL,
         screening_notes TEXT,
         similarity_score REAL,
+        is_hidden BOOLEAN DEFAULT false,
+        hidden_reason TEXT,
+        hidden_at TEXT,
+        idempotency_key TEXT,
+        title_hash TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
       );
+
+      ALTER TABLE papers ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT false;
+      ALTER TABLE papers ADD COLUMN IF NOT EXISTS hidden_reason TEXT;
+      ALTER TABLE papers ADD COLUMN IF NOT EXISTS hidden_at TEXT;
+      ALTER TABLE papers ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
+      ALTER TABLE papers ADD COLUMN IF NOT EXISTS title_hash TEXT;
+
+      -- Hidden-aware view for papers (excludes is_hidden=true rows from display)
+      CREATE OR REPLACE VIEW papers_visible AS
+      SELECT * FROM papers WHERE is_hidden = false;
 
       -- Paper Co-Authors
       CREATE TABLE IF NOT EXISTS paper_authors (
@@ -141,6 +156,9 @@ export async function initDatabase(): Promise<void> {
         checkin_timestamp TEXT,
         idempotency_key TEXT,
         utr_normalized TEXT,
+        is_hidden BOOLEAN DEFAULT false,
+        hidden_reason TEXT,
+        hidden_at TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
       );
@@ -150,6 +168,13 @@ export async function initDatabase(): Promise<void> {
       ALTER TABLE registrations ADD COLUMN IF NOT EXISTS verified_by TEXT;
       ALTER TABLE registrations ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
       ALTER TABLE registrations ADD COLUMN IF NOT EXISTS utr_normalized TEXT;
+      ALTER TABLE registrations ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT false;
+      ALTER TABLE registrations ADD COLUMN IF NOT EXISTS hidden_reason TEXT;
+      ALTER TABLE registrations ADD COLUMN IF NOT EXISTS hidden_at TEXT;
+
+      -- Hidden-aware view for registrations (excludes is_hidden=true rows from display)
+      CREATE OR REPLACE VIEW registrations_visible AS
+      SELECT * FROM registrations WHERE is_hidden = false;
 
       -- Check-in Logs
       CREATE TABLE IF NOT EXISTS checkin_logs (
@@ -272,6 +297,20 @@ export async function initDatabase(): Promise<void> {
       );
       CREATE INDEX IF NOT EXISTS idx_rate_limits_key_window ON rate_limits(key, window_start);
 
+      -- Blocked duplicate payment / paper attempts (DB-only audit trail, never shown in UI)
+      CREATE TABLE IF NOT EXISTS blocked_attempts (
+        id TEXT PRIMARY KEY,
+        delegate_id TEXT NOT NULL,
+        attempt_type TEXT NOT NULL, -- 'payment' | 'paper'
+        idempotency_key TEXT,
+        utr_normalized TEXT,
+        title_hash TEXT,
+        reason TEXT NOT NULL, -- 'DUPLICATE_IDEMPOTENCY_KEY' | 'DUPLICATE_UTR' | 'POSSIBLE_REAL_DOUBLE_PAYMENT' | 'DUPLICATE_PAPER'
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_blocked_attempts_delegate ON blocked_attempts(delegate_id);
+      CREATE INDEX IF NOT EXISTS idx_blocked_attempts_type ON blocked_attempts(attempt_type);
+
       -- Performance Indexes
       CREATE INDEX IF NOT EXISTS idx_users_email_lower ON users (LOWER(email));
       CREATE INDEX IF NOT EXISTS idx_papers_delegate ON papers(delegate_id);
@@ -279,16 +318,22 @@ export async function initDatabase(): Promise<void> {
       CREATE INDEX IF NOT EXISTS idx_papers_status ON papers(status);
       CREATE INDEX IF NOT EXISTS idx_registrations_delegate ON registrations(delegate_id);
       CREATE INDEX IF NOT EXISTS idx_registrations_status ON registrations(payment_status);
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_registrations_idempotency_key ON registrations(idempotency_key) WHERE idempotency_key IS NOT NULL;
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_registrations_utr_unique ON registrations(utr_normalized) WHERE utr_normalized IS NOT NULL AND payment_status NOT IN ('REJECTED','CANCELLED','DUPLICATE');
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_registrations_one_active_per_delegate ON registrations(delegate_id) WHERE payment_status NOT IN ('REJECTED','CANCELLED','DUPLICATE');
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_registrations_idempotency_key ON registrations(idempotency_key) WHERE idempotency_key IS NOT NULL AND is_hidden = false;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_registrations_utr_unique ON registrations(utr_normalized) WHERE utr_normalized IS NOT NULL AND payment_status NOT IN ('REJECTED','CANCELLED','DUPLICATE') AND is_hidden = false;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_registrations_one_active_per_delegate ON registrations(delegate_id) WHERE payment_status NOT IN ('REJECTED','CANCELLED','DUPLICATE') AND is_hidden = false;
       CREATE INDEX IF NOT EXISTS idx_registrations_utr ON registrations(utr_normalized);
+      CREATE INDEX IF NOT EXISTS idx_registrations_hidden ON registrations(is_hidden);
+      CREATE INDEX IF NOT EXISTS idx_papers_hidden ON papers(is_hidden);
+      CREATE INDEX IF NOT EXISTS idx_papers_author_title ON papers(delegate_id, title);
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_papers_idempotency_key ON papers(idempotency_key) WHERE idempotency_key IS NOT NULL AND is_hidden = false;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_papers_title_dedupe ON papers(delegate_id, title_hash) WHERE title_hash IS NOT NULL AND is_hidden = false;
       CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_logs(timestamp);
       CREATE INDEX IF NOT EXISTS idx_sponsors_order ON sponsors(display_order);
       CREATE INDEX IF NOT EXISTS idx_volunteers_status ON volunteers(status);
       CREATE INDEX IF NOT EXISTS idx_volunteers_email_lower ON volunteers(LOWER(email));
       CREATE INDEX IF NOT EXISTS idx_certs_ref ON issued_certificates(reference_id);
       CREATE INDEX IF NOT EXISTS idx_email_logs_created_at ON email_logs(created_at);
+      CREATE INDEX IF NOT EXISTS idx_email_logs_dedupe ON email_logs(dedupe_key) WHERE dedupe_key IS NOT NULL;
     `;
 
     const client = await pool.connect();

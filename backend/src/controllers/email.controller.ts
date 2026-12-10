@@ -37,9 +37,9 @@ export const EmailController = {
         const profilesResult = await pool.query(`
           SELECT dp.delegate_id, dp.full_name, dp.email, dp.mobile, dp.delegate_type, dp.institution,
                  r.payment_status,
-                 (SELECT COUNT(*) FROM papers p WHERE p.delegate_id = dp.delegate_id) as paper_count
+                 (SELECT COUNT(*) FROM papers_visible p WHERE p.delegate_id = dp.delegate_id) as paper_count
           FROM delegate_profiles dp
-          LEFT JOIN registrations r ON r.delegate_id = dp.delegate_id
+          LEFT JOIN registrations_visible r ON r.delegate_id = dp.delegate_id
         `);
 
         let targetRecipients = profilesResult.rows;

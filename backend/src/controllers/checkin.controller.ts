@@ -43,7 +43,7 @@ export class CheckinController {
       const regRes = await db.query(
         `SELECT r.*, u.name as delegate_name, u.email as delegate_email, u.mobile as delegate_mobile,
                 dp.institution, dp.delegate_type, dp.department
-         FROM registrations r
+         FROM registrations_visible r
          LEFT JOIN users u ON r.delegate_id = u.id
          LEFT JOIN delegate_profiles dp ON r.delegate_id = dp.delegate_id
          WHERE LOWER(r.id) = LOWER($1)
@@ -249,7 +249,7 @@ export class CheckinController {
           COUNT(*) FILTER (WHERE payment_status IN ('VERIFIED', 'SUCCESS', 'paid'))::int as total_paid,
           COUNT(*) FILTER (WHERE is_checked_in = 1)::int as checked_in_count,
           COUNT(*) FILTER (WHERE is_checked_in = 0 AND payment_status IN ('VERIFIED', 'SUCCESS', 'paid'))::int as pending_checkin_count
-        FROM registrations
+        FROM registrations_visible
       `);
       const stats = statsRes.rows[0] || {};
 

@@ -10,7 +10,6 @@ router.post('/calculate', PaymentsController.calculateFee);
 router.post('/initiate', requireAuth, uploadPaymentProof.single('screenshot'), PaymentsController.initiatePayment);
 router.post('/verify', requireAuth, requireStaff, PaymentsController.verifyPayment);
 router.post('/reject', requireAuth, requireStaff, PaymentsController.rejectPayment);
-router.post('/mark-duplicate', requireAuth, requireStaff, PaymentsController.markDuplicate);
 router.get('/my', requireAuth, PaymentsController.getMyRegistration);
 
 // Staff Admin routes

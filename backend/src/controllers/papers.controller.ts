@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import fs from 'fs';
+import crypto from 'crypto';
 import { pool as db } from '../db/databasePg';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { countWords } from '../utils/wordCount';
@@ -18,6 +19,8 @@ function normalizePaperStatus(status?: string): string {
 export class PapersController {
   /**
    * Submit a new paper (PostgreSQL + Paper Received Email)
+   * Idempotent: repeat Idempotency-Key returns the existing record (201).
+   * Duplicate (delegate_id + title_hash) blocked in blocked_attempts (DB-only, never shown in UI).
    */
   static async submitPaper(req: AuthRequest, res: Response) {
     try {
@@ -25,6 +28,9 @@ export class PapersController {
       if (!delegateId) {
         return res.status(401).json({ success: false, message: 'Unauthorized' });
       }
+
+      const idempotencyKey = req.headers['idempotency-key'] as string | undefined;
+      const now = new Date().toISOString();
 
       const {
         trackId,
@@ -46,12 +52,63 @@ export class PapersController {
         });
       }
 
+      const cleanTitle = String(title).trim();
+      const titleHash = crypto.createHash('sha256').update(`${delegateId}|${cleanTitle.toLowerCase()}`).digest('hex').slice(0, 32);
+
+      // Idempotency: if this key was already processed, return the existing record.
+      if (idempotencyKey) {
+        const existingKeyRes = await db.query(
+          'SELECT * FROM papers_visible WHERE idempotency_key = $1',
+          [idempotencyKey]
+        );
+        if (existingKeyRes.rows.length > 0) {
+          const existing = existingKeyRes.rows[0];
+          return res.status(201).json({
+            success: true,
+            message: 'Paper already submitted for this request. Returning existing record.',
+            emailSent: false,
+            paper: { ...existing, authors: [] },
+            idempotent: true,
+          });
+        }
+      }
+
+      // Duplicate guard: same delegate + same title hash → blocked attempt.
+      const existingTitleRes = await db.query(
+        'SELECT id FROM papers_visible WHERE delegate_id = $1 AND title_hash = $2 LIMIT 1',
+        [delegateId, titleHash]
+      );
+      if (existingTitleRes.rows.length > 0) {
+        await db.query(
+          `INSERT INTO blocked_attempts (id, delegate_id, attempt_type, idempotency_key, title_hash, reason, created_at)
+           VALUES ($1, $2, 'paper', $3, $4, $5, $6)`,
+          [`block_${Date.now()}`, delegateId, idempotencyKey || null, titleHash, 'DUPLICATE_PAPER', now]
+        );
+        await db.query(
+          `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+           VALUES ($1, $2, $3, $4, $5, 'DUPLICATE_BLOCKED', $6, $7)`,
+          [
+            `audit_${Date.now()}`,
+            now,
+            delegateId,
+            req.user?.name || 'Delegate',
+            req.user?.role || 'DELEGATE',
+            `Blocked duplicate paper submission for delegate ${delegateId}: title hash matches existing paper ${existingTitleRes.rows[0].id}`,
+            req.ip || '127.0.0.1',
+          ]
+        );
+        return res.status(409).json({
+          success: false,
+          message: 'A paper with this title has already been submitted for your registration.',
+        });
+      }
+
       const cleanTrackId = String(trackId).trim().toUpperCase();
       const wordCount = countWords(resolvedAbstract);
       const track = BROCHURE_DATA.tracks.find((t) => t.id === cleanTrackId);
       const trackName = track ? track.title : `Track ${cleanTrackId}`;
 
-      const countRes = await db.query('SELECT COUNT(*) as count FROM papers WHERE track_id = $1', [
+      const countRes = await db.query('SELECT COUNT(*) as count FROM papers_visible WHERE track_id = $1', [
         cleanTrackId,
       ]);
       let seqNum = parseInt(countRes.rows[0]?.count || '0', 10) + 1;
@@ -63,7 +120,6 @@ export class PapersController {
         paperId = `ETIMS27-${cleanTrackId}-${String(seqNum).padStart(3, '0')}-${Date.now().toString(36).slice(-3).toUpperCase()}`;
       }
 
-      const now = new Date().toISOString();
       const uploadedFile = req.file;
       const keywordsText = Array.isArray(keywords) ? keywords.join(', ') : String(keywords || '');
       const screeningDefault =
@@ -96,20 +152,23 @@ export class PapersController {
         `INSERT INTO papers (
            id, delegate_id, track_id, track_name, title, abstract, keywords,
            file_name, file_path, file_size, status, screening_notes, similarity_score,
+           idempotency_key, title_hash,
            created_at, updated_at
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'SUBMITTED', $11, NULL, $12, $13)`,
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'SUBMITTED', $11, NULL, $12, $13, $14, $15)`,
         [
           paperId,
           delegateId,
           cleanTrackId,
           trackName,
-          String(title).trim(),
+          cleanTitle,
           resolvedAbstract,
           keywordsText,
           fileNameStored,
           fileUrl,
           fileSizeStored,
           screeningDefault,
+          idempotencyKey || null,
+          titleHash,
           now,
           now,
         ]
@@ -191,10 +250,11 @@ export class PapersController {
           to: authorEmail,
           name: authorName,
           paperId,
-          paperTitle: String(title).trim(),
+          paperTitle: cleanTitle,
           trackId: cleanTrackId,
           trackName,
           submittedDate: new Date(now).toLocaleDateString('en-IN', { dateStyle: 'medium' }),
+          dedupeKey: `paper_submitted:${paperId}`,
         });
       }
 
@@ -221,7 +281,7 @@ export class PapersController {
     try {
       const delegateId = req.user?.userId;
       const papersRes = await db.query(
-        'SELECT * FROM papers WHERE delegate_id = $1 ORDER BY created_at DESC',
+        'SELECT * FROM papers_visible WHERE delegate_id = $1 ORDER BY created_at DESC',
         [delegateId]
       );
 
@@ -254,7 +314,7 @@ export class PapersController {
 
       let query = `
         SELECT p.*, u.name as author_name, u.email as author_email, dp.institution as author_institution
-        FROM papers p
+        FROM papers_visible p
         LEFT JOIN users u ON p.delegate_id = u.id
         LEFT JOIN delegate_profiles dp ON p.delegate_id = dp.delegate_id
         WHERE 1=1
@@ -303,7 +363,7 @@ export class PapersController {
 
       const paperRes = await db.query(
         `SELECT p.*, u.name as author_name, u.email as author_email, dp.institution as author_institution
-         FROM papers p
+         FROM papers_visible p
          LEFT JOIN users u ON p.delegate_id = u.id
          LEFT JOIN delegate_profiles dp ON p.delegate_id = dp.delegate_id
          WHERE p.id = $1`,
@@ -444,7 +504,7 @@ export class PapersController {
       const paperRes = await db.query(
         `SELECT p.id, p.track_id, p.track_name, p.title, p.keywords, p.status, p.screening_notes,
                 p.created_at, p.updated_at, u.name as author_name, dp.institution as author_institution
-         FROM papers p
+         FROM papers_visible p
          LEFT JOIN users u ON p.delegate_id = u.id
          LEFT JOIN delegate_profiles dp ON p.delegate_id = dp.delegate_id
          WHERE UPPER(p.id) = $1

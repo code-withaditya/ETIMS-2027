@@ -318,10 +318,10 @@ export class DelegatesController {
 
       const profileRes = await db.query('SELECT * FROM delegate_profiles WHERE delegate_id = $1', [id]);
       const papersRes = await db.query(
-        'SELECT * FROM papers WHERE delegate_id = $1 ORDER BY created_at DESC',
+        'SELECT * FROM papers_visible WHERE delegate_id = $1 ORDER BY created_at DESC',
         [id]
       );
-      const regRes = await db.query('SELECT * FROM registrations WHERE delegate_id = $1', [id]);
+      const regRes = await db.query('SELECT * FROM registrations_visible WHERE delegate_id = $1', [id]);
 
       res.json({
         success: true,

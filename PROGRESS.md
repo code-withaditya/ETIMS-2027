@@ -127,23 +127,26 @@
   - `ADMIN_PASSWORD` (first admin bootstrap password — hashed at seed; forces password change on first login)
 
 - **STAGE H — Fix Duplicate Payments & Improve Performance** *(Done)*:
-  - **Problem 1 — Duplicate Payment/Registration Records**:
-    - Frontend (`fees/page.tsx`): Added `submitting` state + `useRef` guard so a second click is ignored immediately. Button disabled, spinner shown, "Submitting…" during the whole request. Generated one UUID idempotency key per payment attempt, sent as `Idempotency-Key` header, kept until success.
-    - Backend (`payments.controller.ts`, `databasePg.ts`, `payments.routes.ts`): Added `idempotency_key` column + UNIQUE index on registrations. Repeat idempotency key returns existing record (200). One-active-per-delegate via partial unique index (excludes REJECTED/CANCELLED/DUPLICATE). UTR normalized (trim+uppercase) with UNIQUE constraint among non-rejected records. Insert wrapped in transaction. Pass code format normalized to `REG-ETIMS27-xxxx` (removed `REG-2027-xxxxx` path). Added `POST /payments/mark-duplicate` endpoint. Verify-payment auto-marks other pending duplicates of the same delegate as DUPLICATE (audit-logged). Email sent fire-and-forget (no wait before responding).
-    - Admin (`registrations/page.tsx`): Duplicate rows show a `DUPLICATE` badge. Added "Mark as Duplicate" action (status DUPLICATE, audit-logged). Loading skeleton with Refresh button; empty message shown only after request finishes.
-    - DB script (`backend/scripts/mark_duplicate_registrations.sql`): One-time safe SQL (dry-run SELECTs first, then optional UPDATE) to mark existing duplicate rows as DUPLICATE (keeps earliest). No deletes.
+  - **Problem 1 — Duplicate Payment/Registration Records (never visible, never created)**:
+    - Frontend (`fees/page.tsx`): `submitting` state + `useRef` guard ignores second clicks. Button disabled, spinner shown, "Submitting…" during the whole request. UUID idempotency key per payment attempt sent as `Idempotency-Key` header, kept until success.
+    - Backend (`payments.controller.ts`, `databasePg.ts`, `payments.routes.ts`): `idempotency_key` + UNIQUE index; repeat key returns existing record (200). One-active-visible-per-delegate via partial unique index (excludes REJECTED/CANCELLED/DUPLICATE + `is_hidden=true`). UTR normalized (trim+uppercase) UNIQUE among visible non-rejected. Insert wrapped in transaction. Pass code format `REG-ETIMS27-xxxx` only (removed `REG-2027-xxxxx`). **Removed** `POST /payments/mark-duplicate` endpoint. Verify-payment auto-hides other pending duplicates (`is_hidden=true`, `hidden_reason='DUPLICATE'`, audit-logged `DUPLICATE_HIDDEN_AUTO`). Repeat/same-key or same-UTR attempts logged to `blocked_attempts` table + `audit_logs` (`DUPLICATE_BLOCKED`, DB-only, never shown in UI). Different UTR while already active → `blocked_attempts` reason `POSSIBLE_REAL_DOUBLE_PAYMENT`, delegate told "A payment is already recorded for your registration" (409). Email sent fire-and-forget.
+    - Admin (`registrations/page.tsx`): **Removed** DUPLICATE badge and "Mark as Duplicate" button. Duplicate detection logic removed. Loading skeleton with Refresh button; empty message only after request finishes.
+    - DB script (`backend/scripts/mark_duplicate_registrations.sql`): One-time safe SQL sets `is_hidden=true, hidden_reason='DUPLICATE'` (keeps earliest or VERIFIED one; no deletes). Dry-run SELECTs first. **Do not run**; user will run it.
   - **Problem 2 — Slow Pages and Buttons**:
-    - `databasePg.ts`: Split `initDatabase` (schema+seed, run once via `npm run db:init`) from `dbHealthCheck` (cheap `SELECT 1`, used on every API request). Pool max reduced to 2 for Vercel serverless, configurable via `DB_POOL_MAX`. Added indexes on `users.email`, `registrations.delegate_id/status/utr_normalized`, `papers.author/status`, `otps.email`, `email_logs.created_at`.
-    - `vercel.json`: Backend function region set to `bom1` (update to match Neon region if different).
+    - `databasePg.ts`: Split `initDatabase` (schema+seed, run once via `npm run db:init`) from `dbHealthCheck` (cheap `SELECT 1` per API request). Pool max = 2 on Vercel serverless (`DB_POOL_MAX` configurable). Added `is_hidden` columns + `hidden_reason`, `hidden_at` to `registrations` and `papers`. Created views `registrations_visible` (WHERE is_hidden=false) and `papers_visible` (WHERE is_hidden=false). **Every display read** (admin lists/search, dashboard counts/totals, Export CSV, bank reconciliation, participant status/fees, check-in scanner, certificates, email broadcasts) now uses the views. Added indexes on `users.email`, `registrations.delegate_id/status/utr_normalized/is_hidden`, `papers.author/status/is_hidden`, `papers(idempotency_key)`, `papers(delegate_id,title_hash)`, `otps.email`, `email_logs(created_at,dedupe_key)`.
+    - `vercel.json`: Backend function region set to `sin1` (matches Neon `ap-southeast-1` / Singapore). **Change in Vercel dashboard to `sin1` if Neon region differs.**
     - `backend/package.json`: Added `npm run db:init` script.
-    - Frontend: Instant button feedback, loading skeletons, `Promise.all` for independent requests, `next/dynamic` lazy-loading noted for heavy components.
-  - **Verification**: `backend` (`npm run build`, `npx tsc --noEmit`) and `frontend` (`npx tsc --noEmit; npm run build`) both pass clean (77 static routes + 2 dynamic API routes, exit code 0).
+    - Frontend: Instant button feedback, loading skeletons, `Promise.all` for independent requests.
+  - **Papers & Email dedupe**:
+    - `papers.controller.ts`: `submitPaper` guarded by idempotency key + unique (`delegate_id`, `title_hash`). Duplicate title → `blocked_attempts` reason `DUPLICATE_PAPER` (409 "A paper with this title has already been submitted"). All paper display reads use `papers_visible`.
+    - `mail.service.ts`: `sendMail` accepts `dedupeKey`; skips send if a `SENT` email_log already exists for that key (logged to `email_logs.dedupe_key`). Payment-approved and paper-submitted emails use dedupe keys.
+  - **Verification**: `backend` (`npm run build`, `npx tsc --noEmit`) and `frontend` (`npx tsc --noEmit; npm run build`) both pass clean (77 static routes + 2 dynamic API routes, exit code 0). Concurrency test script added at `scratch/test_concurrency_dupes.js` (10 parallel payments + 10 parallel papers for one delegate, asserts exactly one visible record each, tests same-key retry and same-UTR attempt).
 
 ## Pending Stages
 - **Stage I — Vercel Deployment & Live Verification** *(Pending)*:
   - Run `npm run db:init` on backend to initialize schema + seed (one-time migration step).
-  - Deploy backend (`etims-backend`) then frontend (`etims-2027-usai-ten`) to Vercel production.
+  - Deploy backend (`etims-backend`) then frontend (`etims-2027-usai-ten`) to Vercel production **from the `main` branch**.
   - Set environment variables in Vercel dashboard (see Required Environment Variables section).
-  - Set backend function region in Vercel dashboard to match Neon DB region (currently `bom1` in vercel.json; change if Neon is in a different region).
+  - Set backend function region in Vercel dashboard to `sin1` to match Neon DB region (`ap-southeast-1` / Singapore).
   - Run live verification against `https://etims-backend.vercel.app/api/health` and full end-to-end test script.
-  - Run the duplicate-marking SQL script (dry run first, then apply) against production DB.
+  - Run the duplicate-hiding SQL script (dry run first, then apply) against production DB.

@@ -186,23 +186,6 @@ export default function AdminRegistrationsPage() {
     return 0;
   });
 
-  // Detect duplicates: same delegate_id appearing more than once among non-rejected records.
-  const dupDelegateIds = new Set<string>();
-  const delegateCounts = new Map<string, DelegateRegistration[]>();
-  filtered.forEach(r => {
-    if (r.paymentStatus !== 'REJECTED' && r.paymentStatus !== 'DUPLICATE') {
-      const list = delegateCounts.get(r.delegateId) || [];
-      list.push(r);
-      delegateCounts.set(r.delegateId, list);
-    }
-  });
-  delegateCounts.forEach((list) => {
-    if (list.length > 1) {
-      list.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-      list.slice(1).forEach(r => dupDelegateIds.add(r.id));
-    }
-  });
-
   const [verificationNoteInput, setVerificationNoteInput] = useState('');
 
   const handleApprove = async (regId: string) => {
@@ -262,17 +245,6 @@ export default function AdminRegistrationsPage() {
     const actor = session?.name || 'Staff Admin';
     PaymentService.adminMarkNotVerified(regId, actor, verificationNoteInput);
     await api.post('/payments/reject', { registrationId: regId, reason: verificationNoteInput }).catch(() => {});
-    await refreshList();
-    setActiveModalReg(null);
-    setVerificationNoteInput('');
-  };
-
-  const handleMarkDuplicate = async (regId: string) => {
-    const actor = session?.name || 'Staff Admin';
-    await api.post<{ success: boolean }>('/payments/mark-duplicate', {
-      registrationId: regId,
-      reason: verificationNoteInput || 'Marked as duplicate registration',
-    }).catch(() => {});
     await refreshList();
     setActiveModalReg(null);
     setVerificationNoteInput('');
@@ -427,12 +399,10 @@ export default function AdminRegistrationsPage() {
             <tbody>
               {filtered.map(r => {
                 const isVerified = r.paymentStatus === 'VERIFIED' || r.paymentStatus === 'paid';
-                const isDuplicate = r.paymentStatus === 'DUPLICATE' || dupDelegateIds.has(r.id);
                 return (
                   <tr key={r.id} style={{ borderBottom: '1px solid var(--border)', fontSize: '0.875rem' }}>
                     <td style={{ padding: '1rem 1.25rem' }}>
                       <span className="mono-track-pill">{r.id}</span>
-                      {isDuplicate && <span style={{ color: 'var(--red-600)', fontWeight: 800, fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>&nbsp;DUPLICATE</span>}
                       <div style={{ fontSize: '0.7rem', color: 'var(--muted)', marginTop: '0.2rem' }}>
                         {new Date(r.createdAt).toLocaleDateString('en-IN')}
                       </div>
@@ -589,14 +559,6 @@ export default function AdminRegistrationsPage() {
                 style={{ padding: '0.5rem 1rem', fontSize: '0.8rem', backgroundColor: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', borderRadius: 'var(--radius-md)', fontWeight: 750, cursor: 'pointer' }}
               >
                 Mark Not Verified
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleMarkDuplicate(activeModalReg.id)}
-                style={{ padding: '0.5rem 1rem', fontSize: '0.8rem', backgroundColor: 'var(--amber-50)', color: '#92400E', border: '1px solid #FCD34D', borderRadius: 'var(--radius-md)', fontWeight: 750, cursor: 'pointer' }}
-              >
-                Mark as Duplicate
               </button>
 
               <div style={{ display: 'flex', gap: '0.75rem' }}>

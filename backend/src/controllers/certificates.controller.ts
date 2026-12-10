@@ -191,7 +191,7 @@ export class CertificatesController {
       // Check by Registration ID / Volunteer ID / Demo CERT-ETIMS27 prefix in database
       const regRes = await db.query(
         `SELECT r.id, r.category_name, r.payment_status, u.name, dp.institution
-         FROM registrations r
+         FROM registrations_visible r
          LEFT JOIN users u ON r.delegate_id = u.id
          LEFT JOIN delegate_profiles dp ON r.delegate_id = dp.delegate_id
          WHERE UPPER(r.id) = $1 AND r.payment_status IN ('VERIFIED', 'SUCCESS', 'paid')

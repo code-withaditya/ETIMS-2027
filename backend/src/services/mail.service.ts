@@ -68,7 +68,8 @@ export interface MailTemplateData {
   submittedDate?: string;
   reviewStatus?: string;
   decision?: string;
-  reviewComments?: string;
+  // Dedupe key: if set, email is never sent twice for the same key
+  dedupeKey?: string;
   // Generic metadata
   [key: string]: any;
 }
@@ -81,6 +82,7 @@ export interface MailSendResult {
   subject: string;
   messageId?: string;
   error?: string;
+  emailDeduplicated?: boolean;
 }
 
 function escapeHtml(value: any): string {
@@ -357,11 +359,12 @@ async function recordEmailLog(entry: {
   error: string | null;
   metadata?: Record<string, any>;
   messageId?: string | null;
+  dedupeKey?: string | null;
 }): Promise<void> {
   try {
     await pool.query(
-      `INSERT INTO email_logs (id, type, recipient, subject, status, error, metadata_json, message_id, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      `INSERT INTO email_logs (id, type, recipient, subject, status, error, metadata_json, message_id, dedupe_key, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         entry.id,
         entry.type,
@@ -371,6 +374,7 @@ async function recordEmailLog(entry: {
         entry.error,
         entry.metadata ? JSON.stringify(entry.metadata) : null,
         entry.messageId || null,
+        entry.dedupeKey || null,
         new Date().toISOString(),
       ]
     );
@@ -396,6 +400,26 @@ export async function sendMail(type: MailTemplateType, data: MailTemplateData): 
     }
   }
 
+  // Dedupe: if this dedupe_key already has a SENT email_log, skip sending.
+  const dedupeKey = data?.dedupeKey || null;
+  if (dedupeKey) {
+    const existing = await pool.query(
+      `SELECT id, status, message_id FROM email_logs WHERE dedupe_key = $1 AND status = 'SENT' ORDER BY created_at DESC LIMIT 1`,
+      [dedupeKey]
+    );
+    if (existing.rows.length > 0) {
+      return {
+        success: true,
+        logId: existing.rows[0].id,
+        type,
+        recipient,
+        subject: payload.subject,
+        messageId: existing.rows[0].messageId || null,
+        emailDeduplicated: true,
+      };
+    }
+  }
+
   if (!recipient) {
     const errorMsg = 'Recipient email address is missing.';
     await recordEmailLog({
@@ -406,6 +430,7 @@ export async function sendMail(type: MailTemplateType, data: MailTemplateData): 
       status: 'FAILED',
       error: errorMsg,
       metadata,
+      dedupeKey: dedupeKey || null,
     });
     return {
       success: false,
@@ -428,6 +453,7 @@ export async function sendMail(type: MailTemplateType, data: MailTemplateData): 
       status: 'FAILED',
       error: errorMsg,
       metadata,
+      dedupeKey: dedupeKey || null,
     });
     return {
       success: false,
@@ -457,6 +483,7 @@ export async function sendMail(type: MailTemplateType, data: MailTemplateData): 
       error: null,
       metadata,
       messageId: info.messageId || null,
+      dedupeKey: dedupeKey || null,
     });
     return {
       success: true,
@@ -477,6 +504,7 @@ export async function sendMail(type: MailTemplateType, data: MailTemplateData): 
       status: 'FAILED',
       error: errorMsg,
       metadata,
+      dedupeKey: dedupeKey || null,
     });
     return {
       success: false,
