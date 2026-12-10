@@ -1619,67 +1619,6 @@ export default function HomePage() {
               ))}
             </div>
 
-            {/* 3 Campus Image Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
-              {[
-                {
-                  img: '/campus/nsit-campus-aerial.jpg',
-                  tag: '9.2-Acre Green Campus',
-                  title: 'Amhara Academic & Research Corridor',
-                  desc: 'Scenic, accessible physical venue ~30 km west of Patna Junction & Airport, designed for collegial scholarly exchange.',
-                  accent: 'var(--brand-indigo)',
-                },
-                {
-                  img: '/campus/nsit-auditorium.jpg',
-                  tag: 'Plenary & Keynotes',
-                  title: 'Modern Auditorium & Parallel Halls',
-                  desc: 'Air-conditioned plenary auditorium and dedicated track rooms for keynotes, oral presentations, and technical panels.',
-                  accent: 'var(--accent-gold)',
-                },
-                {
-                  img: '/campus/nsit-research-labs.jpg',
-                  tag: 'Innovation & Labs',
-                  title: 'Specialized Labs & Digital Library',
-                  desc: 'Multidisciplinary engineering workshops, AI & computing clusters, and digital library spaces open to visiting scholars.',
-                  accent: 'var(--brand-teal)',
-                },
-              ].map((card) => (
-                <LiveCard key={card.title} style={{ overflow: 'hidden', padding: 0, display: 'flex', flexDirection: 'column' }}>
-                  <div style={{ position: 'relative', height: '205px', width: '100%', overflow: 'hidden' }}>
-                    <img
-                      src={card.img}
-                      alt={card.title}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                    <span
-                      style={{
-                        position: 'absolute',
-                        bottom: '12px',
-                        left: '12px',
-                        backgroundColor: 'rgba(255, 255, 255, 0.94)',
-                        color: card.accent,
-                        padding: '0.25rem 0.75rem',
-                        borderRadius: '999px',
-                        fontSize: '0.72rem',
-                        fontWeight: 800,
-                        fontFamily: 'var(--font-sans)',
-                        boxShadow: '0 4px 10px rgba(0,0,0,0.12)',
-                      }}
-                    >
-                      {card.tag}
-                    </span>
-                  </div>
-                  <div style={{ padding: '1.4rem', flex: 1 }}>
-                    <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.18rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.45rem' }}>
-                      {card.title}
-                    </h3>
-                    <p style={{ fontSize: '0.86rem', color: 'var(--muted)', lineHeight: 1.6, fontFamily: 'var(--font-sans)', margin: 0 }}>
-                      {card.desc}
-                    </p>
-                  </div>
-                </LiveCard>
-              ))}
-            </div>
           </div>
         </ScrollReveal>
       </section>
