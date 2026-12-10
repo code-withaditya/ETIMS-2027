@@ -466,13 +466,18 @@ export async function sendMail(type: MailTemplateType, data: MailTemplateData): 
   }
 
   try {
-    const info = await transporter.sendMail({
+    const mailOptions: any = {
       from: `"${ENV.SMTP_FROM_NAME}" <${ENV.SMTP_USER}>`,
       to: recipient,
       subject: payload.subject,
       text: payload.text,
       html: payload.html,
-    });
+    };
+    if (data?.attachments && Array.isArray(data.attachments)) {
+      mailOptions.attachments = data.attachments;
+    }
+
+    const info = await transporter.sendMail(mailOptions);
     console.log(`[Email Sent] (${type}) MessageId: ${info.messageId} to ${recipient}`);
     await recordEmailLog({
       id: logId,

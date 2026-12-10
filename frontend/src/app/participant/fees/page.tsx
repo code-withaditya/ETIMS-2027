@@ -14,7 +14,7 @@ import { calculateFee } from '@/utils/feeCalc';
 import { BROCHURE_DATA } from '@/data/brochureData';
 import {
   CreditCard, QrCode, CheckCircle2, ShieldCheck, Printer,
-  ArrowRight, Smartphone, Building, RefreshCw, AlertCircle, Clock
+  ArrowRight, Smartphone, Building, RefreshCw, AlertCircle, Clock, Download
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -266,7 +266,7 @@ function DelegateFeesContent() {
             {/* Official QR Delegate Pass Card */}
             <div
               id="printable-delegate-pass"
-              className="card-academic"
+              className="card-academic printable-pass-card"
               style={{
                 padding: '2.5rem',
                 border: passTheme === 'navy' ? '2px solid #0B1F3A' : passTheme === 'crest' ? '2px solid #1E293B' : '2px solid #CBD5E1',
@@ -359,6 +359,77 @@ function DelegateFeesContent() {
               <div style={{ borderTop: '1px solid var(--border)', marginTop: '1.5rem', paddingTop: '1rem', fontSize: '0.75rem', color: 'var(--muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span>Netaji Subhas Institute of Technology (NSIT)</span>
                 <span>Includes Kit, Sessions, Meals & Certificate</span>
+              </div>
+            </div>
+
+            {/* Payment Receipt Card (Below Pass Card) */}
+            <div
+              id="printable-payment-receipt"
+              className="card-academic printable-receipt-card"
+              style={{
+                padding: '2rem',
+                border: '1px solid var(--green-200)',
+                backgroundColor: 'var(--surface)',
+                boxShadow: 'var(--shadow-md)'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border)', paddingBottom: '1rem', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
+                <div>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', backgroundColor: 'var(--green-50)', color: 'var(--green-700)', padding: '0.2rem 0.6rem', borderRadius: 'var(--radius-pill)', fontSize: '0.7rem', fontWeight: 700, marginBottom: '0.35rem' }}>
+                    <CheckCircle2 size={12} /> Payment Received & Verified
+                  </div>
+                  <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+                    Official Payment Receipt — {activeReg.receiptNumber || 'INV-ETIMS-2027'}
+                  </h3>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--muted)', marginTop: '0.2rem' }}>
+                    Netaji Subhas Institute of Technology, Bihta, Patna 801106
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.open(`/api/payments/receipt/${activeReg.id}`, '_blank');
+                    }}
+                    className="btn-primary"
+                    style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem', backgroundColor: 'var(--green-700)', borderColor: 'var(--green-700)' }}
+                  >
+                    <Download size={15} />
+                    <span>Download Receipt (PDF)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handlePrint}
+                    className="btn-secondary"
+                    style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem' }}
+                  >
+                    <Printer size={15} />
+                    <span>Print Receipt</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="row g-3" style={{ fontSize: '0.875rem' }}>
+                <div className="col-sm-6">
+                  <div style={{ color: 'var(--muted)', fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700 }}>Receipt Number</div>
+                  <div style={{ fontWeight: 700, color: 'var(--navy-900)', fontFamily: 'var(--font-mono)' }}>{activeReg.receiptNumber || 'N/A'}</div>
+                </div>
+                <div className="col-sm-6">
+                  <div style={{ color: 'var(--muted)', fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700 }}>Amount Paid</div>
+                  <div style={{ fontWeight: 800, color: 'var(--burgundy)', fontFamily: 'var(--font-mono)' }}>₹{(activeReg.amountInr || 0).toLocaleString('en-IN')}</div>
+                </div>
+                <div className="col-sm-6">
+                  <div style={{ color: 'var(--muted)', fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700 }}>Transaction / UTR Reference</div>
+                  <div style={{ fontWeight: 600, color: 'var(--navy-900)', fontFamily: 'var(--font-mono)' }}>{activeReg.transactionId || 'Verified'}</div>
+                </div>
+                <div className="col-sm-6">
+                  <div style={{ color: 'var(--muted)', fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700 }}>Verified On</div>
+                  <div style={{ fontWeight: 600, color: 'var(--text)' }}>
+                    {activeReg.paidAt ? new Date(activeReg.paidAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) + ' IST' : 'N/A'}
+                  </div>
+                </div>
               </div>
             </div>
 

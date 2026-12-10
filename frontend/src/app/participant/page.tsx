@@ -158,7 +158,7 @@ function DelegateDashboardContent() {
               </div>
 
               {/* Profile Details List */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.8125rem', paddingTop: '0.25rem', marginBottom: '1.5rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.8125rem', paddingTop: '0.25rem', marginBottom: '1.25rem' }}>
                 <div>
                   <span style={{ color: 'var(--muted)' }}>Registered Email:</span>
                   <div style={{ fontWeight: 600, color: 'var(--navy-900)' }}>
@@ -172,6 +172,35 @@ function DelegateDashboardContent() {
                     +91 {session?.mobile}
                   </div>
                 </div>
+
+                {/* Compact Payment Receipt Row */}
+                {userRegistration?.paymentStatus === 'VERIFIED' ? (
+                  <div style={{ backgroundColor: 'var(--green-50)', border: '1px solid var(--green-200)', borderRadius: 'var(--radius-md)', padding: '0.65rem', marginTop: '0.25rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
+                      <span style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--green-800)', textTransform: 'uppercase' }}>
+                        ✓ Payment Received
+                      </span>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--burgundy)', fontFamily: 'var(--font-mono)' }}>
+                        ₹{Number(userRegistration.amountInr || 0).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--green-700)', marginBottom: '0.5rem', fontFamily: 'var(--font-mono)' }}>
+                      {userRegistration.receiptNumber}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => window.open(`/api/payments/receipt/${userRegistration.id}`, '_blank')}
+                      className="btn-primary"
+                      style={{ width: '100%', fontSize: '0.75rem', padding: '0.3rem 0.5rem', backgroundColor: 'var(--green-700)', borderColor: 'var(--green-700)' }}
+                    >
+                      <Download size={13} /> Download Receipt (PDF)
+                    </button>
+                  </div>
+                ) : userRegistration?.paymentStatus === 'PENDING_VERIFICATION' ? (
+                  <div style={{ backgroundColor: 'var(--amber-50)', border: '1px solid var(--amber-200)', borderRadius: 'var(--radius-md)', padding: '0.6rem', textAlign: 'center', fontSize: '0.75rem', color: '#92400E', fontWeight: 700 }}>
+                    ⏳ Payment Under Verification
+                  </div>
+                ) : null}
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>

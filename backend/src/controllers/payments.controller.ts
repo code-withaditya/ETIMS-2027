@@ -6,6 +6,7 @@ import { createQrPassPayload } from '../utils/qrChecksum';
 import { ENV } from '../config/env';
 import { uploadFile } from '../services/storage.service';
 import { sendMail } from '../services/mail.service';
+import { generateReceiptPdfBuffer } from '../utils/receiptPdf';
 
 export class PaymentsController {
   /**
@@ -249,13 +250,14 @@ export class PaymentsController {
         },
       });
 
-      await db.query(
+       await db.query(
         `UPDATE registrations SET
            payment_status = 'VERIFIED',
            payment_mode = COALESCE($1, payment_mode),
            bank_ref_no = $2,
            paid_at = COALESCE(paid_at, $3),
-           receipt_number = $4,
+           receipt_number = COALESCE(receipt_number, $4),
+           receipt_issued_at = COALESCE(receipt_issued_at, $3),
            qr_payload = $5,
            verification_note = COALESCE($6, verification_note),
            verified_by = $7,
@@ -322,10 +324,17 @@ export class PaymentsController {
       const recipientEmail = user?.email || user?.profile_email;
       const recipientName = user?.name || user?.profile_name || 'Delegate';
 
-      // Fire-and-forget email: do not wait for delivery before responding.
+       // Fire-and-forget email with attached PDF receipt: do not wait for delivery before responding.
       const mailPromise = (async () => {
         if (!recipientEmail) return { success: false };
         try {
+          let pdfBuffer: Buffer | undefined;
+          try {
+            pdfBuffer = await generateReceiptPdfBuffer(registrationId);
+          } catch (pdfErr) {
+            console.error('[Verify Email PDF Generation Error]:', pdfErr);
+          }
+
           return await sendMail('payment_approved', {
             to: recipientEmail,
             delegateId: updated.delegate_id,
@@ -338,6 +347,7 @@ export class PaymentsController {
             paymentDate: new Date(now).toLocaleDateString('en-IN', { dateStyle: 'medium' }),
             note: note || undefined,
             dedupeKey: `payment_approved:${registrationId}`,
+            attachments: pdfBuffer ? [{ filename: `ETIMS2027_Receipt_${registrationId}.pdf`, content: pdfBuffer }] : undefined,
           });
         } catch (err) {
           console.error('[Payment Email Background Error]:', err);
@@ -439,8 +449,129 @@ export class PaymentsController {
   }
 
   /**
-   * List all registrations (Staff Admin only)
+   * Get PDF Receipt for Registration (Delegate owner or staff admin)
    */
+  static async getReceiptPdf(req: AuthRequest, res: Response) {
+    try {
+      const { registrationId } = req.params;
+      if (!registrationId) {
+        return res.status(400).json({ success: false, message: 'Registration ID is required.' });
+      }
+
+      const regRes = await db.query('SELECT * FROM registrations_visible WHERE id = $1', [registrationId]);
+      const reg = regRes.rows[0];
+      if (!reg) {
+        return res.status(404).json({ success: false, message: 'Registration record not found.' });
+      }
+
+      const userRole = req.user?.role || '';
+      const userId = req.user?.userId || '';
+      const isStaff = ['SUPER_ADMIN', 'ADMIN', 'STAFF', 'FINANCE'].includes(userRole);
+      const isOwner = reg.delegate_id === userId;
+
+      if (!isStaff && !isOwner) {
+        return res.status(403).json({ success: false, message: 'Forbidden: You do not have permission to view this receipt.' });
+      }
+
+      const status = String(reg.payment_status || '').toUpperCase();
+      if (status !== 'VERIFIED' && status !== 'SUCCESS' && status !== 'PAID') {
+        return res.status(409).json({ success: false, message: 'Payment not verified yet.' });
+      }
+
+      const pdfBuffer = await generateReceiptPdfBuffer(registrationId);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="ETIMS2027_Receipt_${registrationId}.pdf"`);
+      res.send(pdfBuffer);
+    } catch (error: any) {
+      console.error('[PaymentsController.getReceiptPdf Error]:', error);
+      res.status(500).json({ success: false, message: error.message || 'Failed to generate PDF receipt.' });
+    }
+  }
+
+  /**
+   * Admin Resend Receipt Email (explicit deliberate action)
+   */
+  static async resendReceiptEmail(req: AuthRequest, res: Response) {
+    try {
+      const { registrationId } = req.body;
+      if (!registrationId) {
+        return res.status(400).json({ success: false, message: 'Registration ID is required.' });
+      }
+
+      const regRes = await db.query('SELECT * FROM registrations_visible WHERE id = $1', [registrationId]);
+      const reg = regRes.rows[0];
+      if (!reg) {
+        return res.status(404).json({ success: false, message: 'Registration record not found.' });
+      }
+
+      const status = String(reg.payment_status || '').toUpperCase();
+      if (status !== 'VERIFIED' && status !== 'SUCCESS' && status !== 'PAID') {
+        return res.status(409).json({ success: false, message: 'Payment not verified yet.' });
+      }
+
+      const userRes = await db.query(
+        `SELECT u.email, u.name, dp.email as profile_email, dp.full_name as profile_name
+         FROM users u
+         LEFT JOIN delegate_profiles dp ON dp.delegate_id = u.id
+         WHERE u.id = $1`,
+        [reg.delegate_id]
+      );
+      const user = userRes.rows[0];
+      const recipientEmail = user?.email || user?.profile_email;
+      const recipientName = user?.name || user?.profile_name || 'Delegate';
+
+      if (!recipientEmail) {
+        return res.status(400).json({ success: false, message: 'Delegate email address not found.' });
+      }
+
+      let pdfBuffer: Buffer | undefined;
+      try {
+        pdfBuffer = await generateReceiptPdfBuffer(registrationId);
+      } catch (pdfErr) {
+        console.error('[Resend Receipt PDF Error]:', pdfErr);
+      }
+
+      const now = new Date().toISOString();
+      const adminName = req.user?.name || 'Staff Admin';
+
+      const mailResult = await sendMail('payment_approved', {
+        to: recipientEmail,
+        delegateId: reg.delegate_id,
+        registrationId,
+        receiptNumber: reg.receipt_number,
+        name: recipientName,
+        transactionId: reg.bank_ref_no || reg.phonepe_txn_id || 'Verified',
+        amount: reg.amount_paid,
+        paymentMethod: reg.payment_mode || 'UPI / Bank Transfer',
+        paymentDate: new Date(reg.paid_at || now).toLocaleDateString('en-IN', { dateStyle: 'medium' }),
+        dedupeKey: `resend_receipt:${registrationId}:${Date.now()}`,
+        attachments: pdfBuffer ? [{ filename: `ETIMS2027_Receipt_${registrationId}.pdf`, content: pdfBuffer }] : undefined,
+      });
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'RESEND_RECEIPT_EMAIL', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          now,
+          req.user?.userId || 'admin',
+          adminName,
+          req.user?.role || 'SUPER_ADMIN',
+          `Resent receipt email for registration ${registrationId} to ${recipientEmail}`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      res.json({
+        success: true,
+        message: mailResult.success ? `Receipt email successfully resent to ${recipientEmail}.` : 'Receipt email queued/attempted with delivery issues (check /admin/email logs).',
+      });
+    } catch (error: any) {
+      console.error('[PaymentsController.resendReceiptEmail Error]:', error);
+      res.status(500).json({ success: false, message: error.message || 'Failed to resend receipt email.' });
+    }
+  }
   static async listRegistrations(_req: AuthRequest, res: Response) {
     try {
       const registrationsRes = await db.query(`

@@ -147,7 +147,8 @@ export async function initDatabase(): Promise<void> {
         phonepe_txn_id TEXT,
         bank_ref_no TEXT,
         paid_at TEXT,
-        receipt_number TEXT,
+        receipt_number TEXT UNIQUE,
+        receipt_issued_at TEXT,
         qr_payload TEXT,
         payment_screenshot TEXT,
         verification_note TEXT,
@@ -171,6 +172,10 @@ export async function initDatabase(): Promise<void> {
       ALTER TABLE registrations ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT false;
       ALTER TABLE registrations ADD COLUMN IF NOT EXISTS hidden_reason TEXT;
       ALTER TABLE registrations ADD COLUMN IF NOT EXISTS hidden_at TEXT;
+      ALTER TABLE registrations ADD COLUMN IF NOT EXISTS receipt_number TEXT;
+      ALTER TABLE registrations ADD COLUMN IF NOT EXISTS receipt_issued_at TEXT;
+      ALTER TABLE registrations DROP CONSTRAINT IF EXISTS registrations_receipt_number_key;
+      ALTER TABLE registrations ADD CONSTRAINT registrations_receipt_number_key UNIQUE (receipt_number);
 
       -- Hidden-aware view for registrations (excludes is_hidden=true rows from display)
       CREATE OR REPLACE VIEW registrations_visible AS
