@@ -8,8 +8,6 @@ import {
   User, CheckCircle2, FileText, Calendar, CreditCard,
   Clock, MapPin, ArrowRight, ShieldCheck, Download, Award
 } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
-import { createQrPassPayload } from '@/utils/qrPayload';
 import { PaperService } from '@/services/paper.service';
 import { PaymentService } from '@/services/payment.service';
 
@@ -27,23 +25,9 @@ function DelegateDashboardContent() {
   const userPapers = session ? PaperService.getByDelegateId(session.delegateId) : [];
   const userRegistration = session ? PaymentService.getByDelegateId(session.delegateId) : undefined;
 
-  // Digital ID & Pass Design states (synced via localStorage)
+  // Digital ID avatar states
   const [avatarStyle, setAvatarStyle] = useState<'initials' | 'scholar' | 'tech' | 'crest'>('initials');
   const [avatarBgColor, setAvatarBgColor] = useState<'blue' | 'navy' | 'amber' | 'green'>('blue');
-  const [showPassModal, setShowPassModal] = useState(false);
-  const [passTheme, setPassTheme] = useState<'navy' | 'crest' | 'minimal'>(() => {
-    if (typeof window !== 'undefined') {
-      return (localStorage.getItem('etims_pass_theme') as any) || 'navy';
-    }
-    return 'navy';
-  });
-
-  const handleThemeChange = (newTheme: 'navy' | 'crest' | 'minimal') => {
-    setPassTheme(newTheme);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('etims_pass_theme', newTheme);
-    }
-  };
 
   const getInitials = (name?: string) => {
     if (!name) return 'AR';
@@ -53,9 +37,6 @@ function DelegateDashboardContent() {
   const nameStr = profile?.fullName || 'Aditya Raj';
   const categoryStr = profile?.delegateType || 'Student';
   const instStr = profile?.institution || 'Nsit';
-  const passId = userRegistration?.id || `REG-ETIMS27-6883`;
-  const isPaid = userRegistration?.paymentStatus === 'VERIFIED' || userRegistration?.paymentStatus === 'paid';
-
   return (
     <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg)' }}>
       <div className="container-custom">
@@ -173,68 +154,6 @@ function DelegateDashboardContent() {
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', backgroundColor: 'var(--green-50)', color: 'var(--green-700)', padding: '0.2rem 0.65rem', borderRadius: 'var(--radius-pill)', fontSize: '0.75rem', fontWeight: 700, marginTop: '0.5rem' }}>
                   <CheckCircle2 size={12} />
                   <span>Verified Delegate</span>
-                </div>
-              </div>
-
-              {/* Pass Verification Card with Scannable QR Code */}
-              <div 
-                style={{ 
-                  backgroundColor: passTheme === 'navy' ? '#F8FAFC' : passTheme === 'crest' ? '#F8FAFC' : '#FFFFFF', 
-                  border: passTheme === 'navy' ? '1px solid var(--border)' : passTheme === 'crest' ? '1px solid #CBD5E1' : '1px solid #E2E8F0',
-                  borderRadius: '14px', 
-                  padding: '1.25rem', 
-                  marginBottom: '1.5rem', 
-                  textAlign: 'center',
-                  boxShadow: passTheme === 'crest' ? '0 4px 12px rgba(11,31,58,0.08)' : 'var(--shadow-sm)'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', textAlign: 'left' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--navy-900)' }}>Pass Verification</span>
-                  <span className="badge-pill badge-green" style={{ fontSize: '0.65rem', margin: 0 }}>
-                    {isPaid ? 'Paid • Pass Issued' : 'Pending Verification'}
-                  </span>
-                </div>
-
-                  {/* Scannable QR Code */}
-                <div style={{ display: 'inline-block', padding: '0.5rem', backgroundColor: '#FFFFFF', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', marginBottom: '0.75rem', boxShadow: 'var(--shadow-sm)' }}>
-                  <QRCodeSVG
-                    value={createQrPassPayload(passId, passTheme, 'v1')}
-                    size={110}
-                    level="H"
-                    includeMargin={true}
-                  />
-                </div>
-
-                <div style={{ fontSize: '0.75rem', color: 'var(--navy-900)', fontWeight: 700, marginBottom: '0.2rem' }}>
-                  {nameStr} ({categoryStr})
-                </div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--muted)', marginBottom: '0.3rem', fontFamily: 'var(--font-mono)' }}>
-                  Pass Code: {passId}
-                </div>
-                <div style={{ fontSize: '0.6875rem', color: 'var(--muted)', marginBottom: '0.85rem' }}>
-                  23–24 July 2027 · NSIT Bihta
-                </div>
-
-                <div style={{ display: 'flex', gap: '0.35rem', justifyContent: 'center' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(passId);
-                      alert(`Pass Code "${passId}" copied to clipboard!`);
-                    }}
-                    className="btn-primary"
-                    style={{ flex: 1, fontSize: '0.75rem', padding: '0.4rem', backgroundColor: 'var(--navy-900)', borderColor: 'var(--navy-900)' }}
-                  >
-                    📋 Copy Pass Code
-                  </button>
-                  <Link
-                    href="/participant/fees"
-                    className="btn-secondary"
-                    style={{ fontSize: '0.75rem', padding: '0.4rem' }}
-                    title="View Pass & Receipt"
-                  >
-                    🖨️ View Pass
-                  </Link>
                 </div>
               </div>
 

@@ -46,9 +46,17 @@
   - **Production data**: Seeding inserts only config rows (site_settings, milestones, fee_structures, sponsors, announcements) in production; no fake delegates/papers. Dev-only demo data (staff + one delegate) seeds only when `NODE_ENV !== 'production'`. `/api/health` already validates DB connectivity via `initDatabase()`.
   - **Small fixes**: Early-bird cutoff confirmed as end-of-day 20 June 2027 IST (`2027-06-20T23:59:59+05:30`, inclusive). Deleted unused `backend/src/db/seed.ts` (SQLite-style dead code) and removed the unused backend Gemini env config (Gemini remains wired in `ai.controller.ts`, so its env vars are kept). Consolidated to one DB-pool import path (`import { pool as db } from '../db/databasePg'`) across all controllers and utils.
   - **Verification**: `backend` (`npm run build`) and `frontend` (`npx tsc --noEmit; npm run build`) both pass clean (77 static routes + 2 dynamic API routes, exit code 0).
+  - Removed Pass Verification block from the /participant Digital ID Card (UI only).
+  - **Step 1 bug fixes**: Removed `SMTP_USER` console.log from `server.ts` (no sensitive data in logs); added PDF magic-bytes (`%PDF-`) validation to `upload.middleware.ts` alongside extension/mimetype checks; fixed frontend `.env.production` URLs to `https://etims-backend.vercel.app/api` and `https://etims-2027-usai-ten.vercel.app`.
+  - **Step 2 security headers**: Added helmet-style headers to backend `app.ts` (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, restrictive CSP); added CSP/security headers to frontend `next.config.js` (allows AI chat, Google Maps, QR scanner, fonts, Vercel Blob).
+  - **npm audit**: Backend `zod` and frontend `next` vulnerabilities require breaking-change major version upgrades; not applied to avoid build breakage. Builds pass clean.
+  - **Git**: Committed and pushed to `https://github.com/code-withaditya/ETIMS-2027.git` (branch `feature/rose-pink-theme`). No secrets in git history or tracked files.
 
 ## Pending Stages
-- **All stages A–F are complete.**
+- **Stage G — Vercel Deployment & Live Verification** *(Pending)*:
+  - Deploy backend (`etims-backend`) then frontend (`etims-2027-usai-ten`) to Vercel production.
+  - Set environment variables in Vercel dashboard (see Required Environment Variables section).
+  - Run live verification against `https://etims-backend.vercel.app/api/health` and full end-to-end test script.
 
 ## Changed Files (So Far)
 - **Phase 3 UI Redesign**:
