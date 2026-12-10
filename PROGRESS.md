@@ -143,6 +143,7 @@
   - **Verification**: `backend` (`npm run build`, `npx tsc --noEmit`) and `frontend` (`npx tsc --noEmit; npm run build`) both pass clean (77 static routes + 2 dynamic API routes, exit code 0). Concurrency test script added at `scratch/test_concurrency_dupes.js` (10 parallel payments + 10 parallel papers for one delegate, asserts exactly one visible record each, tests same-key retry and same-UTR attempt).
   - Removed 3 campus cards from Why NSIT section (UI only).
   - Removed 23-24 circle badge from the conference dates timeline card (UI only).
+  - Redesigned Verify Payment modal to fit one screen (UI only).
 
 ## Pending Stages
 - **Stage I — Vercel Deployment & Live Verification** *(Pending)*:
