@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { PaperService } from '@/services/paper.service';
 import { PaymentService } from '@/services/payment.service';
+import { api } from '@/services/apiClient';
 
 export default function DelegateDashboardPage() {
   return (
@@ -34,6 +35,39 @@ function DelegateDashboardContent() {
     return name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
   };
 
+  const [downloadingDashReceipt, setDownloadingDashReceipt] = useState(false);
+  const [dashReceiptError, setDashReceiptError] = useState<string | null>(null);
+
+  const handleDownloadDashReceipt = async (regId: string, receiptNum?: string) => {
+    setDownloadingDashReceipt(true);
+    setDashReceiptError(null);
+    try {
+      const res = await api.getBlob(`/payments/receipt/${regId}`);
+      const blob = new Blob([res], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${receiptNum || 'ETIMS2027-Receipt'}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err: any) {
+      if (err?.status === 401) {
+        setDashReceiptError('Please log in again.');
+      } else if (err?.status === 403) {
+        setDashReceiptError('Forbidden.');
+      } else if (err?.status === 409) {
+        setDashReceiptError('Payment not verified yet.');
+      } else if (err?.status === 404) {
+        setDashReceiptError('Receipt not found.');
+      } else {
+        setDashReceiptError(err?.message || 'Failed to download PDF.');
+      }
+    } finally {
+      setDownloadingDashReceipt(false);
+    }
+  };
   const nameStr = profile?.fullName || 'Aditya Raj';
   const categoryStr = profile?.delegateType || 'Student';
   const instStr = profile?.institution || 'Nsit';
@@ -189,12 +223,18 @@ function DelegateDashboardContent() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => window.open(`/api/payments/receipt/${userRegistration.id}`, '_blank')}
+                      onClick={() => handleDownloadDashReceipt(userRegistration.id, userRegistration.receiptNumber)}
+                      disabled={downloadingDashReceipt}
                       className="btn-primary"
-                      style={{ width: '100%', fontSize: '0.75rem', padding: '0.3rem 0.5rem', backgroundColor: 'var(--green-700)', borderColor: 'var(--green-700)' }}
+                      style={{ width: '100%', fontSize: '0.75rem', padding: '0.3rem 0.5rem', backgroundColor: 'var(--green-700)', borderColor: 'var(--green-700)', cursor: downloadingDashReceipt ? 'not-allowed' : 'pointer', opacity: downloadingDashReceipt ? 0.7 : 1 }}
                     >
-                      <Download size={13} /> Download Receipt (PDF)
+                      <Download size={13} /> {downloadingDashReceipt ? 'Downloading...' : 'Download Receipt (PDF)'}
                     </button>
+                    {dashReceiptError && (
+                      <div style={{ fontSize: '0.68rem', color: 'var(--red-600)', marginTop: '0.25rem', fontWeight: 600 }}>
+                        {dashReceiptError}
+                      </div>
+                    )}
                   </div>
                 ) : userRegistration?.paymentStatus === 'PENDING_VERIFICATION' ? (
                   <div style={{ backgroundColor: 'var(--amber-50)', border: '1px solid var(--amber-200)', borderRadius: 'var(--radius-md)', padding: '0.6rem', textAlign: 'center', fontSize: '0.75rem', color: '#92400E', fontWeight: 700 }}>

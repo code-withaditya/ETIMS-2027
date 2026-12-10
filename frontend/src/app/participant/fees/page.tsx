@@ -38,6 +38,46 @@ function DelegateFeesContent() {
     return 'navy';
   });
 
+  const [downloadingReceipt, setDownloadingReceipt] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+
+  const handleDownloadReceipt = async () => {
+    if (!activeReg) return;
+    setDownloadingReceipt(true);
+    setDownloadError(null);
+    try {
+      const res = await api.getBlob(`/payments/receipt/${activeReg.id}`);
+      const blob = new Blob([res], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${activeReg.receiptNumber || 'ETIMS2027-Receipt'}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err: any) {
+      if (err?.status === 401) {
+        setDownloadError('Please log in again.');
+      } else if (err?.status === 403) {
+        setDownloadError('Forbidden: You do not have permission to view this receipt.');
+      } else if (err?.status === 409) {
+        setDownloadError('Payment not verified yet.');
+      } else if (err?.status === 404) {
+        setDownloadError('Receipt not found.');
+      } else {
+        setDownloadError(err?.message || 'Failed to download receipt PDF.');
+      }
+    } finally {
+      setDownloadingReceipt(false);
+    }
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
   useEffect(() => {
     const handleStorage = () => {
       const stored = localStorage.getItem('etims_pass_theme') as any;
@@ -68,7 +108,6 @@ function DelegateFeesContent() {
   const [utrVerified, setUtrVerified] = useState(false);
   const [utrError, setUtrError] = useState('');
 
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
   const submitRef = useRef<boolean>(false);
@@ -215,8 +254,13 @@ function DelegateFeesContent() {
     setUtrVerified(true);
   };
 
-  const handlePrint = () => {
+  const handlePrintReceiptOnly = () => {
+    // Add print-receipt-only class or attribute temporarily
+    document.body.classList.add('print-receipt-only-mode');
     window.print();
+    setTimeout(() => {
+      document.body.classList.remove('print-receipt-only-mode');
+    }, 500);
   };
 
   return (
@@ -247,7 +291,7 @@ function DelegateFeesContent() {
                     Payment Verified & Delegate Pass Issued
                   </h3>
                   <span style={{ fontSize: '0.8125rem', color: 'var(--green-700)' }}>
-                    Receipt: {activeReg.receiptNumber} • Verified on {activeReg.paidAt && new Date(activeReg.paidAt.startsWith('20') ? activeReg.paidAt : Number(activeReg.paidAt)).toLocaleString('en-IN')}
+                    Receipt: {activeReg.receiptNumber} • Verified on {activeReg.paidAt ? new Date(activeReg.paidAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) + ' IST' : 'N/A'}
                   </span>
                 </div>
               </div>
@@ -389,19 +433,18 @@ function DelegateFeesContent() {
                 <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                   <button
                     type="button"
-                    onClick={() => {
-                      window.open(`/api/payments/receipt/${activeReg.id}`, '_blank');
-                    }}
+                    onClick={handleDownloadReceipt}
+                    disabled={downloadingReceipt}
                     className="btn-primary"
-                    style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem', backgroundColor: 'var(--green-700)', borderColor: 'var(--green-700)' }}
+                    style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem', backgroundColor: 'var(--green-700)', borderColor: 'var(--green-700)', cursor: downloadingReceipt ? 'not-allowed' : 'pointer', opacity: downloadingReceipt ? 0.7 : 1 }}
                   >
                     <Download size={15} />
-                    <span>Download Receipt (PDF)</span>
+                    <span>{downloadingReceipt ? 'Downloading...' : 'Download Receipt (PDF)'}</span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={handlePrint}
+                    onClick={handlePrintReceiptOnly}
                     className="btn-secondary"
                     style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem' }}
                   >
@@ -410,6 +453,12 @@ function DelegateFeesContent() {
                   </button>
                 </div>
               </div>
+              {downloadError && (
+                <div style={{ fontSize: '0.8125rem', color: 'var(--red-600)', marginBottom: '1rem', fontWeight: 600 }}>
+                  {downloadError}
+                </div>
+              )}
+
 
               <div className="row g-3" style={{ fontSize: '0.875rem' }}>
                 <div className="col-sm-6">

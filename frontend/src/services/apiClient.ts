@@ -131,6 +131,44 @@ class ApiClient {
     return this.request<T>(endpoint, { ...options, method: 'GET' });
   }
 
+  async getBlob(endpoint: string, options: RequestInit = {}): Promise<ArrayBuffer> {
+    const rawBase = this.baseUrl || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+    const cleanBase = rawBase.trim().replace(/\/+$/, '') || 'http://localhost:5000/api';
+    const cleanEndpoint = endpoint.trim().startsWith('/') ? endpoint.trim() : `/${endpoint.trim()}`;
+    const url = `${cleanBase}${cleanEndpoint}`;
+    const token = this.getAuthToken();
+
+    const headers: Record<string, string> = {
+      Accept: 'application/pdf',
+      ...((options.headers as Record<string, string>) || {}),
+    };
+
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(url, {
+      ...options,
+      method: 'GET',
+      headers,
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      let data: any;
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        data = { message: text || `API request failed with status ${response.status}` };
+      }
+      const err: any = new Error(data.message || `API request failed with status ${response.status}`);
+      err.status = response.status;
+      throw err;
+    }
+
+    return await response.arrayBuffer();
+  }
+
   post<T>(endpoint: string, body?: any, options?: RequestInit): Promise<T> {
     return this.request<T>(endpoint, {
       ...options,

@@ -146,7 +146,7 @@
    - Redesigned Verify Payment modal to fit one screen (UI only).
    - Rebuilt Order Breakdown card on fees page (UI only).
    - Removed duplicate old verify modal; fixed overlap.
-    - Added official PDF payment receipt generation (`pdfkit`), `GET /api/payments/receipt/:registrationId`, receipt card + download/print on `/participant/fees`, compact receipt row + download on `/participant` dashboard, and PDF receipt attachment on payment approval email with unambiguous IST dates.
+    - Fixed receipt download to call the backend API with JWT using `api.getBlob(...)` and proper error mapping, and added print stylesheet (`@media print`) isolating pass/receipt cards with unambiguous IST dates.
     - Removed public /announcements page; redirects to /notices (UI only).
 
 ## Pending Stages

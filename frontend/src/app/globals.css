@@ -804,7 +804,89 @@ p, span, li, a {
   }
 }
 
-/* Custom Scrollbar */
+/* ==========================================================================
+   Print Stylesheet (@media print) for Pass & Receipt
+   ========================================================================== */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background-color: #FFFFFF !important;
+    color: #18181B !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* Hide navigation, headers, footers, sidebars, chat widget, buttons, alerts and extraneous text */
+  nav,
+  header,
+  footer,
+  .main-navbar,
+  .top-bar,
+  .news-ticker,
+  .mobile-menu,
+  .bottom-action-bar,
+  .chat-widget,
+  .skip-link,
+  button,
+  .btn,
+  a.btn,
+  .badge-pill,
+  .text-center > div:first-child,
+  h1,
+  p.text-muted,
+  a[href="/delegate"],
+  .alert,
+  div[style*="background-color: var(--green-50)"] {
+    display: none !important;
+  }
+
+  /* Show only the delegate pass card and payment receipt card */
+  #printable-delegate-pass,
+  #printable-payment-receipt {
+    display: block !important;
+    visibility: visible !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto 15mm auto !important;
+    box-shadow: none !important;
+    border: 1px solid #CBD5E1 !important;
+    background: #FFFFFF !important;
+    color: #18181B !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* If printing receipt only */
+  body.print-receipt-only-mode #printable-delegate-pass {
+    display: none !important;
+  }
+
+  /* Force light mode styles in print */
+  * {
+    background-color: transparent !important;
+    color: #18181B !important;
+    box-shadow: none !important;
+  }
+
+  #printable-delegate-pass *,
+  #printable-payment-receipt * {
+    color: #18181B !important;
+  }
+
+  #printable-delegate-pass {
+    background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%) !important;
+    border: 2px solid #0B1F3A !important;
+  }
+
+  #printable-payment-receipt {
+    background: #FFFFFF !important;
+    border: 1px solid #16A34A !important;
+  }
+}
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
