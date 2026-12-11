@@ -150,10 +150,14 @@
     - Removed public /announcements page; redirects to /notices (UI only).
 
 ## Pending Stages
-- **Stage I — Vercel Deployment & Live Verification** *(Pending)*:
-  - Run `npm run db:init` on backend to initialize schema + seed (one-time migration step).
-  - Deploy backend (`etims-backend`) then frontend (`etims-2027-usai-ten`) to Vercel production **from the `main` branch**.
-  - Set environment variables in Vercel dashboard (see Required Environment Variables section).
-  - Set backend function region in Vercel dashboard to `sin1` to match Neon DB region (`ap-southeast-1` / Singapore).
-  - Run live verification against `https://etims-backend.vercel.app/api/health` and full end-to-end test script.
-  - Run the duplicate-hiding SQL script (dry run first, then apply) against production DB.
+- **STAGE I — Fix DB Migration Order & Runtime Init** *(Done)*:
+   - Refactored `initDatabase()` in `backend/src/db/databasePg.ts` into a fully transactional ordered migration script (`BEGIN ... COMMIT` with automatic rollback on error):
+     a) `CREATE TABLE IF NOT EXISTS` for all tables (including `email_logs`, `email_broadcasts`, `delegate_inquiries`, `blocked_attempts`, `rate_limits`, etc.) before any reference.
+     b) `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` for every new column (`email_logs.dedupe_key`, `is_hidden`, `hidden_reason`, `hidden_at`, `idempotency_key`, `receipt_number`, `receipt_issued_at`, `verified_by`, `title_hash`, etc.).
+     c) Safe hiding of existing duplicate rows (`is_hidden = true, hidden_reason = 'DUPLICATE'`; keeps VERIFIED or earliest; zero deletes).
+     d) `CREATE UNIQUE / INDEX ... IF NOT EXISTS` (unique partial indexes ignoring hidden rows via `WHERE is_hidden = false`).
+     e) `CREATE OR REPLACE VIEW registrations_visible` and `papers_visible`.
+     f) Seed config rows only.
+   - Removed `initDatabase()` call from `backend/src/server.ts` cold-start sequence. Runtime cold starts now execute only a cheap `SELECT 1` connection check (`dbHealthCheck()`), ensuring startup never crashes due to migration errors and `/api/health` returns status instead of throwing.
+   - `npm run db:init` prints each step name as it executes and exits non-zero on error.
+   - Verified backend (`npm run build`) and frontend (`npx tsc --noEmit; npm run build`) builds pass clean (exit code 0).

@@ -29,10 +29,8 @@ for (const dir of requiredDirs) {
   }
 }
 
-// Initialize and seed PostgreSQL database once at startup (idempotent, safe for cold starts).
-initDatabase().catch(err => {
-  console.error('[Startup Error] Failed to initialize PostgreSQL database:', err);
-});
+// Runtime: Do not run full schema init on Vercel cold starts; /api/health uses dbHealthCheck.
+// initDatabase is run exclusively via `npm run db:init` (migration step).
 
 // Only bind app.listen when running locally (not inside Vercel serverless functions)
 if (!process.env.VERCEL) {
