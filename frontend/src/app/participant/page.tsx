@@ -387,12 +387,19 @@ function DelegateDashboardContent() {
                   <p style={{ fontSize: '0.8125rem', color: 'var(--muted)', lineHeight: 1.5, flex: 1, margin: 0 }}>
                     Track your complete journey from account creation and paper review to payment and on-ground check-in.
                   </p>
-                  <div style={{ marginTop: '1.25rem' }}>
+                  <div style={{ marginTop: '1.25rem', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
                     <Link
                       href="/delegate/status"
                       style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: 'var(--blue-600)', fontSize: '0.8125rem', fontWeight: 700 }}
                     >
                       <span>Open Status Timeline</span>
+                      <ArrowRight size={14} />
+                    </Link>
+                    <Link
+                      href="/papers/status"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: 'var(--burgundy)', fontSize: '0.8125rem', fontWeight: 700 }}
+                    >
+                      <span>Track Paper Status</span>
                       <ArrowRight size={14} />
                     </Link>
                   </div>

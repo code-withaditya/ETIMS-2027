@@ -34,7 +34,6 @@ export const Navbar: React.FC = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
-  const [moreDropdownOpen, setMoreDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
 
@@ -51,14 +50,10 @@ export const Navbar: React.FC = () => {
       if (!target.closest('.user-dropdown-container')) {
         setUserDropdownOpen(false);
       }
-      if (!target.closest('.more-dropdown-container')) {
-        setMoreDropdownOpen(false);
-      }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setUserDropdownOpen(false);
-        setMoreDropdownOpen(false);
       }
     };
     handleScroll();
@@ -104,26 +99,18 @@ export const Navbar: React.FC = () => {
 
   const displayName = profile?.fullName || session?.name || session?.email?.split('@')[0] || 'Delegate';
 
-  const primaryNavItems = [
+  const navLinks = [
     { href: '/', label: 'Home' },
     { href: '/about', label: 'About' },
     { href: '/tracks', label: 'Tracks' },
     { href: '/important-dates', label: 'Schedule' },
     { href: '/submission', label: 'Submission' },
+    { href: '/committees', label: 'Committees' },
     { href: '/venue', label: 'Venue' },
     { href: '/contact', label: 'Contact' },
+    { href: '/notices', label: 'Notices' },
+    { href: '/verify-certificate', label: 'Verify Certificate' },
   ];
-
-  const secondaryNavItems = [
-    { href: '/committees', label: 'Organising Committees', icon: Users },
-    { href: '/fees', label: 'Registration Fee Tiers', icon: CreditCard },
-    { href: '/notices', label: 'Notices & Circulars', icon: BellRing },
-    { href: '/volunteers/register', label: 'Student Volunteers', icon: Users },
-    { href: '/verify-certificate', label: 'Verify Certificate', icon: Award },
-    { href: '/papers/status', label: 'Track Paper Status', icon: FileSearch },
-  ];
-
-  const isSecondaryActive = secondaryNavItems.some((i) => isActive(i.href)) || isActive('/admin');
 
   return (
     <>
@@ -139,24 +126,25 @@ export const Navbar: React.FC = () => {
           backgroundColor: 'var(--navbar-bg)',
           backdropFilter: 'blur(18px) saturate(165%)',
           WebkitBackdropFilter: 'blur(18px) saturate(165%)',
-          borderBottom: isScrolled ? '1px solid var(--border-strong)' : '1px solid var(--border)',
-          boxShadow: isScrolled ? 'var(--shadow-lg)' : 'var(--shadow-sm)',
-          transition: 'box-shadow 0.25s ease, border-color 0.25s ease, background-color 0.25s ease',
+          borderBottom: '1px solid var(--border-strong)',
+          boxShadow: 'var(--shadow-lg)',
           width: '100%',
         }}
       >
+        {/* Row 1: Logo + Title on left; Dark toggle and profile button on right */}
         <div
           className="container-custom"
           style={{
-            height: '76px',
+            height: '64px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '0.65rem',
+            gap: '1rem',
             width: '100%',
             maxWidth: '1260px',
             paddingLeft: '1rem',
             paddingRight: '1rem',
+            borderBottom: '1px solid var(--border)',
           }}
         >
           {/* Brand Identity & Logo */}
@@ -164,8 +152,8 @@ export const Navbar: React.FC = () => {
             <Link href="/" style={{ display: 'flex', alignItems: 'center', flexShrink: 0, textDecoration: 'none' }}>
               <div
                 style={{
-                  width: '48px',
-                  height: '48px',
+                  width: '42px',
+                  height: '42px',
                   borderRadius: '50%',
                   overflow: 'hidden',
                   background: 'var(--surface)',
@@ -193,7 +181,7 @@ export const Navbar: React.FC = () => {
                   style={{
                     fontFamily: 'var(--font-heading)',
                     fontWeight: 800,
-                    fontSize: '1.15rem',
+                    fontSize: '1.1rem',
                     color: 'var(--burgundy)',
                     letterSpacing: '-0.01em',
                     whiteSpace: 'nowrap',
@@ -207,9 +195,9 @@ export const Navbar: React.FC = () => {
                     backgroundColor: 'var(--amber-50)',
                     color: 'var(--accent-gold)',
                     fontFamily: 'var(--font-sans)',
-                    fontSize: '0.62rem',
+                    fontSize: '0.6rem',
                     fontWeight: 800,
-                    padding: '0.1rem 0.45rem',
+                    padding: '0.1rem 0.4rem',
                     borderRadius: '999px',
                     border: '1px solid rgba(180, 83, 9, 0.3)',
                     whiteSpace: 'nowrap',
@@ -221,7 +209,7 @@ export const Navbar: React.FC = () => {
               <span
                 className="d-none d-md-block"
                 style={{
-                  fontSize: '0.68rem',
+                  fontSize: '0.65rem',
                   color: 'var(--muted)',
                   fontFamily: 'var(--font-sans)',
                   fontWeight: 600,
@@ -234,217 +222,7 @@ export const Navbar: React.FC = () => {
             </Link>
           </div>
 
-          {/* Primary Center Links + Secondary Dropdown (Zero horizontal scrolling) */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.2rem',
-              flex: '1 1 auto',
-              justifyContent: 'center',
-            }}
-            className="d-none d-xl-flex"
-          >
-            {primaryNavItems.map((item) => {
-              const active = isActive(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  style={{
-                    position: 'relative',
-                    padding: '0.5rem 0.65rem',
-                    fontFamily: 'var(--font-sans)',
-                    fontSize: '0.82rem',
-                    fontWeight: active ? 800 : 600,
-                    color: active ? 'var(--burgundy)' : 'var(--text)',
-                    textDecoration: 'none',
-                    whiteSpace: 'nowrap',
-                    transition: 'color 0.15s ease',
-                  }}
-                >
-                  <span>{item.label}</span>
-                  {active && (
-                    shouldReduceMotion ? (
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          position: 'absolute',
-                          left: '0.5rem',
-                          right: '0.5rem',
-                          bottom: '0.1rem',
-                          height: '2.5px',
-                          borderRadius: '999px',
-                          background: 'linear-gradient(90deg, #B45309, #FBBF24)',
-                        }}
-                      />
-                    ) : (
-                      <motion.span
-                        layoutId="navbar-active-gold-underline"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        aria-hidden="true"
-                        style={{
-                          position: 'absolute',
-                          left: '0.5rem',
-                          right: '0.5rem',
-                          bottom: '0.1rem',
-                          height: '2.5px',
-                          borderRadius: '999px',
-                          background: 'linear-gradient(90deg, #B45309, #FBBF24)',
-                          boxShadow: '0 2px 8px rgba(251, 191, 36, 0.45)',
-                        }}
-                      />
-                    )
-                  )}
-                </Link>
-              );
-            })}
-
-            {/* Secondary Links Dropdown ("More") */}
-            <div className="more-dropdown-container" style={{ position: 'relative' }}>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setMoreDropdownOpen((prev) => !prev);
-                }}
-                aria-expanded={moreDropdownOpen}
-                style={{
-                  position: 'relative',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.25rem',
-                  padding: '0.5rem 0.65rem',
-                  background: 'transparent',
-                  border: 'none',
-                  fontFamily: 'var(--font-sans)',
-                  fontSize: '0.82rem',
-                  fontWeight: isSecondaryActive ? 800 : 600,
-                  color: isSecondaryActive ? 'var(--burgundy)' : 'var(--text)',
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <span>More</span>
-                <ChevronDown
-                  size={13}
-                  style={{
-                    transform: moreDropdownOpen ? 'rotate(180deg)' : 'none',
-                    transition: 'transform 0.2s ease',
-                  }}
-                />
-                {isSecondaryActive && (
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      position: 'absolute',
-                      left: '0.5rem',
-                      right: '0.5rem',
-                      bottom: '0.1rem',
-                      height: '2.5px',
-                      borderRadius: '999px',
-                      background: 'linear-gradient(90deg, #B45309, #FBBF24)',
-                    }}
-                  />
-                )}
-              </button>
-
-              {moreDropdownOpen && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    left: 0,
-                    top: 'calc(100% + 8px)',
-                    backgroundColor: 'var(--surface)',
-                    border: '1px solid var(--border-strong)',
-                    borderRadius: '14px',
-                    boxShadow: 'var(--shadow-xl)',
-                    minWidth: '245px',
-                    padding: '0.5rem',
-                    zIndex: 1100,
-                  }}
-                >
-                  {secondaryNavItems.map((item) => {
-                    const ItemIcon = item.icon;
-                    const active = isActive(item.href);
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => setMoreDropdownOpen(false)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.55rem',
-                          padding: '0.55rem 0.75rem',
-                          borderRadius: '9px',
-                          fontFamily: 'var(--font-sans)',
-                          fontSize: '0.82rem',
-                          fontWeight: active ? 750 : 600,
-                          color: active ? 'var(--brand-indigo)' : 'var(--text)',
-                          backgroundColor: active ? 'var(--indigo-soft)' : 'transparent',
-                          textDecoration: 'none',
-                        }}
-                      >
-                        <ItemIcon size={15} style={{ color: active ? 'var(--brand-indigo)' : 'var(--brand-teal)' }} />
-                        <span>{item.label}</span>
-                      </Link>
-                    );
-                  })}
-
-                  <div style={{ height: '1px', backgroundColor: 'var(--border)', margin: '0.35rem 0' }} />
-
-                  <a
-                    href="/brochure/ETIMS-2027-Brochure.pdf"
-                    download="ETIMS-2027-Brochure.pdf"
-                    onClick={() => setMoreDropdownOpen(false)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.55rem',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '9px',
-                      fontFamily: 'var(--font-sans)',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      color: 'var(--burgundy)',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    <Download size={15} style={{ color: 'var(--accent-gold)' }} />
-                    <span>Official Brochure (PDF)</span>
-                  </a>
-
-                  <Link
-                    href="/admin/login"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => {
-                      setMoreDropdownOpen(false);
-                      if (isAuthenticated) logout();
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.55rem',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '9px',
-                      fontFamily: 'var(--font-sans)',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      color: 'var(--accent-gold)',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    <ShieldCheck size={15} style={{ color: 'var(--accent-gold)' }} />
-                    <span>Admin CMS Portal</span>
-                  </Link>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Right Action Buttons: Theme Toggle, Glowing Register, Login/User & Mobile Hamburger */}
+          {/* Right Action Buttons: Theme Toggle, User/Login/Register, Mobile Hamburger */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0, whiteSpace: 'nowrap' }}>
             <button
               type="button"
@@ -455,13 +233,13 @@ export const Navbar: React.FC = () => {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.28rem',
-                padding: '0.44rem 0.7rem',
+                padding: '0.38rem 0.65rem',
                 borderRadius: 'var(--radius-pill)',
                 backgroundColor: 'var(--surface-alt)',
                 color: 'var(--burgundy)',
                 border: '1px solid var(--border-strong)',
                 fontFamily: 'var(--font-sans)',
-                fontSize: '0.76rem',
+                fontSize: '0.74rem',
                 fontWeight: 700,
                 cursor: 'pointer',
               }}
@@ -482,21 +260,21 @@ export const Navbar: React.FC = () => {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.4rem',
-                    padding: '0.45rem 0.85rem',
+                    padding: '0.38rem 0.75rem',
                     backgroundColor: 'var(--indigo-soft)',
                     color: 'var(--brand-indigo)',
                     border: '1px solid var(--border-strong)',
                     borderRadius: 'var(--radius-pill)',
                     fontFamily: 'var(--font-sans)',
                     fontWeight: 700,
-                    fontSize: '0.8rem',
+                    fontSize: '0.78rem',
                     cursor: 'pointer',
                   }}
                 >
-                  <User size={15} />
+                  <User size={14} />
                   <span style={{ maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName}</span>
                   <ChevronDown
-                    size={13}
+                    size={12}
                     style={{
                       transform: userDropdownOpen ? 'rotate(180deg)' : 'none',
                       transition: 'transform 0.2s ease',
@@ -584,10 +362,10 @@ export const Navbar: React.FC = () => {
                   style={{
                     alignItems: 'center',
                     gap: '0.3rem',
-                    padding: '0.45rem 0.85rem',
+                    padding: '0.38rem 0.75rem',
                     borderRadius: 'var(--radius-pill)',
                     fontFamily: 'var(--font-sans)',
-                    fontSize: '0.78rem',
+                    fontSize: '0.76rem',
                     fontWeight: 700,
                     color: 'var(--brand-indigo)',
                     backgroundColor: 'var(--surface)',
@@ -599,7 +377,7 @@ export const Navbar: React.FC = () => {
                   <span>Login</span>
                 </Link>
 
-                <Link href="/participant/signup" className="glow-register-btn">
+                <Link href="/participant/signup" className="glow-register-btn" style={{ padding: '0.38rem 0.85rem', fontSize: '0.76rem' }}>
                   <UserPlus size={13} />
                   <span>Register</span>
                 </Link>
@@ -613,17 +391,132 @@ export const Navbar: React.FC = () => {
               style={{
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '0.45rem',
+                padding: '0.42rem',
                 borderRadius: 'var(--radius-md)',
                 backgroundColor: 'var(--surface-alt)',
                 border: '1px solid var(--border-strong)',
                 color: 'var(--burgundy)',
                 cursor: 'pointer',
               }}
-              className="d-flex d-xl-none"
+              className="d-flex d-lg-none"
             >
               <Menu size={20} />
             </button>
+          </div>
+        </div>
+
+        {/* Row 2: Full-width navigation strip with the 11 links centred */}
+        <div
+          style={{
+            display: 'none',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.25rem',
+            padding: '0.45rem 1rem',
+            backgroundColor: 'var(--surface-alt)',
+            borderTop: '1px solid var(--border)',
+          }}
+          className="d-none d-lg-flex"
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.2rem',
+              flexWrap: 'nowrap',
+              maxWidth: '1260px',
+              width: '100%',
+              overflowX: 'auto',
+            }}
+          >
+            {navLinks.map((item) => {
+              const active = isActive(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  style={{
+                    position: 'relative',
+                    padding: '0.35rem 0.55rem',
+                    fontFamily: 'var(--font-sans)',
+                    fontSize: '0.78rem',
+                    fontWeight: active ? 800 : 600,
+                    color: active ? 'var(--burgundy)' : 'var(--text)',
+                    textDecoration: 'none',
+                    whiteSpace: 'nowrap',
+                    borderRadius: '999px',
+                    backgroundColor: active ? 'var(--indigo-soft)' : 'transparent',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <span>{item.label}</span>
+                  {active && (
+                    shouldReduceMotion ? (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          left: '0.4rem',
+                          right: '0.4rem',
+                          bottom: '0.05rem',
+                          height: '2px',
+                          borderRadius: '999px',
+                          background: 'linear-gradient(90deg, #B45309, #FBBF24)',
+                        }}
+                      />
+                    ) : (
+                      <motion.span
+                        layoutId="navbar-active-gold-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          left: '0.4rem',
+                          right: '0.4rem',
+                          bottom: '0.05rem',
+                          height: '2px',
+                          borderRadius: '999px',
+                          background: 'linear-gradient(90deg, #B45309, #FBBF24)',
+                          boxShadow: '0 2px 8px rgba(251, 191, 36, 0.45)',
+                        }}
+                      />
+                    )
+                  )}
+                </Link>
+              );
+            })}
+
+            {/* Admin outlined button at the end of the row */}
+            <Link
+              href="/admin/login"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                if (isAuthenticated) logout();
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                padding: '0.3rem 0.75rem',
+                borderRadius: '999px',
+                fontFamily: 'var(--font-sans)',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                color: 'var(--burgundy)',
+                backgroundColor: 'transparent',
+                border: '1.5px solid var(--burgundy)',
+                textDecoration: 'none',
+                whiteSpace: 'nowrap',
+                marginLeft: '0.5rem',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <ShieldCheck size={13} style={{ color: 'var(--accent-gold)' }} />
+              <span>Admin</span>
+            </Link>
           </div>
         </div>
 
@@ -651,8 +544,8 @@ export const Navbar: React.FC = () => {
         </div>
       </nav>
 
-      {/* Fixed Header Spacer */}
-      <div aria-hidden="true" style={{ height: '76px', flexShrink: 0 }} />
+      {/* Fixed Header Spacer for 2-row navbar */}
+      <div aria-hidden="true" style={{ height: '112px', flexShrink: 0 }} />
 
       <MobileMenu isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
       <BottomActionBar onOpenMenu={() => setMobileMenuOpen(true)} />

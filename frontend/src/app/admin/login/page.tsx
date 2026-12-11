@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAdminAuth } from '@/context/AdminAuthProvider';
 import { AuthService } from '@/services/auth.service';
@@ -210,6 +211,16 @@ export default function AdminLoginPage() {
             <ArrowRight size={16} />
           </button>
         </form>
+
+        <div style={{ marginTop: '1.25rem', textAlign: 'center', borderTop: '1px solid var(--border)', paddingTop: '1.25rem' }}>
+          <Link
+            href="/volunteers/register"
+            className="btn-secondary"
+            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '100%', padding: '0.65rem', fontSize: '0.85rem', textDecoration: 'none' }}
+          >
+            Register as Student Volunteer
+          </Link>
+        </div>
 
       </div>
     </div>

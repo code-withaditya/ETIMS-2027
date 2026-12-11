@@ -38,22 +38,24 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
-  const links = [
+  const conferenceLinks = [
     { href: '/', label: 'Home' },
-    { href: '/about', label: 'About Conference (Vision & Scope)' },
-    { href: '/about-nsit', label: 'About Host NSIT Bihta' },
-    { href: '/committees', label: 'Organising Committees' },
-    { href: '/tracks', label: 'Technical Tracks (T1–T8)' },
-    { href: '/important-dates', label: 'Conference Schedule & Timeline' },
-    { href: '/fees', label: 'Registration Fee Tiers' },
-    { href: '/submission', label: 'Full Paper Submission Portal' },
-    { href: '/notices', label: 'Notices & Circulars' },
+    { href: '/about', label: 'About' },
+    { href: '/tracks', label: 'Tracks' },
+    { href: '/important-dates', label: 'Schedule' },
+    { href: '/committees', label: 'Committees' },
+    { href: '/venue', label: 'Venue' },
+    { href: '/contact', label: 'Contact' },
+  ];
+
+  const participateLinks = [
+    { href: '/submission', label: 'Submission' },
+    { href: '/notices', label: 'Notices' },
+  ];
+
+  const verifyAdminLinks = [
     { href: '/verify-certificate', label: 'Verify Certificate' },
-    { href: '/volunteers/register', label: 'Student Volunteers' },
-    { href: '/venue', label: 'Venue & Access' },
-    { href: '/contact', label: 'Contact Helpdesk' },
-    { href: '/faq', label: 'Frequently Asked Questions' },
-    { href: '/admin/login', label: 'Staff Admin Portal' },
+    { href: '/admin/login', label: 'Admin' },
   ];
 
   return (
@@ -188,33 +190,111 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
           )}
         </div>
 
-        <nav style={{ padding: '1rem 0', display: 'flex', flexDirection: 'column', gap: '0.375rem', flex: 1 }}>
-          {links.map((link) => {
-            const active = pathname === link.href;
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={onClose}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.6rem 0.75rem',
-                  borderRadius: 'var(--radius-md)',
-                  color: active ? 'var(--brand-rose)' : 'var(--text)',
-                  backgroundColor: active ? 'var(--brand-rose-soft)' : 'transparent',
-                  fontFamily: 'var(--font-sans)',
-                  fontWeight: active ? 700 : 600,
-                  fontSize: '0.88rem',
-                  textDecoration: 'none',
-                }}
-              >
-                <span>{link.label}</span>
-                <ChevronRight size={14} style={{ color: active ? 'var(--brand-rose)' : 'var(--muted-light)' }} />
-              </Link>
-            );
-          })}
+        <nav style={{ padding: '1rem 0', display: 'flex', flexDirection: 'column', gap: '1rem', flex: 1 }}>
+          <div>
+            <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem', paddingLeft: '0.5rem' }}>
+              Conference
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+              {conferenceLinks.map((link) => {
+                const active = pathname === link.href;
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={onClose}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '0.65rem 0.75rem',
+                      borderRadius: 'var(--radius-md)',
+                      fontFamily: 'var(--font-sans)',
+                      fontSize: '0.875rem',
+                      fontWeight: active ? 800 : 600,
+                      color: active ? 'var(--burgundy)' : 'var(--text)',
+                      backgroundColor: active ? 'var(--indigo-soft)' : 'transparent',
+                      textDecoration: 'none',
+                      minHeight: '44px',
+                    }}
+                  >
+                    <span>{link.label}</span>
+                    <ChevronRight size={15} style={{ color: active ? 'var(--burgundy)' : 'var(--muted)' }} />
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem', paddingLeft: '0.5rem' }}>
+              Participate
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+              {participateLinks.map((link) => {
+                const active = pathname === link.href;
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={onClose}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '0.65rem 0.75rem',
+                      borderRadius: 'var(--radius-md)',
+                      fontFamily: 'var(--font-sans)',
+                      fontSize: '0.875rem',
+                      fontWeight: active ? 800 : 600,
+                      color: active ? 'var(--burgundy)' : 'var(--text)',
+                      backgroundColor: active ? 'var(--indigo-soft)' : 'transparent',
+                      textDecoration: 'none',
+                      minHeight: '44px',
+                    }}
+                  >
+                    <span>{link.label}</span>
+                    <ChevronRight size={15} style={{ color: active ? 'var(--burgundy)' : 'var(--muted)' }} />
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem', paddingLeft: '0.5rem' }}>
+              Verify &amp; Admin
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+              {verifyAdminLinks.map((link) => {
+                const active = pathname === link.href;
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={onClose}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '0.65rem 0.75rem',
+                      borderRadius: 'var(--radius-md)',
+                      fontFamily: 'var(--font-sans)',
+                      fontSize: '0.875rem',
+                      fontWeight: active ? 800 : 600,
+                      color: active ? 'var(--burgundy)' : 'var(--text)',
+                      backgroundColor: active ? 'var(--indigo-soft)' : 'transparent',
+                      textDecoration: 'none',
+                      minHeight: '44px',
+                    }}
+                  >
+                    <span>{link.label}</span>
+                    <ChevronRight size={15} style={{ color: active ? 'var(--burgundy)' : 'var(--muted)' }} />
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
         </nav>
       </div>
     </div>

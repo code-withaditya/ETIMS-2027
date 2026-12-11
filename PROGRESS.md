@@ -151,3 +151,4 @@
 
 ## Pending Stages
 - Redesigned delegate pass with fixed theme-independent colours (UI only).
+- New 2-row navbar (no More menu), verify certificate page rebuilt, volunteer button on admin login (UI only).
