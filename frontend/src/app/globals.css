@@ -853,11 +853,10 @@ p, span, li, a {
     max-width: 100% !important;
     margin: 0 auto 15mm auto !important;
     box-shadow: none !important;
-    border: 1px solid #CBD5E1 !important;
-    background: #FFFFFF !important;
-    color: #18181B !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
   }
 
   /* If printing receipt only */
@@ -865,26 +864,21 @@ p, span, li, a {
     display: none !important;
   }
 
-  /* Force light mode styles in print */
-  * {
-    background-color: transparent !important;
-    color: #18181B !important;
-    box-shadow: none !important;
-  }
-
-  #printable-delegate-pass *,
-  #printable-payment-receipt * {
-    color: #18181B !important;
-  }
-
   #printable-delegate-pass {
-    background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%) !important;
-    border: 2px solid #0B1F3A !important;
+    background: #FFFDF9 !important;
+    border: 2px solid #BE185D !important;
+    color: #1F1A1C !important;
+  }
+
+  #printable-delegate-pass * {
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
   }
 
   #printable-payment-receipt {
     background: #FFFFFF !important;
     border: 1px solid #16A34A !important;
+    color: #18181B !important;
   }
 }
 ::-webkit-scrollbar {

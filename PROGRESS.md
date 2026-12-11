@@ -150,13 +150,4 @@
     - Removed public /announcements page; redirects to /notices (UI only).
 
 ## Pending Stages
-- **STAGE L — Database Migration Order Hardening** *(Done)*:
-   - Hardened `initDatabase()` in `backend/src/db/databasePg.ts` to strictly order all migration steps inside a single transactional block (`BEGIN ... COMMIT` with automatic rollback on error and step name logging):
-     a) `CREATE TABLE IF NOT EXISTS` for all tables first (`email_logs`, `blocked_attempts`, `email_broadcasts`, `delegate_inquiries`, etc.).
-     b) `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` for every new column (`dedupe_key`, `is_hidden`, `hidden_reason`, `hidden_at`, `idempotency_key`, `receipt_number`, `receipt_issued_at`, `verified_by`, `title_hash`, etc.).
-     c) Safe hiding of existing duplicate rows (`is_hidden = true, hidden_reason = 'DUPLICATE'`, keeping VERIFIED or earliest; zero deletes).
-     d) `CREATE UNIQUE / INDEX ... IF NOT EXISTS` (unique partial indexes ignoring hidden rows via `WHERE is_hidden = false`).
-     e) `CREATE OR REPLACE VIEW registrations_visible` and `papers_visible`.
-     f) Seed config rows only.
-   - Tested successfully against throwaway database instances in both cases (Case A: completely empty database, Case B: old schema with duplicate rows sharing a UTR), running twice consecutively without errors.
-   - Verified backend and frontend builds pass successfully.
+- Redesigned delegate pass with fixed theme-independent colours (UI only).

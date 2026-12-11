@@ -310,99 +310,179 @@ function DelegateFeesContent() {
             {/* Official QR Delegate Pass Card */}
             <div
               id="printable-delegate-pass"
-              className="card-academic printable-pass-card"
+              className="printable-pass-card"
               style={{
-                padding: '2.5rem',
-                border: passTheme === 'navy' ? '2px solid #0B1F3A' : passTheme === 'crest' ? '2px solid #1E293B' : '2px solid #CBD5E1',
-                background: passTheme === 'navy' 
-                  ? 'linear-gradient(180deg, #FFFFFF 0%, #F0F4F8 100%)' 
-                  : passTheme === 'crest' 
-                  ? 'linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 100%)' 
-                  : '#FFFFFF',
-                boxShadow: 'var(--shadow-lg)'
-              }}
+                '--pass-bg': '#FFFDF9',
+                '--pass-surface': '#FFFFFF',
+                '--pass-ink': '#1F1A1C',
+                '--pass-muted': '#6B5B62',
+                '--pass-accent': '#B45309',
+                '--pass-burgundy': '#7A1F3D',
+                '--pass-rose': '#BE185D',
+                '--pass-border': 'rgba(190, 24, 93, 0.2)',
+                backgroundColor: 'var(--pass-bg)',
+                color: 'var(--pass-ink)',
+                borderRadius: '16px',
+                border: '2px solid var(--pass-rose)',
+                boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
+                overflow: 'hidden',
+                position: 'relative'
+              } as React.CSSProperties}
             >
-              {/* Card Header */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid var(--navy-900)', paddingBottom: '1rem', marginBottom: '1.5rem' }}>
-                <div>
-                  <span style={{ fontFamily: 'var(--font-heading)', fontSize: '1.25rem', fontWeight: 800, color: 'var(--navy-900)' }}>
-                    ETIMS 2027 <span style={{ color: 'var(--blue-600)' }}>VERIFIED DELEGATE PASS</span>
-                  </span>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)', fontWeight: 600 }}>
-                    1st National Conference on Emerging Technologies, Innovation and Multidisciplinary Studies
+              {/* Decorative Gold Top Accent Bar */}
+              <div style={{ height: '6px', background: 'linear-gradient(90deg, #5C132B 0%, #BE185D 50%, #B45309 100%)' }} />
+
+              {/* Card Header (Burgundy-to-Rose Gradient Band) */}
+              <div style={{
+                background: 'linear-gradient(135deg, #5C132B 0%, #7A1F3D 50%, #BE185D 100%)',
+                color: '#FFFFFF',
+                padding: '1.75rem 2rem',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '1rem',
+                borderBottom: '3px solid #B45309'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                  <div style={{ width: '44px', height: '44px', borderRadius: '50%', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.2)', padding: '4px', flexShrink: 0 }}>
+                    <img src="/college-logo.png" alt="NSIT Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                   </div>
-                  <div style={{ fontSize: '0.6875rem', color: 'var(--muted)' }}>
-                    Notice Ref: NSIT/DO/NOT/128/26
+                  <div>
+                    <div style={{ fontSize: '1.15rem', fontWeight: 900, letterSpacing: '0.04em', fontFamily: 'var(--font-heading)', color: '#FFFFFF' }}>
+                      ETIMS 2027 — VERIFIED DELEGATE PASS
+                    </div>
+                    <div style={{ fontSize: '0.78rem', opacity: 0.9, fontWeight: 500, color: '#FCE7F0' }}>
+                      1st National Conference on Emerging Technologies, Innovation and Multidisciplinary Studies
+                    </div>
                   </div>
                 </div>
 
-                <div style={{ textAlign: 'right' }}>
-                  <span className="mono-track-pill" style={{ fontSize: '0.8125rem' }}>
+                <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.35rem' }}>
+                  <span style={{ backgroundColor: 'rgba(255, 255, 255, 0.18)', color: '#FFFFFF', padding: '0.3rem 0.75rem', borderRadius: '20px', fontSize: '0.8125rem', fontFamily: 'var(--font-mono)', fontWeight: 700, border: '1px solid rgba(255,255,255,0.3)' }}>
                     {activeReg.id}
                   </span>
-                  <div style={{ fontSize: '0.6875rem', color: 'var(--amber-600)', fontWeight: 700, marginTop: '0.2rem' }}>
-                    PHYSICAL MODE • 23–24 July 2027
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', backgroundColor: '#B45309', color: '#FFFFFF', fontSize: '0.7rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    <span>Physical Mode</span> • <span>23–24 July 2027</span>
                   </div>
                 </div>
               </div>
 
               {/* Body: QR Code + Delegate Info */}
-              <div className="row align-items-center gy-4">
-                <div className="col-sm-5 text-center">
-                  <div style={{ display: 'inline-block', padding: '0.75rem', backgroundColor: '#FFFFFF', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-sm)' }}>
-                    <canvas ref={qrCanvasRef} style={{ display: 'block' }} />
+              <div style={{ padding: '2rem' }}>
+                <div className="row align-items-center gy-4 gx-4">
+                  
+                  {/* Left Column: QR Code */}
+                  <div className="col-lg-4 text-center">
+                    <div style={{
+                      display: 'inline-block',
+                      padding: '1rem',
+                      backgroundColor: 'var(--pass-surface)',
+                      border: '2px solid #B45309',
+                      borderRadius: '12px',
+                      boxShadow: '0 4px 12px rgba(180, 83, 9, 0.15)'
+                    }}>
+                      <canvas ref={qrCanvasRef} style={{ display: 'block', margin: '0 auto', minWidth: '180px', minHeight: '180px' }} />
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: '#6B5B62', marginTop: '0.75rem', fontFamily: 'var(--font-mono)', fontWeight: 700, letterSpacing: '0.05em' }}>
+                      PASS CODE: {activeReg.id}
+                    </div>
                   </div>
-                  <div style={{ fontSize: '0.6875rem', color: 'var(--muted)', marginTop: '0.5rem', fontFamily: 'var(--font-mono)' }}>
-                    Pass Code: {activeReg.id}
-                  </div>
-                </div>
 
-                <div className="col-sm-7">
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.875rem' }}>
-                    <div>
-                      <span style={{ color: 'var(--muted)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Delegate Name</span>
-                      <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--navy-900)' }}>
-                        {activeReg.delegateName}
-                      </div>
-                    </div>
-
-                    <div>
-                      <span style={{ color: 'var(--muted)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Email & Mobile</span>
-                      <div style={{ fontWeight: 600, color: 'var(--text)' }}>
-                        {activeReg.delegateEmail} • {activeReg.delegateMobile}
-                      </div>
-                    </div>
-
-                    <div>
-                      <span style={{ color: 'var(--muted)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Category & Institution</span>
-                      <div style={{ fontWeight: 700, color: 'var(--blue-600)' }}>
-                        {activeReg.categoryLabel} — {activeReg.institution}
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '1.5rem', borderTop: '1px solid var(--border)', paddingTop: '0.75rem' }}>
-                      <div>
-                        <span style={{ color: 'var(--muted)', fontSize: '0.75rem' }}>Venue:</span>
-                        <div style={{ fontWeight: 700, color: 'var(--navy-900)', fontSize: '0.8125rem' }}>
-                          NSIT, Bihta, Patna – 801106
+                  {/* Right Column: Delegate Details */}
+                  <div className="col-lg-8">
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                      
+                      {/* Name */}
+                      <div style={{ borderBottom: '1px solid rgba(190, 24, 93, 0.15)', paddingBottom: '0.75rem' }}>
+                        <span style={{ color: '#6B5B62', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, display: 'block', marginBottom: '0.2rem' }}>Delegate Full Name</span>
+                        <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#1F1A1C', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                          {activeReg.delegateName}
                         </div>
                       </div>
 
-                      <div>
-                        <span style={{ color: 'var(--muted)', fontSize: '0.75rem' }}>Pass Status:</span>
-                        <div style={{ fontWeight: 800, color: 'var(--green-700)' }}>
-                          ISSUED & VERIFIED
+                      {/* Contact Info */}
+                      <div className="row g-2">
+                        <div className="col-sm-6">
+                          <span style={{ color: '#6B5B62', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, display: 'block', marginBottom: '0.15rem' }}>Email Address</span>
+                          <div style={{ fontWeight: 600, color: '#1F1A1C', fontSize: '0.875rem', wordBreak: 'break-all', overflowWrap: 'anywhere' }}>
+                            {activeReg.delegateEmail}
+                          </div>
+                        </div>
+                        <div className="col-sm-6">
+                          <span style={{ color: '#6B5B62', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, display: 'block', marginBottom: '0.15rem' }}>Mobile Number</span>
+                          <div style={{ fontWeight: 600, color: '#1F1A1C', fontSize: '0.875rem', fontFamily: 'var(--font-mono)' }}>
+                            {activeReg.delegateMobile}
+                          </div>
                         </div>
                       </div>
+
+                      {/* Category & Institution */}
+                      <div className="row g-2">
+                        <div className="col-sm-6">
+                          <span style={{ color: '#6B5B62', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, display: 'block', marginBottom: '0.15rem' }}>Registration Category</span>
+                          <div style={{ fontWeight: 700, color: '#7A1F3D', fontSize: '0.875rem' }}>
+                            {activeReg.categoryLabel}
+                          </div>
+                        </div>
+                        <div className="col-sm-6">
+                          <span style={{ color: '#6B5B62', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, display: 'block', marginBottom: '0.15rem' }}>Institution / Affiliation</span>
+                          <div style={{ fontWeight: 700, color: '#1F1A1C', fontSize: '0.875rem', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                            {activeReg.institution}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Venue & Status Badges */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', borderTop: '1px solid rgba(190, 24, 93, 0.15)', paddingTop: '1rem', marginTop: '0.25rem' }}>
+                        <div>
+                          <span style={{ color: '#6B5B62', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, display: 'block', marginBottom: '0.15rem' }}>Conference Venue</span>
+                          <div style={{ fontWeight: 700, color: '#1F1A1C', fontSize: '0.8125rem' }}>
+                            Netaji Subhas Institute of Technology, Bihta, Patna – 801106
+                          </div>
+                        </div>
+
+                        <div>
+                          <span style={{ color: '#6B5B62', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, display: 'block', marginBottom: '0.15rem' }}>Credential Status</span>
+                          <div style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            backgroundColor: '#DCFCE7',
+                            color: '#166534',
+                            border: '1px solid #86EFAC',
+                            padding: '0.25rem 0.75rem',
+                            borderRadius: '20px',
+                            fontSize: '0.75rem',
+                            fontWeight: 800,
+                            letterSpacing: '0.03em'
+                          }}>
+                            <CheckCircle2 size={13} /> ISSUED & VERIFIED
+                          </div>
+                        </div>
+                      </div>
+
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Pass Footer */}
-              <div style={{ borderTop: '1px solid var(--border)', marginTop: '1.5rem', paddingTop: '1rem', fontSize: '0.75rem', color: 'var(--muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>Netaji Subhas Institute of Technology (NSIT)</span>
-                <span>Includes Kit, Sessions, Meals & Certificate</span>
+              {/* Pass Footer Strip (Soft Blush) */}
+              <div style={{
+                backgroundColor: '#FCE7F0',
+                borderTop: '1px solid rgba(190, 24, 93, 0.2)',
+                padding: '0.85rem 2rem',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.5rem',
+                fontSize: '0.75rem',
+                color: '#5C132B',
+                fontWeight: 700
+              }}>
+                <span>Netaji Subhas Institute of Technology (NSIT), Bihta, Patna</span>
+                <span style={{ color: '#BE185D' }}>Includes Kit, Sessions, Meals & Certificate</span>
               </div>
             </div>
 
