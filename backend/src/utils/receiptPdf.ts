@@ -1,4 +1,3 @@
-import PDFDocument from 'pdfkit';
 import { Response } from 'express';
 import { pool as db } from '../db/databasePg';
 import { AuthRequest } from '../middleware/auth.middleware';
@@ -29,6 +28,8 @@ export function formatIstDate(isoString?: string | null): string {
  * Generate PDF Buffer for Payment Receipt using PDFKit (serverless safe, no native chromium/puppeteer).
  */
 export async function generateReceiptPdfBuffer(registrationId: string): Promise<Buffer> {
+  // Lazy load PDFKit inside the function to prevent top-level module load ERR_REQUIRE_ESM on serverless cold starts
+  const PDFDocument = (await import('pdfkit')).default;
   const regRes = await db.query(
     `SELECT r.*, u.email as user_email, u.name as user_name,
             dp.full_name as profile_name, dp.email as profile_email,

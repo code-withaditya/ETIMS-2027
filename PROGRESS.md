@@ -150,14 +150,8 @@
     - Removed public /announcements page; redirects to /notices (UI only).
 
 ## Pending Stages
-- **STAGE I — Fix DB Migration Order & Runtime Init** *(Done)*:
-   - Refactored `initDatabase()` in `backend/src/db/databasePg.ts` into a fully transactional ordered migration script (`BEGIN ... COMMIT` with automatic rollback on error):
-     a) `CREATE TABLE IF NOT EXISTS` for all tables (including `email_logs`, `email_broadcasts`, `delegate_inquiries`, `blocked_attempts`, `rate_limits`, etc.) before any reference.
-     b) `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` for every new column (`email_logs.dedupe_key`, `is_hidden`, `hidden_reason`, `hidden_at`, `idempotency_key`, `receipt_number`, `receipt_issued_at`, `verified_by`, `title_hash`, etc.).
-     c) Safe hiding of existing duplicate rows (`is_hidden = true, hidden_reason = 'DUPLICATE'`; keeps VERIFIED or earliest; zero deletes).
-     d) `CREATE UNIQUE / INDEX ... IF NOT EXISTS` (unique partial indexes ignoring hidden rows via `WHERE is_hidden = false`).
-     e) `CREATE OR REPLACE VIEW registrations_visible` and `papers_visible`.
-     f) Seed config rows only.
-   - Removed `initDatabase()` call from `backend/src/server.ts` cold-start sequence. Runtime cold starts now execute only a cheap `SELECT 1` connection check (`dbHealthCheck()`), ensuring startup never crashes due to migration errors and `/api/health` returns status instead of throwing.
-   - `npm run db:init` prints each step name as it executes and exits non-zero on error.
-   - Verified backend (`npm run build`) and frontend (`npx tsc --noEmit; npm run build`) builds pass clean (exit code 0).
+- **STAGE J — Fix `ERR_REQUIRE_ESM` (Lazy-load PDFKit & Pin Fontkit)** *(Done)*:
+   - Removed top-level `import PDFDocument from 'pdfkit'` from `backend/src/utils/receiptPdf.ts` and replaced it with a dynamic asynchronous import inside `generateReceiptPdfBuffer()` (`const PDFDocument = (await import('pdfkit')).default;`). This eliminates module-load ERR_REQUIRE_ESM crashes during CommonJS cold starts on Vercel.
+   - Pinned `pdfkit` to `^0.15.0` and added an npm `overrides` entry forcing `fontkit` to `2.0.4` (which provides a CommonJS build) in `backend/package.json`.
+   - Set `"engines": {"node": "20.x"}` in `backend/package.json`.
+   - Verified backend (`npm run build`) and frontend (`npx tsc --noEmit; npm run build`) builds pass clean (exit code 0). Verified with Node CJS `require('./dist/app')` that all modules load successfully with no `ERR_REQUIRE_ESM`.
