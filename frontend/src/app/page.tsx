@@ -149,7 +149,7 @@ export default function HomePage() {
                 label: m.title,
                 date: m.dateFormatted || m.date,
                 desc: m.description,
-                badge: m.type || 'PROVISIONAL',
+                badge: m.type === 'TENTATIVE' ? 'TENTATIVE' : 'PROVISIONAL',
                 tone: idx % 4 === 0 ? 'teal' : idx % 4 === 1 ? 'indigo' : idx % 4 === 2 ? 'gold' : 'rose',
               }))
             );
@@ -1192,7 +1192,7 @@ export default function HomePage() {
                             Conference Dates (Physical Mode · Tentative)
                           </div>
                           <div style={{ fontSize: '0.8rem', color: 'var(--brand-teal)', fontFamily: 'var(--font-sans)', fontWeight: 700 }}>
-                            Inaugural, Keynotes, Technical Tracks &amp; Awards at NSIT Bihta
+                            Keynote and invited lectures, parallel technical sessions, oral and poster presentations at NSIT Bihta
                           </div>
                         </div>
                       </div>

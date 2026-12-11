@@ -151,4 +151,4 @@
 
 ## Pending Stages
 - Redesigned delegate pass with fixed theme-independent colours (UI only).
-- Corrected conference milestones to brochure list (7 items, stable unique keys, idempotent upsert, deduplication safety nets, 'Provisional'/'Tentative' wording) (UI + backend).
+- Home timeline reads milestones data; brochure dates and wording (UI + content).
