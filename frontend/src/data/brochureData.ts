@@ -47,6 +47,17 @@ export interface FeeStructure {
   description: string;
 }
 
+export const SHARED_TRACK_IMAGES: Record<string, { image: string; alt: string }> = {
+  T1: { image: '/track/t1-cs-ai.png?v=2', alt: 'T1 Computer Science and AI: circuit chip image' },
+  T2: { image: '/track/t2-civil.png?v=2', alt: 'T2 Civil Engineering and Infrastructure: bridge and city image' },
+  T3: { image: '/track/t3-electrical.png?v=2', alt: 'T3 Electrical Engineering: power pylons, transmission lines, and wind turbines' },
+  T4: { image: '/track/t4-mechanical.png?v=2', alt: 'T4 Mechanical and Manufacturing: robot arm and 3D printer image' },
+  T5: { image: '/track/t5-ece.png?v=2', alt: 'T5 Electronics and Communication: satellite dish, fibre optics, and antenna image' },
+  T6: { image: '/track/t6-applied-science.png?v=2', alt: 'T6 Applied Science: atoms, molecules and laser lab image' },
+  T7: { image: '/track/t7-management.png?v=2', alt: 'T7 Management: people at a meeting table image' },
+  T8: { image: '/track/t8-humanities.png?v=2', alt: 'T8 Humanities and Library Science: books and scrolls image' },
+};
+
 export const BROCHURE_DATA = {
   conference: {
     name: "1st National Conference on Emerging Technologies, Innovation and Multidisciplinary Studies",

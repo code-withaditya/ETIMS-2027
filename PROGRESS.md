@@ -151,4 +151,4 @@
 
 ## Pending Stages
 - Redesigned delegate pass with fixed theme-independent colours (UI only).
-- Fixed home track images; submit buttons go to login; new /topics/t1-t8 pages (UI + static content).
+- Swapped T3/T5 track images everywhere; one shared image mapping (UI only).
