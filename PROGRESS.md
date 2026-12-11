@@ -150,8 +150,6 @@
     - Removed public /announcements page; redirects to /notices (UI only).
 
 ## Pending Stages
-- **STAGE J — Fix `ERR_REQUIRE_ESM` (Lazy-load PDFKit & Pin Fontkit)** *(Done)*:
-   - Removed top-level `import PDFDocument from 'pdfkit'` from `backend/src/utils/receiptPdf.ts` and replaced it with a dynamic asynchronous import inside `generateReceiptPdfBuffer()` (`const PDFDocument = (await import('pdfkit')).default;`). This eliminates module-load ERR_REQUIRE_ESM crashes during CommonJS cold starts on Vercel.
-   - Pinned `pdfkit` to `^0.15.0` and added an npm `overrides` entry forcing `fontkit` to `2.0.4` (which provides a CommonJS build) in `backend/package.json`.
-   - Set `"engines": {"node": "20.x"}` in `backend/package.json`.
-   - Verified backend (`npm run build`) and frontend (`npx tsc --noEmit; npm run build`) builds pass clean (exit code 0). Verified with Node CJS `require('./dist/app')` that all modules load successfully with no `ERR_REQUIRE_ESM`.
+- **STAGE K — Set Node Engine to 26.x** *(Done)*:
+   - Updated `"engines": {"node": "26.x"}` in `backend/package.json` to satisfy Vercel's supported Node runtime versions. Verified `frontend/package.json` has no discontinued engines setting.
+   - Verified backend (`npm run build`) and frontend (`npx tsc --noEmit; npm run build`) pass clean. Verified compiled serverless entry loads cleanly via CJS `require()` under Node 24.x/26.x without `ERR_REQUIRE_ESM`.

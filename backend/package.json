@@ -19,7 +19,7 @@
   "author": "ETIMS 2027 Organizing Committee",
   "license": "ISC",
   "engines": {
-    "node": "20.x"
+    "node": "26.x"
   },
   "dependencies": {
     "@types/better-sqlite3": "^9.6.0",
