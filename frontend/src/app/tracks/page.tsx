@@ -274,14 +274,23 @@ export default function TracksPage() {
                           Submissions Open · ETIMS 2027
                         </span>
 
-                        <Link
-                          href={`/participant/submit-paper?track=${track.id}`}
-                          className="btn-primary"
-                          style={{ padding: '0.5rem 1.15rem', fontSize: '0.825rem' }}
-                        >
-                          <span>Submit to {track.id}</span>
-                          <ArrowRight size={14} />
-                        </Link>
+                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          <Link
+                            href={`/topics/${track.id.toLowerCase()}`}
+                            className="btn-secondary"
+                            style={{ padding: '0.5rem 1rem', fontSize: '0.825rem' }}
+                          >
+                            Topics
+                          </Link>
+                          <Link
+                            href="/participant/login"
+                            className="btn-primary"
+                            style={{ padding: '0.5rem 1.15rem', fontSize: '0.825rem' }}
+                          >
+                            <span>Submit to {track.id}</span>
+                            <ArrowRight size={14} />
+                          </Link>
+                        </div>
                       </div>
 
                     </div>

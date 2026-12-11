@@ -56,6 +56,26 @@ const nextConfig = {
         destination: '/notices',
         permanent: true,
       },
+      {
+        source: '/topics',
+        destination: '/tracks',
+        permanent: true,
+      },
+      {
+        source: '/topics/',
+        destination: '/tracks',
+        permanent: true,
+      },
+      {
+        source: '/tracks/:slug',
+        destination: '/topics/:slug',
+        permanent: true,
+      },
+      {
+        source: '/tracks/:slug/',
+        destination: '/topics/:slug/',
+        permanent: true,
+      },
     ];
   },
   webpack: (config, { dev }) => {

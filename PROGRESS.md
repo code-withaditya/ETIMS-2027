@@ -151,4 +151,4 @@
 
 ## Pending Stages
 - Redesigned delegate pass with fixed theme-independent colours (UI only).
-- Navbar changed to single row with capsule links (UI only).
+- Fixed home track images; submit buttons go to login; new /topics/t1-t8 pages (UI + static content).

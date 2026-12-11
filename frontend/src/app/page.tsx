@@ -109,13 +109,13 @@ export default function HomePage() {
   }, [activeCountdownTarget]);
 
   const tracks = [
-    { id: 'T1', code: 'T1', image: '/track/t1-cs-ai.png', accent: '#1E3A8A', name: 'Computer Science and Artificial Intelligence', count: '6 Official Topics', summary: 'AI, machine learning and deep learning; data science; cloud and HPC; cybersecurity and blockchain; computer vision and NLP; software engineering', icon: Sparkles },
-    { id: 'T2', code: 'T2', image: '/track/t2-civil.png', accent: '#0F766E', name: 'Civil Engineering and Infrastructure', count: '6 Official Topics', summary: 'Structural, geotechnical, transportation and railway engineering; pavements; water resources and environmental engineering; construction management', icon: Building2 },
+    { id: 'T1', code: 'T1', image: '/track/t7-management.png', accent: '#1E3A8A', name: 'Computer Science and Artificial Intelligence', count: '6 Official Topics', summary: 'AI, machine learning and deep learning; data science; cloud and HPC; cybersecurity and blockchain; computer vision and NLP; software engineering', icon: Sparkles },
+    { id: 'T2', code: 'T2', image: '/track/t6-applied-science.png', accent: '#0F766E', name: 'Civil Engineering and Infrastructure', count: '6 Official Topics', summary: 'Structural, geotechnical, transportation and railway engineering; pavements; water resources and environmental engineering; construction management', icon: Building2 },
     { id: 'T3', code: 'T3', image: '/track/t3-electrical.png', accent: '#B45309', name: 'Electrical Engineering', count: '7 Official Topics', summary: 'Renewable energy; power systems and smart grids; power electronics and drives; electrical machines; energy storage; electric vehicles', icon: Award },
     { id: 'T4', code: 'T4', image: '/track/t4-mechanical.png', accent: '#7A1F3D', name: 'Mechanical and Manufacturing Engineering', count: '6 Official Topics', summary: 'Advanced and additive manufacturing; Industry 4.0; robotics and automation; thermal and fluid engineering; automobile & computational mechanics', icon: Settings },
     { id: 'T5', code: 'T5', image: '/track/t5-ece.png', accent: '#1D4ED8', name: 'Electronics and Communication Engineering', count: '7 Official Topics', summary: 'Wireless and 5G/6G communication; IoT and embedded systems; VLSI; signal and image processing; antennas, sensors & optical communication', icon: Cpu },
-    { id: 'T6', code: 'T6', image: '/track/t6-applied-science.png', accent: '#0D9488', name: 'Applied Science', count: '8 Official Topics', summary: 'Applied and condensed-matter physics; photonics; nanomaterials; electrochemistry; catalysis and green chemistry; mathematical modelling & cryptography', icon: Atom },
-    { id: 'T7', code: 'T7', image: '/track/t7-management.png', accent: '#B45309', name: 'Management', count: '8 Official Topics', summary: 'Technology and innovation management; operations and supply-chain; entrepreneurship; business analytics; FinTech; sustainable business and ESG', icon: Briefcase },
+    { id: 'T6', code: 'T6', image: '/track/t2-civil.png', accent: '#0D9488', name: 'Applied Science', count: '8 Official Topics', summary: 'Applied and condensed-matter physics; photonics; nanomaterials; electrochemistry; catalysis and green chemistry; mathematical modelling & cryptography', icon: Atom },
+    { id: 'T7', code: 'T7', image: '/track/t1-cs-ai.png', accent: '#B45309', name: 'Management', count: '8 Official Topics', summary: 'Technology and innovation management; operations and supply-chain; entrepreneurship; business analytics; FinTech; sustainable business and ESG', icon: Briefcase },
     { id: 'T8', code: 'T8', image: '/track/t8-humanities.png', accent: '#BE185D', name: 'Humanities and Library Science', count: '8 Official Topics', summary: 'English language, literature and linguistics; technical communication; ethics and culture; digital humanities; digital libraries & research metrics', icon: GraduationCap },
   ];
 
@@ -995,16 +995,16 @@ export default function HomePage() {
                           </p>
                         </div>
 
-                        <div style={{ display: 'flex', gap: '0.5rem', borderTop: '1px solid var(--border)', paddingTop: '0.75rem' }} onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'flex', gap: '0.5rem', borderTop: '1px solid var(--border)', paddingTop: '0.75rem', pointerEvents: 'auto' }} onClick={(e) => e.stopPropagation()}>
                           <Link
-                            href={`/tracks/${track.id.toLowerCase()}`}
+                            href={`/topics/${track.id.toLowerCase()}`}
                             className="btn-secondary"
                             style={{ flex: 1, padding: '0.45rem 0.65rem', fontSize: '0.75rem' }}
                           >
                             Topics
                           </Link>
                           <Link
-                            href={`/participant/submit-paper?track=${track.id}`}
+                            href="/participant/login"
                             className="btn-primary"
                             style={{ flex: 1.2, padding: '0.45rem 0.65rem', fontSize: '0.75rem' }}
                           >
