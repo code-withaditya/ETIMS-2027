@@ -10,6 +10,7 @@ import {
   Cpu, Atom, Briefcase, Settings, Microscope, BookOpenCheck, Lightbulb, Library
 } from 'lucide-react';
 import { SponsorsService, SponsorItem, DEFAULT_SPONSORS } from '@/components/home/SponsorsSection';
+import { SHARED_TRACK_IMAGES } from '@/data/brochureData';
 import { LiveCard, ScrollReveal, AnimatedCounter, BrochureSectionHeader } from '@/components/ui/MotionPrimitives';
 import { PublicNoticeBanner } from '@/components/home/NoticeBanner';
 import { CmsService } from '@/services/cms.service';
@@ -109,23 +110,23 @@ export default function HomePage() {
   }, [activeCountdownTarget]);
 
   const tracks = [
-    { id: 'T1', code: 'T1', image: '/track/t7-management.png', accent: '#1E3A8A', name: 'Computer Science and Artificial Intelligence', count: '6 Official Topics', summary: 'AI, machine learning and deep learning; data science; cloud and HPC; cybersecurity and blockchain; computer vision and NLP; software engineering', icon: Sparkles },
-    { id: 'T2', code: 'T2', image: '/track/t6-applied-science.png', accent: '#0F766E', name: 'Civil Engineering and Infrastructure', count: '6 Official Topics', summary: 'Structural, geotechnical, transportation and railway engineering; pavements; water resources and environmental engineering; construction management', icon: Building2 },
-    { id: 'T3', code: 'T3', image: '/track/t3-electrical.png', accent: '#B45309', name: 'Electrical Engineering', count: '7 Official Topics', summary: 'Renewable energy; power systems and smart grids; power electronics and drives; electrical machines; energy storage; electric vehicles', icon: Award },
-    { id: 'T4', code: 'T4', image: '/track/t4-mechanical.png', accent: '#7A1F3D', name: 'Mechanical and Manufacturing Engineering', count: '6 Official Topics', summary: 'Advanced and additive manufacturing; Industry 4.0; robotics and automation; thermal and fluid engineering; automobile & computational mechanics', icon: Settings },
-    { id: 'T5', code: 'T5', image: '/track/t5-ece.png', accent: '#1D4ED8', name: 'Electronics and Communication Engineering', count: '7 Official Topics', summary: 'Wireless and 5G/6G communication; IoT and embedded systems; VLSI; signal and image processing; antennas, sensors & optical communication', icon: Cpu },
-    { id: 'T6', code: 'T6', image: '/track/t2-civil.png', accent: '#0D9488', name: 'Applied Science', count: '8 Official Topics', summary: 'Applied and condensed-matter physics; photonics; nanomaterials; electrochemistry; catalysis and green chemistry; mathematical modelling & cryptography', icon: Atom },
-    { id: 'T7', code: 'T7', image: '/track/t1-cs-ai.png', accent: '#B45309', name: 'Management', count: '8 Official Topics', summary: 'Technology and innovation management; operations and supply-chain; entrepreneurship; business analytics; FinTech; sustainable business and ESG', icon: Briefcase },
-    { id: 'T8', code: 'T8', image: '/track/t8-humanities.png', accent: '#BE185D', name: 'Humanities and Library Science', count: '8 Official Topics', summary: 'English language, literature and linguistics; technical communication; ethics and culture; digital humanities; digital libraries & research metrics', icon: GraduationCap },
+    { id: 'T1', code: 'T1', image: SHARED_TRACK_IMAGES.T1.image, alt: SHARED_TRACK_IMAGES.T1.alt, accent: '#1E3A8A', name: 'Computer Science and Artificial Intelligence', count: '6 Official Topics', summary: 'AI, machine learning and deep learning; data science; cloud and HPC; cybersecurity and blockchain; computer vision and NLP; software engineering', icon: Sparkles },
+    { id: 'T2', code: 'T2', image: SHARED_TRACK_IMAGES.T2.image, alt: SHARED_TRACK_IMAGES.T2.alt, accent: '#0F766E', name: 'Civil Engineering and Infrastructure', count: '6 Official Topics', summary: 'Structural, geotechnical, transportation and railway engineering; pavements; water resources and environmental engineering; construction management', icon: Building2 },
+    { id: 'T3', code: 'T3', image: SHARED_TRACK_IMAGES.T3.image, alt: SHARED_TRACK_IMAGES.T3.alt, accent: '#B45309', name: 'Electrical Engineering', count: '7 Official Topics', summary: 'Renewable energy; power systems and smart grids; power electronics and drives; electrical machines; energy storage; electric vehicles', icon: Award },
+    { id: 'T4', code: 'T4', image: SHARED_TRACK_IMAGES.T4.image, alt: SHARED_TRACK_IMAGES.T4.alt, accent: '#7A1F3D', name: 'Mechanical and Manufacturing Engineering', count: '6 Official Topics', summary: 'Advanced and additive manufacturing; Industry 4.0; robotics and automation; thermal and fluid engineering; automobile & computational mechanics', icon: Settings },
+    { id: 'T5', code: 'T5', image: SHARED_TRACK_IMAGES.T5.image, alt: SHARED_TRACK_IMAGES.T5.alt, accent: '#1D4ED8', name: 'Electronics and Communication Engineering', count: '7 Official Topics', summary: 'Wireless and 5G/6G communication; IoT and embedded systems; VLSI; signal and image processing; antennas, sensors & optical communication', icon: Cpu },
+    { id: 'T6', code: 'T6', image: SHARED_TRACK_IMAGES.T6.image, alt: SHARED_TRACK_IMAGES.T6.alt, accent: '#0D9488', name: 'Applied Science', count: '8 Official Topics', summary: 'Applied and condensed-matter physics; photonics; nanomaterials; electrochemistry; catalysis and green chemistry; mathematical modelling & cryptography', icon: Atom },
+    { id: 'T7', code: 'T7', image: SHARED_TRACK_IMAGES.T7.image, alt: SHARED_TRACK_IMAGES.T7.alt, accent: '#B45309', name: 'Management', count: '8 Official Topics', summary: 'Technology and innovation management; operations and supply-chain; entrepreneurship; business analytics; FinTech; sustainable business and ESG', icon: Briefcase },
+    { id: 'T8', code: 'T8', image: SHARED_TRACK_IMAGES.T8.image, alt: SHARED_TRACK_IMAGES.T8.alt, accent: '#BE185D', name: 'Humanities and Library Science', count: '8 Official Topics', summary: 'English language, literature and linguistics; technical communication; ethics and culture; digital humanities; digital libraries & research metrics', icon: GraduationCap },
   ];
 
   const defaultMilestonesList = [
-    { label: 'Call for Papers', date: 'Jan 2027', desc: 'Official conference call and portal opens across Tracks T1–T8', badge: 'OPEN', tone: 'teal' },
-    { label: 'Full Paper Submission', date: '30 Mar 2027', desc: 'Submit full-length manuscript with 250–300 word abstract', badge: 'PROVISIONAL', tone: 'indigo' },
-    { label: 'Acceptance Notification', date: '31 May 2027', desc: 'Independent domain peer-review outcomes sent to authors', badge: 'PROVISIONAL', tone: 'indigo' },
-    { label: 'Camera-Ready Submission', date: '20 Jun 2027', desc: 'Upload final formatted manuscript & clearance forms', badge: 'PROVISIONAL', tone: 'teal' },
-    { label: 'Early Registration Deadline', date: '20 Jun 2027', desc: 'Early-bird fee concession cutoff for delegates & scholars', badge: 'EARLY BIRD', tone: 'gold' },
-    { label: 'Final Registration Deadline', date: '10 Jul 2027', desc: 'Closing deadline for delegate registration and badge issue', badge: 'FINAL CALL', tone: 'rose' },
+    { label: 'Call for Papers', date: 'January 2027', desc: 'Official release of call for research submissions across all 8 technical tracks.', badge: 'PROVISIONAL', tone: 'teal' },
+    { label: 'Full Paper Submission Deadline', date: '30 March 2027', desc: 'Full-length paper submission', badge: 'PROVISIONAL', tone: 'indigo' },
+    { label: 'Acceptance Notification', date: '31 May 2027', desc: 'Communication of screening and peer review results to corresponding authors.', badge: 'PROVISIONAL', tone: 'indigo' },
+    { label: 'Camera-Ready Submission', date: '20 June 2027', desc: 'Final revised paper submission incorporating reviewer recommendations.', badge: 'PROVISIONAL', tone: 'teal' },
+    { label: 'Early Registration Deadline', date: '20 June 2027', desc: 'Concessional early-bird fee deadline for all delegate categories.', badge: 'EARLY BIRD', tone: 'gold' },
+    { label: 'Final Registration Deadline', date: '10 July 2027', desc: 'Final deadline for authors and attendees to complete registration.', badge: 'FINAL CALL', tone: 'rose' },
   ];
 
   const [milestonesList, setMilestonesList] = useState(defaultMilestonesList);
@@ -134,7 +135,14 @@ export default function HomePage() {
     CmsService.fetchMilestones()
       .then((remote) => {
         if (remote && remote.length > 0) {
-          const nonConf = remote.filter((m) => !m.isConference);
+          const seen = new Set<string>();
+          const uniqueList = remote.filter((m) => {
+            const key = m.id || m.title;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+          const nonConf = uniqueList.filter((m) => !m.isConference);
           if (nonConf.length > 0) {
             setMilestonesList(
               nonConf.map((m, idx) => ({
@@ -944,11 +952,11 @@ export default function HomePage() {
                       {/* Front Face: Track Banner Image + Badge + Title */}
                       <div className="flip-card-front">
                         <div style={{ position: 'relative', height: '132px', width: '100%', overflow: 'hidden', background: 'var(--surface-alt)' }}>
-                          <img
-                            src={track.image}
-                            alt={track.name}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                          />
+                           <img
+                             src={track.image}
+                             alt={track.alt}
+                             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                           />
                           <div
                             aria-hidden="true"
                             style={{

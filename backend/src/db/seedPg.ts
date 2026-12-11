@@ -202,19 +202,29 @@ export async function seedPostgresDatabase(pool: Pool) {
     }
 
     const milestones = [
-      { id: 'm-1', title: 'Call for Papers Opens', date: 'January 2027', date_formatted: 'Jan 2027', iso_date: '2027-01-15', type: 'PROVISIONAL', desc: 'Official announcement and portal launch', order: 1 },
-      { id: 'm-2', title: 'Full Paper Submission Deadline', date: '30 March 2027', date_formatted: '30 Mar 2027', iso_date: '2027-03-30', type: 'PROVISIONAL', desc: 'Last date for full paper submission (250-300 words abstract)', order: 2 },
-      { id: 'm-3', title: 'Acceptance Notification', date: '31 May 2027', date_formatted: '31 May 2027', iso_date: '2027-05-31', type: 'PROVISIONAL', desc: 'Peer review results communicated to authors', order: 3 },
-      { id: 'm-4', title: 'Camera-Ready & Early Registration', date: '20 June 2027', date_formatted: '20 Jun 2027', iso_date: '2027-06-20', type: 'PROVISIONAL', desc: 'Camera-ready paper and early bird registration deadline', order: 4 },
-      { id: 'm-5', title: 'Final Registration Deadline', date: '10 July 2027', date_formatted: '10 Jul 2027', iso_date: '2027-07-10', type: 'PROVISIONAL', desc: 'Final deadline for delegate registration', order: 5 },
-      { id: 'm-6', title: 'Conference Dates', date: '23–24 July 2027', date_formatted: '23-24 Jul 2027', iso_date: '2027-07-23', type: 'TENTATIVE', desc: 'Physical conference at NSIT Bihta, Patna', order: 6, conf: 1 },
+      { id: 'call-for-papers', title: 'Call for Papers', date: 'January 2027', date_formatted: 'January 2027', iso_date: '2027-01-15T00:00:00+05:30', type: 'PROVISIONAL', desc: 'Official release of call for research submissions across all 8 technical tracks.', order: 1, conf: 0 },
+      { id: 'full-paper', title: 'Full Paper Submission Deadline', date: '30 March 2027', date_formatted: '30 March 2027', iso_date: '2027-03-30T23:59:59+05:30', type: 'PROVISIONAL', desc: 'Full-length paper submission', order: 2, conf: 0 },
+      { id: 'acceptance', title: 'Acceptance Notification', date: '31 May 2027', date_formatted: '31 May 2027', iso_date: '2027-05-31T23:59:59+05:30', type: 'PROVISIONAL', desc: 'Communication of screening and peer review results to corresponding authors.', order: 3, conf: 0 },
+      { id: 'camera-ready', title: 'Camera-Ready Submission', date: '20 June 2027', date_formatted: '20 June 2027', iso_date: '2027-06-20T23:59:59+05:30', type: 'PROVISIONAL', desc: 'Final revised paper submission incorporating reviewer recommendations.', order: 4, conf: 0 },
+      { id: 'early-reg', title: 'Early Registration Deadline', date: '20 June 2027', date_formatted: '20 June 2027', iso_date: '2027-06-20T23:59:59+05:30', type: 'PROVISIONAL', desc: 'Concessional early-bird fee deadline for all delegate categories.', order: 5, conf: 0 },
+      { id: 'final-reg', title: 'Final Registration Deadline', date: '10 July 2027', date_formatted: '10 July 2027', iso_date: '2027-07-10T23:59:59+05:30', type: 'PROVISIONAL', desc: 'Final deadline for authors and attendees to complete registration.', order: 6, conf: 0 },
+      { id: 'conference', title: 'Conference Dates', date: '23–24 July 2027', date_formatted: '23–24 July 2027', iso_date: '2027-07-23T09:00:00+05:30', type: 'TENTATIVE', desc: 'Inaugural ceremony, keynote addresses, parallel technical sessions, and awards at NSIT Bihta.', order: 7, conf: 1 },
     ];
 
     for (const m of milestones) {
       await client.query(
-        `INSERT INTO milestones (id, title, date, date_formatted, iso_date, type, description, is_conference, sort_order)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         ON CONFLICT (id) DO NOTHING`,
+        `INSERT INTO milestones (id, title, date, date_formatted, iso_date, type, description, is_conference, sort_order, is_hidden)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, false)
+         ON CONFLICT (id) DO UPDATE SET
+           title = EXCLUDED.title,
+           date = EXCLUDED.date,
+           date_formatted = EXCLUDED.date_formatted,
+           iso_date = EXCLUDED.iso_date,
+           type = EXCLUDED.type,
+           description = EXCLUDED.description,
+           is_conference = EXCLUDED.is_conference,
+           sort_order = EXCLUDED.sort_order,
+           is_hidden = false`,
         [m.id, m.title, m.date, m.date_formatted, m.iso_date, m.type, m.desc, m.conf || 0, m.order]
       );
     }

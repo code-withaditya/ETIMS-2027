@@ -33,7 +33,7 @@ export class DatesFeesController {
   // Milestones
   static async getMilestones(_req: Request, res: Response) {
     try {
-      const result = await db.query('SELECT * FROM milestones ORDER BY sort_order ASC');
+      const result = await db.query('SELECT * FROM milestones WHERE is_hidden = false ORDER BY sort_order ASC');
       const milestones = result.rows.map(mapMilestoneRow);
       res.json({ success: true, milestones });
     } catch (error: any) {
@@ -47,24 +47,30 @@ export class DatesFeesController {
         return res.status(403).json({ success: false, message: 'Forbidden. Only Super Admin can add important dates.' });
       }
 
-      const { title, date, dateFormatted, isoDate, type, description, isConference, sortOrder } = req.body;
+      const { id, title, date, dateFormatted, isoDate, type, description, isConference, sortOrder } = req.body;
       if (!title || !dateFormatted) {
         return res.status(400).json({ success: false, message: 'Milestone title and formatted date are required.' });
       }
 
-      const id = `milestone_${Date.now()}`;
-      const countRes = await db.query('SELECT COUNT(*) as count FROM milestones');
+      const milestoneId = id || `milestone_${Date.now()}`;
+      
+      const existing = await db.query('SELECT id FROM milestones WHERE id = $1', [milestoneId]);
+      if (existing.rows.length > 0) {
+        return res.status(400).json({ success: false, message: `A milestone with key/id "${milestoneId}" already exists. Duplicate keys are not allowed.` });
+      }
+
+      const countRes = await db.query('SELECT COUNT(*) as count FROM milestones WHERE is_hidden = false');
       const order = sortOrder || parseInt(countRes.rows[0]?.count || '0', 10) + 1;
 
       await db.query(
-        `INSERT INTO milestones (id, title, date, date_formatted, iso_date, type, description, is_conference, sort_order)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        `INSERT INTO milestones (id, title, date, date_formatted, iso_date, type, description, is_conference, sort_order, is_hidden)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, false)`,
         [
-          id,
+          milestoneId,
           title,
           date || dateFormatted,
           dateFormatted,
-          isoDate || new Date().toISOString().split('T')[0],
+          isoDate || new Date().toISOString(),
           type || 'PROVISIONAL',
           description || '',
           isConference ? 1 : 0,
@@ -86,7 +92,7 @@ export class DatesFeesController {
         ]
       );
 
-      const listRes = await db.query('SELECT * FROM milestones ORDER BY sort_order ASC');
+      const listRes = await db.query('SELECT * FROM milestones WHERE is_hidden = false ORDER BY sort_order ASC');
       res.status(201).json({
         success: true,
         message: 'Milestone added successfully.',
@@ -108,17 +114,36 @@ export class DatesFeesController {
         return res.status(400).json({ success: false, message: 'milestones array is required.' });
       }
 
+      const idsSeen = new Set<string>();
+      for (const m of milestones) {
+        const key = m.id || m.title;
+        if (idsSeen.has(key)) {
+          return res.status(400).json({ success: false, message: `Duplicate milestone key/ID "${key}" detected in payload. Each milestone must have a unique key.` });
+        }
+        idsSeen.add(key);
+      }
+
       const client = await db.connect();
       try {
         await client.query('BEGIN');
-        await client.query('DELETE FROM milestones');
         for (let i = 0; i < milestones.length; i++) {
           const m = milestones[i];
+          const milestoneId = m.id || `m-${Date.now()}-${i}`;
           await client.query(
-            `INSERT INTO milestones (id, title, date, date_formatted, iso_date, type, description, is_conference, sort_order)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            `INSERT INTO milestones (id, title, date, date_formatted, iso_date, type, description, is_conference, sort_order, is_hidden)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, false)
+             ON CONFLICT (id) DO UPDATE SET
+               title = EXCLUDED.title,
+               date = EXCLUDED.date,
+               date_formatted = EXCLUDED.date_formatted,
+               iso_date = EXCLUDED.iso_date,
+               type = EXCLUDED.type,
+               description = EXCLUDED.description,
+               is_conference = EXCLUDED.is_conference,
+               sort_order = EXCLUDED.sort_order,
+               is_hidden = false`,
             [
-              m.id || `m-${Date.now()}-${i}`,
+              milestoneId,
               m.title || 'Milestone',
               m.date || m.dateFormatted || '',
               m.dateFormatted || m.date || '',

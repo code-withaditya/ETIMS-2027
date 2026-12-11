@@ -92,8 +92,17 @@ export default function ImportantDatesPage() {
     CmsService.fetchMilestones()
       .then((remote) => {
         if (remote && remote.length > 0) {
+          // De-duplicate by key (id) or title
+          const seen = new Set<string>();
+          const uniqueList = remote.filter((m) => {
+            const key = m.id || m.title;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+
           setScheduleItems(
-            remote.map((m, i) => ({
+            uniqueList.map((m, i) => ({
               phase: `PHASE ${String(i + 1).padStart(2, '0')}`,
               title: m.title,
               subtitle: m.description,
@@ -146,7 +155,7 @@ export default function ImportantDatesPage() {
           </h1>
           
           <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.2rem', color: 'var(--muted)', maxWidth: '800px', margin: '0 auto', fontStyle: 'italic', lineHeight: 1.5 }}>
-            Official timeline sanctioned by the organising committee. All homepage countdowns and registration gateways synchronize with these dates.
+            Provisional timeline, subject to institutional and publisher approval. Homepage countdowns and registration deadlines follow these dates.
           </p>
         </div>
 

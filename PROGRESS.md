@@ -151,4 +151,4 @@
 
 ## Pending Stages
 - Redesigned delegate pass with fixed theme-independent colours (UI only).
-- Swapped T3/T5 track images everywhere; one shared image mapping (UI only).
+- Corrected conference milestones to brochure list (7 items, stable unique keys, idempotent upsert, deduplication safety nets, 'Provisional'/'Tentative' wording) (UI + backend).

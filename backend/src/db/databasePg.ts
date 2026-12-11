@@ -175,8 +175,16 @@ export async function initDatabase(): Promise<void> {
               type TEXT NOT NULL,
               description TEXT NOT NULL,
               is_conference INTEGER DEFAULT 0,
-              sort_order INTEGER NOT NULL
+              sort_order INTEGER NOT NULL,
+              is_hidden BOOLEAN DEFAULT false,
+              hidden_reason TEXT,
+              hidden_at TEXT
             );
+
+            ALTER TABLE milestones ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT false;
+            ALTER TABLE milestones ADD COLUMN IF NOT EXISTS hidden_reason TEXT;
+            ALTER TABLE milestones ADD COLUMN IF NOT EXISTS hidden_at TEXT;
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_milestones_id_unique ON milestones(id) WHERE is_hidden = false;
 
             CREATE TABLE IF NOT EXISTS fee_structures (
               id TEXT PRIMARY KEY,
@@ -340,6 +348,10 @@ export async function initDatabase(): Promise<void> {
             ALTER TABLE email_logs ADD COLUMN IF NOT EXISTS metadata_json TEXT;
             ALTER TABLE email_logs ADD COLUMN IF NOT EXISTS error TEXT;
             ALTER TABLE email_logs ADD COLUMN IF NOT EXISTS subject TEXT;
+
+            ALTER TABLE milestones ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT false;
+            ALTER TABLE milestones ADD COLUMN IF NOT EXISTS hidden_reason TEXT;
+            ALTER TABLE milestones ADD COLUMN IF NOT EXISTS hidden_at TEXT;
           `
         },
         {

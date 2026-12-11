@@ -14,7 +14,16 @@ export default function DelegateImportantDatesPage() {
   useEffect(() => {
     CmsService.fetchMilestones()
       .then((list) => {
-        if (list.length > 0) setMilestones(list);
+        if (list && list.length > 0) {
+          const seen = new Set<string>();
+          const uniqueList = list.filter((m) => {
+            const key = m.id || m.title;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+          setMilestones(uniqueList);
+        }
       })
       .catch(() => {});
   }, []);
