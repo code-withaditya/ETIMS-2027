@@ -126,34 +126,33 @@ export const Navbar: React.FC = () => {
           backgroundColor: 'var(--navbar-bg)',
           backdropFilter: 'blur(18px) saturate(165%)',
           WebkitBackdropFilter: 'blur(18px) saturate(165%)',
-          borderBottom: '1px solid var(--border-strong)',
-          boxShadow: 'var(--shadow-lg)',
+          borderBottom: isScrolled ? '1px solid var(--border-strong)' : '1px solid var(--border)',
+          boxShadow: isScrolled ? 'var(--shadow-lg)' : 'var(--shadow-sm)',
+          transition: 'box-shadow 0.25s ease, border-color 0.25s ease, background-color 0.25s ease',
           width: '100%',
         }}
       >
-        {/* Row 1: Logo + Title on left; Dark toggle and profile button on right */}
         <div
           className="container-custom"
           style={{
-            height: '64px',
+            height: '72px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '1rem',
             width: '100%',
-            maxWidth: '1260px',
-            paddingLeft: '1rem',
-            paddingRight: '1rem',
-            borderBottom: '1px solid var(--border)',
+            maxWidth: '1560px',
+            paddingLeft: '1.25rem',
+            paddingRight: '1.25rem',
           }}
         >
-          {/* Brand Identity & Logo */}
+          {/* Left: Logo + ETIMS 2027 name only (conference tagline shown at >= 1600px) */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flex: '0 0 auto' }}>
             <Link href="/" style={{ display: 'flex', alignItems: 'center', flexShrink: 0, textDecoration: 'none' }}>
               <div
                 style={{
-                  width: '42px',
-                  height: '42px',
+                  width: '40px',
+                  height: '40px',
                   borderRadius: '50%',
                   overflow: 'hidden',
                   background: 'var(--surface)',
@@ -176,39 +175,21 @@ export const Navbar: React.FC = () => {
             </Link>
 
             <Link href="/" style={{ textDecoration: 'none', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <span
-                  style={{
-                    fontFamily: 'var(--font-heading)',
-                    fontWeight: 800,
-                    fontSize: '1.1rem',
-                    color: 'var(--burgundy)',
-                    letterSpacing: '-0.01em',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  ETIMS 2027
-                </span>
-                <span
-                  className="d-none d-sm-inline-flex"
-                  style={{
-                    backgroundColor: 'var(--amber-50)',
-                    color: 'var(--accent-gold)',
-                    fontFamily: 'var(--font-sans)',
-                    fontSize: '0.6rem',
-                    fontWeight: 800,
-                    padding: '0.1rem 0.4rem',
-                    borderRadius: '999px',
-                    border: '1px solid rgba(180, 83, 9, 0.3)',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  NSIT BIHTA
-                </span>
-              </div>
               <span
-                className="d-none d-md-block"
                 style={{
+                  fontFamily: 'var(--font-heading)',
+                  fontWeight: 800,
+                  fontSize: '1.1rem',
+                  color: 'var(--burgundy)',
+                  letterSpacing: '-0.01em',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                ETIMS 2027
+              </span>
+              <span
+                style={{
+                  display: 'none',
                   fontSize: '0.65rem',
                   color: 'var(--muted)',
                   fontFamily: 'var(--font-sans)',
@@ -216,14 +197,88 @@ export const Navbar: React.FC = () => {
                   letterSpacing: '0.02em',
                   whiteSpace: 'nowrap',
                 }}
+                className="d-xxl-block"
               >
                 1st National Research Conference
               </span>
             </Link>
           </div>
 
-          {/* Right Action Buttons: Theme Toggle, User/Login/Register, Mobile Hamburger */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0, whiteSpace: 'nowrap' }}>
+          {/* Centre: One rounded white/glass capsule containing ALL 11 links in order */}
+          <div
+            style={{
+              display: 'none',
+              alignItems: 'center',
+              gap: '0.15rem',
+              backgroundColor: 'var(--surface)',
+              border: '1px solid rgba(190, 24, 93, 0.22)',
+              borderRadius: '999px',
+              padding: '0.25rem 0.4rem',
+              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.06)',
+            }}
+            className="d-none d-lg-flex"
+          >
+            {navLinks.map((item) => {
+              const active = isActive(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  style={{
+                    position: 'relative',
+                    padding: '0.35rem 0.6rem',
+                    fontFamily: 'var(--font-sans)',
+                    fontSize: '0.82rem',
+                    fontWeight: active ? 800 : 600,
+                    color: active ? '#1F1A1C' : 'var(--text)',
+                    textDecoration: 'none',
+                    whiteSpace: 'nowrap',
+                    borderRadius: '999px',
+                    backgroundColor: active ? '#FBBF24' : 'transparent',
+                    boxShadow: active ? '0 2px 8px rgba(251, 191, 36, 0.4)' : 'none',
+                    transition: 'all 0.15s ease',
+                  }}
+                  className="navbar-capsule-link"
+                >
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+
+            {/* Admin outlined pill at the end of the capsule */}
+            <Link
+              href="/admin/login"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                if (isAuthenticated) logout();
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                padding: '0.35rem 0.75rem',
+                borderRadius: '999px',
+                fontFamily: 'var(--font-sans)',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                color: 'var(--burgundy)',
+                backgroundColor: 'transparent',
+                border: '1.5px solid var(--burgundy)',
+                textDecoration: 'none',
+                whiteSpace: 'nowrap',
+                marginLeft: '0.25rem',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <ShieldCheck size={13} style={{ color: 'var(--accent-gold)' }} />
+              <span>Admin</span>
+            </Link>
+          </div>
+
+          {/* Right: Dark toggle, then Login / Register (or profile dropdown when logged in) */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0, whiteSpace: 'nowrap' }}>
             <button
               type="button"
               onClick={toggleDarkMode}
@@ -232,14 +287,14 @@ export const Navbar: React.FC = () => {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '0.28rem',
-                padding: '0.38rem 0.65rem',
+                gap: '0.3rem',
+                padding: '0.4rem 0.75rem',
                 borderRadius: 'var(--radius-pill)',
                 backgroundColor: 'var(--surface-alt)',
                 color: 'var(--burgundy)',
                 border: '1px solid var(--border-strong)',
                 fontFamily: 'var(--font-sans)',
-                fontSize: '0.74rem',
+                fontSize: '0.78rem',
                 fontWeight: 700,
                 cursor: 'pointer',
               }}
@@ -260,21 +315,21 @@ export const Navbar: React.FC = () => {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.4rem',
-                    padding: '0.38rem 0.75rem',
+                    padding: '0.4rem 0.85rem',
                     backgroundColor: 'var(--indigo-soft)',
                     color: 'var(--brand-indigo)',
                     border: '1px solid var(--border-strong)',
                     borderRadius: 'var(--radius-pill)',
                     fontFamily: 'var(--font-sans)',
                     fontWeight: 700,
-                    fontSize: '0.78rem',
+                    fontSize: '0.8rem',
                     cursor: 'pointer',
                   }}
                 >
-                  <User size={14} />
-                  <span style={{ maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName}</span>
+                  <User size={15} />
+                  <span style={{ maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName}</span>
                   <ChevronDown
-                    size={12}
+                    size={13}
                     style={{
                       transform: userDropdownOpen ? 'rotate(180deg)' : 'none',
                       transition: 'transform 0.2s ease',
@@ -355,31 +410,49 @@ export const Navbar: React.FC = () => {
                 )}
               </div>
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <Link
                   href="/participant/login"
-                  className="d-none d-md-inline-flex"
                   style={{
+                    display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '0.3rem',
-                    padding: '0.38rem 0.75rem',
-                    borderRadius: 'var(--radius-pill)',
+                    gap: '0.35rem',
+                    padding: '0.4rem 0.95rem',
+                    borderRadius: '999px',
                     fontFamily: 'var(--font-sans)',
-                    fontSize: '0.76rem',
+                    fontSize: '0.8rem',
                     fontWeight: 700,
-                    color: 'var(--brand-indigo)',
-                    backgroundColor: 'var(--surface)',
-                    border: '1px solid var(--border-strong)',
+                    color: '#92400E',
+                    backgroundColor: '#FEF3C7',
+                    border: '1px solid #F59E0B',
                     textDecoration: 'none',
+                    boxShadow: '0 2px 6px rgba(245, 158, 11, 0.25)',
                   }}
                 >
                   <LogIn size={13} />
                   <span>Login</span>
                 </Link>
 
-                <Link href="/participant/signup" className="glow-register-btn" style={{ padding: '0.38rem 0.85rem', fontSize: '0.76rem' }}>
+                <Link
+                  href="/participant/signup"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.4rem 1.05rem',
+                    borderRadius: '999px',
+                    fontFamily: 'var(--font-sans)',
+                    fontSize: '0.8rem',
+                    fontWeight: 800,
+                    color: '#FFFFFF',
+                    background: 'linear-gradient(135deg, #BE185D 0%, #7A1F3D 100%)',
+                    border: '1px solid rgba(255,255,255,0.2)',
+                    textDecoration: 'none',
+                    boxShadow: '0 4px 14px rgba(190, 24, 93, 0.35)',
+                  }}
+                >
                   <UserPlus size={13} />
-                  <span>Register</span>
+                  <span>Register ↗</span>
                 </Link>
               </div>
             )}
@@ -391,7 +464,7 @@ export const Navbar: React.FC = () => {
               style={{
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '0.42rem',
+                padding: '0.45rem',
                 borderRadius: 'var(--radius-md)',
                 backgroundColor: 'var(--surface-alt)',
                 border: '1px solid var(--border-strong)',
@@ -402,121 +475,6 @@ export const Navbar: React.FC = () => {
             >
               <Menu size={20} />
             </button>
-          </div>
-        </div>
-
-        {/* Row 2: Full-width navigation strip with the 11 links centred */}
-        <div
-          style={{
-            display: 'none',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '0.25rem',
-            padding: '0.45rem 1rem',
-            backgroundColor: 'var(--surface-alt)',
-            borderTop: '1px solid var(--border)',
-          }}
-          className="d-none d-lg-flex"
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.2rem',
-              flexWrap: 'nowrap',
-              maxWidth: '1260px',
-              width: '100%',
-              overflowX: 'auto',
-            }}
-          >
-            {navLinks.map((item) => {
-              const active = isActive(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? 'page' : undefined}
-                  style={{
-                    position: 'relative',
-                    padding: '0.35rem 0.55rem',
-                    fontFamily: 'var(--font-sans)',
-                    fontSize: '0.78rem',
-                    fontWeight: active ? 800 : 600,
-                    color: active ? 'var(--burgundy)' : 'var(--text)',
-                    textDecoration: 'none',
-                    whiteSpace: 'nowrap',
-                    borderRadius: '999px',
-                    backgroundColor: active ? 'var(--indigo-soft)' : 'transparent',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  <span>{item.label}</span>
-                  {active && (
-                    shouldReduceMotion ? (
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          position: 'absolute',
-                          left: '0.4rem',
-                          right: '0.4rem',
-                          bottom: '0.05rem',
-                          height: '2px',
-                          borderRadius: '999px',
-                          background: 'linear-gradient(90deg, #B45309, #FBBF24)',
-                        }}
-                      />
-                    ) : (
-                      <motion.span
-                        layoutId="navbar-active-gold-pill"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        aria-hidden="true"
-                        style={{
-                          position: 'absolute',
-                          left: '0.4rem',
-                          right: '0.4rem',
-                          bottom: '0.05rem',
-                          height: '2px',
-                          borderRadius: '999px',
-                          background: 'linear-gradient(90deg, #B45309, #FBBF24)',
-                          boxShadow: '0 2px 8px rgba(251, 191, 36, 0.45)',
-                        }}
-                      />
-                    )
-                  )}
-                </Link>
-              );
-            })}
-
-            {/* Admin outlined button at the end of the row */}
-            <Link
-              href="/admin/login"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => {
-                if (isAuthenticated) logout();
-              }}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                padding: '0.3rem 0.75rem',
-                borderRadius: '999px',
-                fontFamily: 'var(--font-sans)',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                color: 'var(--burgundy)',
-                backgroundColor: 'transparent',
-                border: '1.5px solid var(--burgundy)',
-                textDecoration: 'none',
-                whiteSpace: 'nowrap',
-                marginLeft: '0.5rem',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <ShieldCheck size={13} style={{ color: 'var(--accent-gold)' }} />
-              <span>Admin</span>
-            </Link>
           </div>
         </div>
 
@@ -544,8 +502,8 @@ export const Navbar: React.FC = () => {
         </div>
       </nav>
 
-      {/* Fixed Header Spacer for 2-row navbar */}
-      <div aria-hidden="true" style={{ height: '112px', flexShrink: 0 }} />
+      {/* Fixed Header Spacer for single-row navbar (~72px) */}
+      <div aria-hidden="true" style={{ height: '72px', flexShrink: 0 }} />
 
       <MobileMenu isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
       <BottomActionBar onOpenMenu={() => setMobileMenuOpen(true)} />
