@@ -261,8 +261,10 @@ function DelegateFeesContent() {
       setUtrVerified(false);
       return;
     }
-    if (clean.length < 6 || clean.length > 30) {
-      setUtrError('Invalid UTR length. Reference number must be between 6 and 30 characters.');
+    const len = clean.length;
+    // Rule 5: 12 digits for UPI/IMPS, 16 characters for NEFT, 22 for RTGS (or 6-30 alphanumeric)
+    if (!(len === 12 || len === 16 || len === 22 || (len >= 6 && len <= 30))) {
+      setUtrError('Invalid UTR length. Must be 12 digits (UPI/IMPS), 16 chars (NEFT), or 22 chars (RTGS).');
       setUtrVerified(false);
       return;
     }
@@ -916,7 +918,7 @@ function DelegateFeesContent() {
                 </div>
 
                 {utrError && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.3rem' }}>{utrError}</div>}
-                {utrVerified && <div style={{ color: 'var(--green-700)', fontSize: '0.75rem', marginTop: '0.3rem', fontWeight: 700 }}>✅ UTR Format Verified — Ready to Submit</div>}
+                {utrVerified && <div style={{ color: 'var(--green-700)', fontSize: '0.75rem', marginTop: '0.3rem', fontWeight: 700 }}>✅ Format accepted. Admin will verify with the bank.</div>}
               </div>
 
               <div style={{ marginBottom: '1.5rem' }}>

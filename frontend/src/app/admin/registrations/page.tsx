@@ -359,7 +359,7 @@ export default function AdminRegistrationsPage() {
       </div>
 
       {/* Table */}
-      <div className="card-academic" style={{ padding: 0, overflowX: 'auto' }}>
+      <div className="card-academic" style={{ padding: 0, overflowX: 'auto', width: '100%' }}>
         {loading ? (
           <div style={{ padding: '3.5rem 1rem', textAlign: 'center', color: 'var(--muted)', fontSize: '0.875rem' }}>
             <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
@@ -384,10 +384,10 @@ export default function AdminRegistrationsPage() {
             No payment or registration records found matching search.
           </div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '820px' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '950px' }}>
             <thead>
               <tr style={{ backgroundColor: 'var(--surface-alt)', borderBottom: '1px solid var(--border)', fontSize: '0.75rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                <th style={{ padding: '0.75rem 1.25rem' }}>Pass Code & ID</th>
+                <th style={{ padding: '0.75rem 1.25rem', whiteSpace: 'nowrap', minWidth: '180px' }}>Pass Code & ID</th>
                 <th style={{ padding: '0.75rem 1rem' }}>Receipt No.</th>
                 <th style={{ padding: '0.75rem 1rem' }}>Delegate</th>
                 <th style={{ padding: '0.75rem 1rem' }}>Category & Slab</th>
