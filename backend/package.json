@@ -8,7 +8,8 @@
     "build": "npx tsc",
     "start": "node dist/server.js",
     "db:init": "tsx -e \"import('./src/db/databasePg.ts').then(m => m.initDatabaseOnce()).then(() => console.log('[DB:INIT] Done.')).catch(e => { console.error(e); process.exit(1); })\"",
-    "db:migrate-volunteers": "tsx scripts/migrate-volunteer-passwords.ts"
+    "db:migrate-volunteers": "tsx scripts/migrate-volunteer-passwords.ts",
+    "db:migrate-receipts": "tsx scripts/migrate-receipts.ts"
   },
   "keywords": [
     "etims2027",
