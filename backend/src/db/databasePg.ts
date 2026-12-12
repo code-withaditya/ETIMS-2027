@@ -319,9 +319,9 @@ export async function initDatabase(): Promise<void> {
         {
           name: 'Add all required columns across tables (ALTER TABLE ... ADD COLUMN IF NOT EXISTS)',
           sql: `
-            ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password INTEGER DEFAULT 0;
-            ALTER TABLE users ADD COLUMN IF NOT EXISTS login_failed_count INTEGER DEFAULT 0;
-            ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until BIGINT;
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER DEFAULT 1;
+            ALTER TABLE papers ADD COLUMN IF NOT EXISTS sha256_hash TEXT;
+            ALTER TABLE papers ADD COLUMN IF NOT EXISTS scan_status TEXT DEFAULT 'clean';
 
             ALTER TABLE delegate_profiles ADD COLUMN IF NOT EXISTS country TEXT DEFAULT 'India';
             ALTER TABLE delegate_profiles ADD COLUMN IF NOT EXISTS fee_category_code TEXT;
