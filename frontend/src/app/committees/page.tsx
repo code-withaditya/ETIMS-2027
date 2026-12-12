@@ -45,35 +45,35 @@ export default function CommitteesPage() {
       role: 'Faculty Member',
       institution: 'Netaji Subhas Institute of Technology (NSIT)',
       initials: 'NM',
-      image: ''
+      image: '/faculty/nilanjan_manna.jpg'
     },
     {
       name: 'Dr. Rajan Kumar',
       role: 'Faculty Member',
       institution: 'Netaji Subhas Institute of Technology (NSIT)',
       initials: 'RK',
-      image: ''
+      image: '/faculty/rajan_kumar.jpg'
     },
     {
       name: 'Mr. Deepansh Yadav',
       role: 'Faculty Member',
       institution: 'Netaji Subhas Institute of Technology (NSIT)',
       initials: 'DY',
-      image: ''
+      image: '/faculty/deepansh_yadav.jpg'
     },
     {
       name: 'Md. Farrukh',
       role: 'Faculty Member',
       institution: 'Netaji Subhas Institute of Technology (NSIT)',
       initials: 'MF',
-      image: ''
+      image: '/faculty/md_farrukh.jpg'
     },
     {
       name: 'Dr. Gautam',
       role: 'Faculty Member',
       institution: 'Netaji Subhas Institute of Technology (NSIT)',
       initials: 'DG',
-      image: ''
+      image: '/faculty/gautam.jpg'
     }
   ];
 
@@ -265,21 +265,15 @@ export default function CommitteesPage() {
                 height: '100%',
                 minWidth: 0
               }}>
-                <div style={{ width: '84px', height: '84px', borderRadius: '14px', overflow: 'hidden', border: '2px solid var(--gold-bright)', position: 'relative', background: 'linear-gradient(135deg, #7A1F3D, #BE185D)', flexShrink: 0 }}>
-                  {person.image ? (
-                    <Image 
-                      src={person.image} 
-                      alt={person.name} 
-                      fill 
-                      sizes="96px"
-                      style={{ objectFit: 'cover', objectPosition: 'center top' }} 
-                      onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
-                    />
-                  ) : (
-                    <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF', fontWeight: 700, fontSize: '1.2rem', fontFamily: '"Playfair Display", Georgia, serif' }}>
-                      {person.initials}
-                    </div>
-                  )}
+                <div style={{ width: '88px', height: '88px', borderRadius: '50%', overflow: 'hidden', border: '2.5px solid var(--gold-bright)', position: 'relative', background: 'var(--surface-alt)', flexShrink: 0, boxShadow: '0 4px 12px rgba(122, 31, 61, 0.12)' }}>
+                  <Image
+                    src={person.image}
+                    alt={person.name}
+                    fill
+                    sizes="96px"
+                    quality={92}
+                    style={{ objectFit: 'cover', objectPosition: 'center 20%' }}
+                  />
                 </div>
 
                 <div style={{ minWidth: 0, width: '100%', textAlign: 'center' }}>
