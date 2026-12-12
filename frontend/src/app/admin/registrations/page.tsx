@@ -388,6 +388,7 @@ export default function AdminRegistrationsPage() {
             <thead>
               <tr style={{ backgroundColor: 'var(--surface-alt)', borderBottom: '1px solid var(--border)', fontSize: '0.75rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 <th style={{ padding: '0.75rem 1.25rem' }}>Pass Code & ID</th>
+                <th style={{ padding: '0.75rem 1rem' }}>Receipt No.</th>
                 <th style={{ padding: '0.75rem 1rem' }}>Delegate</th>
                 <th style={{ padding: '0.75rem 1rem' }}>Category & Slab</th>
                 <th style={{ padding: '0.75rem 1rem' }}>Amount & UTR</th>
@@ -406,6 +407,11 @@ export default function AdminRegistrationsPage() {
                       <div style={{ fontSize: '0.7rem', color: 'var(--muted)', marginTop: '0.2rem' }}>
                         {new Date(r.createdAt).toLocaleDateString('en-IN')}
                       </div>
+                    </td>
+                    <td style={{ padding: '1rem' }}>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: isVerified ? 'var(--burgundy)' : 'var(--muted)' }}>
+                        {r.receiptNumber || '-'}
+                      </span>
                     </td>
                     <td style={{ padding: '1rem' }}>
                       <div style={{ fontWeight: 700, color: 'var(--navy-900)' }}>{r.delegateName}</div>
