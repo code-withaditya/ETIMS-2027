@@ -122,6 +122,26 @@ export const Footer: React.FC = () => {
                   Admin CMS
                 </Link>
               </li>
+              <li style={{ marginTop: '0.25rem' }}>
+                <Link
+                  href="/volunteers/register"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.4rem 0.85rem',
+                    borderRadius: 'var(--radius-pill)',
+                    backgroundColor: 'var(--surface-alt)',
+                    border: '1px solid var(--border-strong)',
+                    color: 'var(--burgundy)',
+                    textDecoration: 'none',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                  }}
+                >
+                  Volunteer Registration
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -254,10 +274,10 @@ export const Footer: React.FC = () => {
           </div>
 
           <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', fontWeight: 600 }}>
-            <Link href="/about" style={{ color: 'var(--muted)', textDecoration: 'none' }}>Privacy Policy</Link>
-            <Link href="/about" style={{ color: 'var(--muted)', textDecoration: 'none' }}>Terms</Link>
-            <Link href="/registration" style={{ color: 'var(--muted)', textDecoration: 'none' }}>Refund Policy</Link>
-            <Link href="/contact" style={{ color: 'var(--muted)', textDecoration: 'none' }}>Support</Link>
+            <Link href="/privacy-policy" style={{ color: 'var(--muted)', textDecoration: 'none' }}>Privacy Policy</Link>
+            <Link href="/terms" style={{ color: 'var(--muted)', textDecoration: 'none' }}>Terms</Link>
+            <Link href="/refund-policy" style={{ color: 'var(--muted)', textDecoration: 'none' }}>Refund Policy</Link>
+            <Link href="/support" style={{ color: 'var(--muted)', textDecoration: 'none' }}>Support</Link>
           </div>
         </div>
       </div>
