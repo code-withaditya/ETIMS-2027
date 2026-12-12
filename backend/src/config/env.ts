@@ -6,7 +6,13 @@ dotenv.config();
 export const ENV = {
   PORT: parseInt(process.env.PORT || '5000', 10),
   NODE_ENV: process.env.NODE_ENV || 'development',
-  JWT_SECRET: process.env.JWT_SECRET || 'etims2027_secure_jwt_secret_key_2027',
+  JWT_SECRET: (() => {
+    const s = process.env.JWT_SECRET;
+    if (!s) {
+      throw new Error('[Security Error] JWT_SECRET environment variable is required. Never use hardcoded secrets in production.');
+    }
+    return s;
+  })(),
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
   CORS_ORIGIN: process.env.CORS_ORIGIN || 'http://localhost:3000',
   DATABASE_URL: (() => {

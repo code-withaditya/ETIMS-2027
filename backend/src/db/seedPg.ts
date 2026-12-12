@@ -78,47 +78,10 @@ async function seedCmsEntities(client: any) {
     }
   }
 
-  // 3. Seed default volunteers if empty
+  // 3. Seed default volunteers if empty (no hardcoded passwords)
   const volCount = await client.query('SELECT COUNT(*) FROM volunteers');
   if (parseInt(volCount.rows[0].count, 10) === 0) {
-    const defaultVols = [
-      {
-        id: 'VOL-101',
-        fullName: 'Anushka Pathak',
-        email: '251043@nsiterp.in',
-        mobile: '+91 9876543210',
-        rollNumber: '251043',
-        course: 'B.Tech',
-        branch: 'Computer Science and Engineering',
-        session: '2025–2029',
-        section: 'A',
-        status: 'approved',
-        permissions: ['Registration & Helpdesk', 'Hall & Session Management', 'Check-In & Badge Desk'],
-        password: 'anushka251043',
-      },
-      {
-        id: 'VOL-102',
-        fullName: 'Aditya Raj',
-        email: '251050@nsiterp.in',
-        mobile: '+91 9123456789',
-        rollNumber: '251050',
-        course: 'B.Tech',
-        branch: 'Computer Science and Engineering',
-        session: '2025–2029',
-        section: 'A',
-        status: 'approved',
-        permissions: ['AV & IT Support', 'Photography & Outreach', 'Check-In & Badge Desk'],
-        password: 'aditya251050',
-      },
-    ];
-    for (const v of defaultVols) {
-      await client.query(
-        `INSERT INTO volunteers (id, full_name, email, mobile, roll_number, photo_url, course, branch, session, section, status, assigned_permissions_json, password, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, '', $6, $7, $8, $9, $10, $11, $12, $13, $14)
-         ON CONFLICT (email) DO NOTHING`,
-        [v.id, v.fullName, v.email, v.mobile, v.rollNumber, v.course, v.branch, v.session, v.section, v.status, JSON.stringify(v.permissions), v.password, now, now]
-      );
-    }
+    // Volunteers are created by Admin or registration only; no hardcoded default accounts.
   }
 }
 

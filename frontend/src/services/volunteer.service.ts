@@ -22,40 +22,7 @@ export interface VolunteerApplication {
 
 const STORAGE_KEY = 'etims2027_volunteers_db';
 
-const defaultVolunteers: VolunteerApplication[] = [
-  {
-    id: 'VOL-101',
-    fullName: 'Anushka Pathak',
-    email: '251043@nsiterp.in',
-    mobile: '+91 9876543210',
-    rollNumber: '251043',
-    photoUrl: '',
-    course: 'B.Tech',
-    branch: 'Computer Science and Engineering',
-    session: '2025–2029',
-    section: 'A',
-    status: 'approved',
-    assignedPermissions: ['Registration & Helpdesk', 'Hall & Session Management', 'Check-In & Badge Desk'],
-    password: 'anushka251043',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'VOL-102',
-    fullName: 'Aditya Raj',
-    email: '251050@nsiterp.in',
-    mobile: '+91 9123456789',
-    rollNumber: '251050',
-    photoUrl: '',
-    course: 'B.Tech',
-    branch: 'Computer Science and Engineering',
-    session: '2025–2029',
-    section: 'A',
-    status: 'approved',
-    assignedPermissions: ['AV & IT Support', 'Photography & Outreach', 'Check-In & Badge Desk'],
-    password: 'aditya251050',
-    createdAt: new Date().toISOString()
-  }
-];
+const defaultVolunteers: VolunteerApplication[] = [];
 
 export const STORE_KEYS_VOL_CONTROLS = {
   REG_OPEN: 'etims_volunteer_reg_open',
