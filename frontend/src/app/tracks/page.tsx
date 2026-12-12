@@ -192,7 +192,7 @@ export default function TracksPage() {
                             {track.code.replace('TRACK ', '')}
                           </span>
                           <div style={{ fontSize: '0.78rem', color: '#FDF2F8', fontFamily: 'var(--font-sans)', fontWeight: 700 }}>
-                            {track.department}
+                            {track.id === 'T3' ? 'Department of Electrical Engineering' : track.department}
                           </div>
                         </div>
 
