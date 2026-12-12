@@ -194,9 +194,9 @@ export default function DelegateSignupPage() {
     <div style={{ minHeight: '80vh', padding: '3.5rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--bg)' }}>
       <div className="live-card" style={{ width: '100%', maxWidth: '480px', padding: '2.5rem' }}>
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <div className="badge-pill">Delegate Portal</div>
+          <div className="badge-pill">Participant Portal</div>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--burgundy)', marginBottom: '0.35rem' }}>
-            {step === 1 ? 'Delegate Registration' : 'Set Your Password'}
+            {step === 1 ? 'Participant Registration' : 'Set Your Password'}
           </h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--muted)', margin: 0 }}>
             {step === 1 ? 'Both Email & Mobile Number are mandatory' : 'Step 2 of 2: Secure Your Account'}
@@ -358,7 +358,7 @@ export default function DelegateSignupPage() {
         )}
 
         <div style={{ marginTop: '2rem', textAlign: 'center', borderTop: '1px solid var(--border)', paddingTop: '1.25rem', fontSize: '0.875rem', color: 'var(--muted)' }}>
-          Already have a delegate account?{' '}
+          Already have a participant account?{' '}
           <Link href="/participant/login" style={{ fontWeight: 700, color: 'var(--brand-rose)' }}>
             Log in here
           </Link>

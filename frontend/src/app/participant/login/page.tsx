@@ -136,9 +136,9 @@ function DelegateLoginForm() {
     <div style={{ minHeight: '80vh', padding: '3.5rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--bg)' }}>
       <div className="live-card" style={{ width: '100%', maxWidth: '480px', padding: '2.5rem' }}>
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <div className="badge-pill">Delegate Portal</div>
+          <div className="badge-pill">Participant Portal</div>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--burgundy)', marginBottom: '0.35rem' }}>
-            Delegate Sign In
+            Participant Sign In
           </h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--muted)', margin: 0 }}>
             Access paper submission, fee payments, and conference pass
@@ -177,17 +177,25 @@ function DelegateLoginForm() {
 
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-              <span className="form-label" style={{ margin: 0 }}>Password</span>
+              <label className="form-label" htmlFor="login-pass" style={{ margin: 0 }}>
+                Password <span style={{ color: 'var(--red-600)' }}>*</span>
+              </label>
               <Link href="/participant/forgot-password" style={{ fontSize: '0.8125rem', color: 'var(--brand-rose)', fontWeight: 600 }}>
                 Forgot password?
               </Link>
             </div>
-            <PasswordField
-              id="login-pass"
-              label=""
-              value={password}
-              onChange={setPassword}
-            />
+            <div style={{ position: 'relative' }}>
+              <input
+                id="login-pass"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="form-control-custom"
+                style={{ paddingRight: '2.75rem' }}
+              />
+            </div>
           </div>
 
           <button
@@ -202,7 +210,7 @@ function DelegateLoginForm() {
         </form>
 
         <div style={{ marginTop: '2rem', textAlign: 'center', borderTop: '1px solid var(--border)', paddingTop: '1.25rem', fontSize: '0.875rem', color: 'var(--muted)' }}>
-          Don&apos;t have a delegate account?{' '}
+          Don&apos;t have a participant account?{' '}
           <Link href="/participant/signup" style={{ fontWeight: 700, color: 'var(--brand-rose)' }}>
             Sign up now
           </Link>
