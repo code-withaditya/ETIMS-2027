@@ -138,6 +138,7 @@ export default function AdminDelegatesPage() {
             <tbody>
               {filtered.map(p => {
                 const reg = PaymentService.getByDelegateId(p.delegateId);
+                const isPaid = reg?.paymentStatus === 'VERIFIED' || String(reg?.paymentStatus).toLowerCase() === 'paid' || String(reg?.paymentStatus).toLowerCase() === 'success';
                 return (
                   <tr key={p.id} style={{ borderBottom: '1px solid var(--border)', fontSize: '0.875rem' }}>
                     <td style={{ padding: '1rem 1.25rem' }}>
@@ -154,10 +155,10 @@ export default function AdminDelegatesPage() {
                     </td>
                     <td style={{ padding: '1rem', fontSize: '0.8125rem' }}>
                       <div>{p.email}</div>
-                      <div style={{ color: 'var(--muted)' }}>+91 {p.mobile}</div>
+                      <div style={{ color: 'var(--muted)' }}>{p.mobile?.startsWith('+91') ? p.mobile : `+91 ${p.mobile}`}</div>
                     </td>
                     <td style={{ padding: '1rem' }}>
-                      {reg?.paymentStatus === 'paid' ? (
+                      {isPaid ? (
                         <span className="badge-pill badge-green" style={{ margin: 0, fontSize: '0.7rem' }}>
                           Paid (Pass Issued)
                         </span>

@@ -197,11 +197,13 @@ export class DelegatesController {
 
       let query = `
         SELECT u.id, u.email, u.mobile, u.name, u.created_at,
-               dp.delegate_type, dp.institution, dp.department, dp.designation, dp.is_complete, dp.participant_code,
+               COALESCE(dp.delegate_type, 'student') as delegate_type,
+               COALESCE(dp.institution, 'ETIMS Participant') as institution,
+               dp.department, dp.designation, dp.is_complete, dp.participant_code,
                r.id as registration_id, r.payment_status, r.amount_paid
         FROM users u
         LEFT JOIN delegate_profiles dp ON u.id = dp.delegate_id
-        LEFT JOIN registrations r ON u.id = r.delegate_id
+        LEFT JOIN registrations_visible r ON u.id = r.delegate_id
         WHERE UPPER(u.role) = 'DELEGATE'
       `;
 

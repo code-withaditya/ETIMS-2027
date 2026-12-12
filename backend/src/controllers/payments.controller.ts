@@ -161,7 +161,10 @@ export class PaymentsController {
 
       await client.query('BEGIN');
 
-      const regId = `REG-ETIMS27-${String(Math.floor(1000 + Math.random() * 9000))}`;
+      // Generate sequential serial REG-ETIMS27-0001
+      const countRes = await db.query('SELECT COUNT(*)::int as cnt FROM registrations');
+      const nextSeq = (countRes.rows[0]?.cnt || 0) + 1;
+      const regId = `REG-ETIMS27-${String(nextSeq).padStart(4, '0')}`;
       const txnRef = rawUtr || `TXN_${Date.now()}`;
 
       let screenshotUrlStored: string | null = screenshotUrl || null;
@@ -232,9 +235,12 @@ export class PaymentsController {
       }
 
       const now = new Date().toISOString();
-      const receiptNumber =
-        reg.receipt_number ||
-        `INV-ETIMS-2027-${registrationId.replace(/[^0-9]/g, '') || String(Math.floor(1000 + Math.random() * 9000))}`;
+      // Generate permanent sequential receipt number ETIMS27/REC/0001
+      const countRecRes = await db.query('SELECT COUNT(*)::int as cnt FROM registrations WHERE receipt_number LIKE \'ETIMS27/REC/%\'');
+      const nextRecSeq = (countRecRes.rows[0]?.cnt || 0) + 1;
+      const receiptNumber = reg.receipt_number && !String(reg.receipt_number).startsWith('INV-')
+        ? reg.receipt_number
+        : `ETIMS27/REC/${String(nextRecSeq).padStart(4, '0')}`;
       const bankRefNo = reg.bank_ref_no || reg.phonepe_txn_id || `HDFC${Math.floor(10000000 + Math.random() * 90000000)}`;
       const verifiedBy = req.user?.name || 'Staff Admin';
 
