@@ -377,7 +377,7 @@ export const Navbar: React.FC = () => {
                       }}
                     >
                       <LayoutDashboard size={15} style={{ color: 'var(--brand-indigo)' }} />
-                      <span>Delegate Dashboard</span>
+                      <span>Participant Dashboard</span>
                     </Link>
 
                     <button
