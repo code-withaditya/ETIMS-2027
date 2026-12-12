@@ -150,6 +150,8 @@
     - Fixed receipt download to call the backend API with JWT using `api.getBlob(...)` and proper error mapping, and added print stylesheet (`@media print`) isolating pass/receipt cards with unambiguous IST dates.
     - Removed public /announcements page; redirects to /notices (UI only).
 
-## Pending Stages
-- Redesigned delegate pass with fixed theme-independent colours (UI only).
-- Home timeline reads milestones data; brochure dates and wording (UI + content).
+- **STAGE J — Redesigned Paper Submission and Status Pages** *(Done)*:
+   - Redesigned Full Paper Submission (`/participant/submit-paper`) with interactive 3-step stepper (Paper Details, Authors & File, Final Review) with keyboard accessibility, Back/Next navigation, draft auto-save, unsent changes warning (`beforeunload`), abstract word counter with color progress bar (red <250, green 250-300, red >300), keyword chips, selectable Technical Track cards (T1–T8) with inline "View topics" link to `/topics/tN/`, co-author management with validation, drag-and-drop PDF file upload (.pdf, max 10MB), final review summary with edit links & checklist, submission success screen with Paper ID copy button, "What happens next" mini-timeline, confirmation email notice, and track/submit-another buttons.
+   - Redesigned Open Status Timeline (`/participant/status`) as an interactive vertical timeline built from real data (Account created -> Paper submitted -> Under review -> Decision -> Registration payment -> Pass issued -> On-site check-in) with state indicators, expandable detail panels, relevant next-action buttons, skeleton loaders, and error retry handlers.
+   - Redesigned Track Paper Status (`/participant` paper cards and `/papers/status` public lookup) showing participant papers as rich cards with title, track badge, Paper ID copy button, submitted date, status badge with color, review milestone progress bar, and reviewer decision/note. Enforced reading only from `papers_visible`.
+   - **Verification**: `backend` (`npm run build`) and `frontend` (`npx tsc --noEmit; npm run build`) both pass clean (`0` errors, exit code `0`).
