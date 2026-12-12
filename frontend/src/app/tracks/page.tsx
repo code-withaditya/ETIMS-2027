@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Search, Copy, Check, ArrowRight, Cpu, Building2, Zap, Cog, Radio, Atom, BarChart3, BookOpen, Layers } from 'lucide-react';
-import { BROCHURE_DATA } from '@/data/brochureData';
+import { BROCHURE_DATA, SHARED_TRACK_IMAGES } from '@/data/brochureData';
 
 export default function TracksPage() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -24,16 +24,16 @@ export default function TracksPage() {
     }
   };
 
-  // Map each track to its image path and count
-  const trackDetails: Record<string, { image: string; countLabel: string }> = {
-    T1: { image: '/track/t7-management.png', countLabel: '6 official topics' },
-    T2: { image: '/track/t6-applied-science.png', countLabel: '6 official topics' },
-    T3: { image: '/track/t3-electrical.png', countLabel: '7 official topics' },
-    T4: { image: '/track/t4-mechanical.png', countLabel: '6 official topics' },
-    T5: { image: '/track/t5-ece.png', countLabel: '7 official topics' },
-    T6: { image: '/track/t2-civil.png', countLabel: '8 official topics' },
-    T7: { image: '/track/t1-cs-ai.png', countLabel: '8 official topics' },
-    T8: { image: '/track/t8-humanities.png', countLabel: '8 official topics' },
+  // Map each track to its image path and count using SHARED_TRACK_IMAGES
+  const trackDetails: Record<string, { image: string; alt: string; countLabel: string }> = {
+    T1: { image: SHARED_TRACK_IMAGES.T1.image, alt: SHARED_TRACK_IMAGES.T1.alt, countLabel: '6 official topics' },
+    T2: { image: SHARED_TRACK_IMAGES.T2.image, alt: SHARED_TRACK_IMAGES.T2.alt, countLabel: '6 official topics' },
+    T3: { image: SHARED_TRACK_IMAGES.T3.image, alt: SHARED_TRACK_IMAGES.T3.alt, countLabel: '7 official topics' },
+    T4: { image: SHARED_TRACK_IMAGES.T4.image, alt: SHARED_TRACK_IMAGES.T4.alt, countLabel: '6 official topics' },
+    T5: { image: SHARED_TRACK_IMAGES.T5.image, alt: SHARED_TRACK_IMAGES.T5.alt, countLabel: '7 official topics' },
+    T6: { image: SHARED_TRACK_IMAGES.T6.image, alt: SHARED_TRACK_IMAGES.T6.alt, countLabel: '8 official topics' },
+    T7: { image: SHARED_TRACK_IMAGES.T7.image, alt: SHARED_TRACK_IMAGES.T7.alt, countLabel: '8 official topics' },
+    T8: { image: SHARED_TRACK_IMAGES.T8.image, alt: SHARED_TRACK_IMAGES.T8.alt, countLabel: '8 official topics' },
   };
 
   const copyTrackInfo = (track: typeof BROCHURE_DATA.tracks[0]) => {
@@ -176,13 +176,13 @@ export default function TracksPage() {
                     
                     {/* Track Image Banner */}
                     <div style={{ width: '100%', height: '180px', position: 'relative', backgroundColor: 'var(--surface-alt)', overflow: 'hidden' }}>
-                      <Image 
-                        src={detail.image} 
-                        alt={track.title} 
-                        fill 
-                        style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', opacity: 0.92 }} 
-                        onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
-                      />
+                       <Image 
+                         src={detail.image} 
+                         alt={detail.alt} 
+                         fill 
+                         style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', opacity: 0.92 }} 
+                         onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                       />
                       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(122, 31, 61, 0.88) 0%, rgba(122, 31, 61, 0.22) 60%, transparent 100%)' }} />
                       
                       {/* Floating Pill & Copy Button */}

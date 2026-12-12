@@ -524,14 +524,36 @@ export class AuthController {
       }
 
       const delegateId = `del_${Date.now()}_${Math.floor(100 + Math.random() * 900)}`;
+      
+      // Generate clean participant code: ETIMS27-P-0001 based on count + 1
+      const countRes = await db.query("SELECT COUNT(*)::int as cnt FROM delegate_profiles");
+      const nextNum = (countRes.rows[0]?.cnt || 0) + 1;
+      const participantCode = `ETIMS27-P-${String(nextNum).padStart(4, '0')}`;
+
       const pwdHash = bcrypt.hashSync(password, 10);
       const now = new Date().toISOString();
 
-      await db.query(
-        `INSERT INTO users (id, email, mobile, password_hash, role, name, is_verified, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, 'DELEGATE', $5, 1, $6, $7)`,
-        [delegateId, cleanEmail, cleanMobile, pwdHash, displayName, now, now]
-      );
+      const client = await db.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `INSERT INTO users (id, email, mobile, password_hash, role, name, is_verified, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, 'DELEGATE', $5, 1, $6, $7)`,
+          [delegateId, cleanEmail, cleanMobile, pwdHash, displayName, now, now]
+        );
+        await client.query(
+          `INSERT INTO delegate_profiles (delegate_id, participant_code, full_name, email, mobile, delegate_type, institution, is_complete, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, 'student', 'ETIMS Participant', 0, $6, $7)
+           ON CONFLICT (delegate_id) DO UPDATE SET participant_code = EXCLUDED.participant_code`,
+          [delegateId, participantCode, displayName, cleanEmail, cleanMobile, now, now]
+        );
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        client.release();
+        throw err;
+      }
+      client.release();
 
       const token = signToken({
         userId: delegateId,

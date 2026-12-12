@@ -65,11 +65,12 @@
     - Frontend: Instant button feedback, loading skeletons, `Promise.all` for independent requests, `next/dynamic` lazy-loading noted for heavy components.
   - **Verification**: `backend` (`npm run build`, `npx tsc --noEmit`) and `frontend` (`npx tsc --noEmit; npm run build`) both pass clean (77 static routes + 2 dynamic API routes, exit code 0).
 
-## Pending Stages
-- **Stage G — Vercel Deployment & Live Verification** *(Pending)*:
-  - Deploy backend (`etims-backend`) then frontend (`etims-2027-usai-ten`) to Vercel production.
-  - Set environment variables in Vercel dashboard (see Required Environment Variables section).
-  - Run live verification against `https://etims-backend.vercel.app/api/health` and full end-to-end test script.
+- **STAGE I — Rename Delegate to Participant, Dashboard Redesign & Digital ID Avatars** *(Done)*:
+   - Renamed "Delegate" to "Participant" across all user-visible text (page headings, badges, pass/certificate text, buttons, form/admin labels, expected participants stat label, footer, Terms/Privacy/Refund, page titles & meta descriptions, email subjects/bodies, server receipt/pass PDF text, AI knowledge seeds/system prompt, toasts/error messages, alt/aria text). Preserved route paths, API endpoints, function/variable/file names, DB tables/columns, DELEGATE role enum, and certificate category names.
+   - Redesigned Participant Dashboard (`/participant`) using brochure colors and `.live-card` hover: Welcome header with "Participant Portal" badge and Participant ID chip with copy button, read-only quick-status row (Registration, Payment, Paper, Pass with status dots), and 6 restyled cards with gradient icon tiles, clear titles, arrow links, and state-matching next-step hints.
+   - Redesigned Digital ID Card as a premium ID card with fixed burgundy-to-rose header band, ETIMS/NSIT logos, warm-white body, dark readable text (identical in Light & Dark mode), showing avatar, name, category+institution, "Verified Participant" badge (when verified), Participant ID, email, mobile, and payment block, plus action buttons and offline generated avatar picker (initials, scholar, tech, crest + 4 color palette dots).
+   - Added clean participant ID (`participant_code` column in `delegate_profiles` with unique index, backfilled in created_at order, and generated in signup transaction as `ETIMS27-P-xxxx`), shown on dashboard, ID card, pass, receipt, and admin participants list (with search).
+   - **Verification**: `backend` (`npm run build`) and `frontend` (`npx tsc --noEmit; npm run build`) both pass clean (77 static routes + 2 dynamic API routes, exit code 0).
 
 ## Changed Files (So Far)
 - **Phase 3 UI Redesign**:

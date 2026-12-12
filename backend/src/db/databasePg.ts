@@ -52,6 +52,7 @@ export async function initDatabase(): Promise<void> {
 
             CREATE TABLE IF NOT EXISTS delegate_profiles (
               delegate_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+              participant_code TEXT UNIQUE,
               full_name TEXT NOT NULL,
               email TEXT NOT NULL,
               mobile TEXT NOT NULL,
@@ -325,6 +326,7 @@ export async function initDatabase(): Promise<void> {
             ALTER TABLE delegate_profiles ADD COLUMN IF NOT EXISTS country TEXT DEFAULT 'India';
             ALTER TABLE delegate_profiles ADD COLUMN IF NOT EXISTS fee_category_code TEXT;
             ALTER TABLE delegate_profiles ADD COLUMN IF NOT EXISTS profile_json TEXT;
+            ALTER TABLE delegate_profiles ADD COLUMN IF NOT EXISTS participant_code TEXT;
 
             ALTER TABLE papers ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT false;
             ALTER TABLE papers ADD COLUMN IF NOT EXISTS hidden_reason TEXT;
@@ -400,6 +402,7 @@ export async function initDatabase(): Promise<void> {
         {
           name: 'Create indexes and unique partial indexes (ignoring hidden rows)',
           sql: `
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_delegate_profiles_participant_code ON delegate_profiles(participant_code) WHERE participant_code IS NOT NULL;
             CREATE INDEX IF NOT EXISTS idx_rate_limits_key_window ON rate_limits(key, window_start);
             CREATE INDEX IF NOT EXISTS idx_blocked_attempts_delegate ON blocked_attempts(delegate_id);
             CREATE INDEX IF NOT EXISTS idx_blocked_attempts_type ON blocked_attempts(attempt_type);

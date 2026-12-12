@@ -16,6 +16,7 @@ function mapProfileRow(row: any) {
     ...parsed,
     id: parsed.id || `PROF-${row.delegate_id}`,
     delegateId: row.delegate_id,
+    participantCode: row.participant_code || parsed.participantCode || '',
     fullName: row.full_name || parsed.fullName,
     email: row.email || parsed.email,
     mobile: row.mobile || parsed.mobile,
@@ -196,7 +197,7 @@ export class DelegatesController {
 
       let query = `
         SELECT u.id, u.email, u.mobile, u.name, u.created_at,
-               dp.delegate_type, dp.institution, dp.department, dp.designation, dp.is_complete,
+               dp.delegate_type, dp.institution, dp.department, dp.designation, dp.is_complete, dp.participant_code,
                r.id as registration_id, r.payment_status, r.amount_paid
         FROM users u
         LEFT JOIN delegate_profiles dp ON u.id = dp.delegate_id
@@ -209,7 +210,7 @@ export class DelegatesController {
       if (search) {
         params.push(`%${search}%`);
         const idx = params.length;
-        query += ` AND (u.name ILIKE $${idx} OR u.email ILIKE $${idx} OR dp.institution ILIKE $${idx})`;
+        query += ` AND (u.name ILIKE $${idx} OR u.email ILIKE $${idx} OR dp.institution ILIKE $${idx} OR dp.participant_code ILIKE $${idx})`;
       }
 
       if (type) {

@@ -41,6 +41,7 @@ export interface IndustryProfileFields {
 export interface DelegateProfile {
   id: string;
   delegateId: string;
+  participantCode?: string;
   delegateType: DelegateType;
   fullName: string;
   email: string;

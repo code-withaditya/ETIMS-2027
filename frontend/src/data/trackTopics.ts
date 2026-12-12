@@ -1,4 +1,4 @@
-import { BROCHURE_DATA } from '@/data/brochureData';
+import { BROCHURE_DATA, SHARED_TRACK_IMAGES } from '@/data/brochureData';
 
 export interface TrackTopicDetail {
   name: string;
@@ -24,7 +24,7 @@ export const TRACK_TOPICS_MAP: Record<string, TrackContent> = {
     trackId: 'T1',
     title: 'Computer Science and Artificial Intelligence',
     department: 'Department of Computer Science and Engineering',
-    image: '/track/t1-cs-ai.png',
+    image: SHARED_TRACK_IMAGES.T1.image,
     accent: '#1E3A8A',
     description: 'Artificial intelligence, high-performance computing, data science, vision, NLP, software engineering, cybersecurity, and blockchain technologies.',
     topics: [
@@ -69,7 +69,7 @@ export const TRACK_TOPICS_MAP: Record<string, TrackContent> = {
     trackId: 'T2',
     title: 'Civil Engineering and Infrastructure',
     department: 'Department of Civil Engineering',
-    image: '/track/t2-civil.png',
+    image: SHARED_TRACK_IMAGES.T2.image,
     accent: '#0F766E',
     description: 'Structural and geotechnical engineering, sustainable infrastructure, transportation, hydrology, and advanced construction materials.',
     topics: [
@@ -114,7 +114,7 @@ export const TRACK_TOPICS_MAP: Record<string, TrackContent> = {
     trackId: 'T3',
     title: 'Electrical Engineering',
     department: 'Department of Electrical and Electronics Engineering',
-    image: '/track/t3-electrical.png',
+    image: SHARED_TRACK_IMAGES.T3.image,
     accent: '#B45309',
     description: 'Renewable energy, smart grids, power electronics, drives, electric mobility, and modern energy management systems.',
     topics: [
@@ -164,7 +164,7 @@ export const TRACK_TOPICS_MAP: Record<string, TrackContent> = {
     trackId: 'T4',
     title: 'Mechanical and Manufacturing Engineering',
     department: 'Department of Mechanical Engineering',
-    image: '/track/t4-mechanical.png',
+    image: SHARED_TRACK_IMAGES.T4.image,
     accent: '#7A1F3D',
     description: 'Additive manufacturing, smart Industry 4.0 systems, robotics, thermal-fluid dynamics, automotive, and computational mechanics.',
     topics: [
@@ -209,7 +209,7 @@ export const TRACK_TOPICS_MAP: Record<string, TrackContent> = {
     trackId: 'T5',
     title: 'Electronics and Communication Engineering',
     department: 'Department of Electrical and Electronics Engineering',
-    image: '/track/t5-ece.png',
+    image: SHARED_TRACK_IMAGES.T5.image,
     accent: '#1D4ED8',
     description: 'Next-generation 5G/6G wireless networks, IoT, embedded systems, VLSI circuits, microwaves, and optical communication.',
     topics: [
@@ -259,7 +259,7 @@ export const TRACK_TOPICS_MAP: Record<string, TrackContent> = {
     trackId: 'T6',
     title: 'Applied Science',
     department: 'Department of Applied Sciences',
-    image: '/track/t6-applied-science.png',
+    image: SHARED_TRACK_IMAGES.T6.image,
     accent: '#0D9488',
     description: 'Condensed matter physics, photonics, nanomaterials, green chemistry, polymers, optimization, statistics, and cryptography.',
     topics: [
@@ -314,7 +314,7 @@ export const TRACK_TOPICS_MAP: Record<string, TrackContent> = {
     trackId: 'T7',
     title: 'Management',
     department: 'Department of Management',
-    image: '/track/t7-management.png',
+    image: SHARED_TRACK_IMAGES.T7.image,
     accent: '#B45309',
     description: 'Technology and innovation strategy, supply chain resilience, entrepreneurship ecosystems, FinTech, and sustainable ESG practices.',
     topics: [
@@ -369,7 +369,7 @@ export const TRACK_TOPICS_MAP: Record<string, TrackContent> = {
     trackId: 'T8',
     title: 'Humanities and Library Science',
     department: 'Department of English and Humanities',
-    image: '/track/t8-humanities.png',
+    image: SHARED_TRACK_IMAGES.T8.image,
     accent: '#BE185D',
     description: 'Technical communication, linguistics, ethics and culture, digital humanities, knowledge systems, and research metrics.',
     topics: [
