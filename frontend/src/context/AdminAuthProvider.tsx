@@ -77,6 +77,12 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     AuthService.logout();
     if (typeof window !== 'undefined') {
       localStorage.removeItem('etims.admin_jwt_token');
+      localStorage.removeItem(STORE_KEYS.ADMIN_SESSION);
+      // Clear all participant sessions and tokens when admin signs out or signs in
+      localStorage.removeItem('etims.jwt_token');
+      localStorage.removeItem(STORE_KEYS.DELEGATE_SESSION);
+      localStorage.removeItem('etims2027_current_volunteer');
+      window.dispatchEvent(new StorageEvent('storage', { key: 'etims_auth_signout', newValue: String(Date.now()) }));
     }
     setSession(null);
   };

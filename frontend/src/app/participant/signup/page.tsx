@@ -177,6 +177,11 @@ export default function DelegateSignupPage() {
       }
 
       loginWithToken(res.token, res.user, null);
+      // Clear admin and volunteer sessions so only this participant session is active
+      localStorage.removeItem('etims.admin_jwt_token');
+      localStorage.removeItem('etims_admin_session');
+      localStorage.removeItem('etims2027_current_volunteer');
+      window.dispatchEvent(new StorageEvent('storage', { key: 'etims_auth_signout', newValue: String(Date.now()) }));
       router.push('/participant/register');
     } catch (err: any) {
       setErrorMsg(err.message || 'Signup failed. Please try again.');

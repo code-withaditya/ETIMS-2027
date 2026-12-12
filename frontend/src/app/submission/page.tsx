@@ -68,7 +68,7 @@ export default function SubmissionPage() {
 
           <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
             <Link
-              href="/delegate/submit-paper"
+              href="/participant/submit-paper"
               style={{
                 background: 'linear-gradient(135deg, #F472B6, #BE185D)',
                 color: '#FFFFFF',

@@ -147,6 +147,13 @@ export const DelegateAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const logout = () => {
     DelegateService.clearSession();
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('etims2027_current_volunteer');
+      // Clear admin session so only one account is active
+      localStorage.removeItem('etims.admin_jwt_token');
+      localStorage.removeItem('etims_admin_session');
+      window.dispatchEvent(new StorageEvent('storage', { key: 'etims_auth_signout', newValue: String(Date.now()) }));
+    }
     setSession(null);
     setAccount(null);
     setProfile(null);

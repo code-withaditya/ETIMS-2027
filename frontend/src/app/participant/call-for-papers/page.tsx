@@ -13,7 +13,7 @@ export default function DelegateCallForPapersPage() {
         <div className="container-custom">
           <div style={{ marginBottom: '2rem' }}>
             <Link
-              href="/delegate"
+              href="/participant"
               style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--blue-600)', fontWeight: 600, fontSize: '0.875rem', textDecoration: 'none' }}
             >
               <ArrowLeft size={16} />
@@ -50,7 +50,7 @@ export default function DelegateCallForPapersPage() {
                       Submissions open Jan 2027
                     </span>
                     <Link
-                      href={`/delegate/submit-paper?track=${track.id}`}
+                      href={`/participant/submit-paper?track=${track.id}`}
                       className="btn-primary"
                       style={{ padding: '0.4rem 1rem', fontSize: '0.8125rem' }}
                     >

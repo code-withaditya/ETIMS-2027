@@ -59,7 +59,13 @@ export default function AdminLoginPage() {
     if (selectedRole === 'VOLUNTEER') {
       const found = (await VolunteerService.loginRemote(email, password)) || VolunteerService.login(email, password);
       if (found) {
+        // Clear admin and participant sessions so only one account is active
+        localStorage.removeItem('etims.admin_jwt_token');
+        localStorage.removeItem('etims_admin_session');
+        localStorage.removeItem('etims.jwt_token');
+        localStorage.removeItem('etims_delegate_session');
         localStorage.setItem('etims2027_current_volunteer', JSON.stringify(found));
+        window.dispatchEvent(new StorageEvent('storage', { key: 'etims_auth_signout', newValue: String(Date.now()) }));
         router.push('/volunteers');
       } else {
         setErrorMsg('Invalid Volunteer Email ID or Password, or application is pending Super Admin approval.');
@@ -74,6 +80,11 @@ export default function AdminLoginPage() {
 
     const res = await login(email, password, selectedRole as AdminRole);
     if (res.success) {
+      // Clear participant and volunteer sessions so only admin is active
+      localStorage.removeItem('etims.jwt_token');
+      localStorage.removeItem('etims_delegate_session');
+      localStorage.removeItem('etims2027_current_volunteer');
+      window.dispatchEvent(new StorageEvent('storage', { key: 'etims_auth_signout', newValue: String(Date.now()) }));
       router.push('/admin');
     } else {
       setErrorMsg(res.error || 'Email or password is incorrect.');

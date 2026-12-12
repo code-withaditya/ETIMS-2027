@@ -838,7 +838,7 @@ p, span, li, a {
   .text-center > div:first-child,
   h1,
   p.text-muted,
-  a[href="/delegate"],
+  a[href="/participant"],
   .alert,
   div[style*="background-color: var(--green-50)"] {
     display: none !important;

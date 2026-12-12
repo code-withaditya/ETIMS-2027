@@ -41,6 +41,13 @@ export default function VolunteerDashboardPage() {
   const handleLogout = () => {
     setVolunteer(null);
     localStorage.removeItem('etims2027_current_volunteer');
+    localStorage.removeItem('etims.jwt_token');
+    localStorage.removeItem('etims_delegate_session');
+    localStorage.removeItem('etims.admin_jwt_token');
+    localStorage.removeItem('etims_admin_session');
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'etims_auth_signout', newValue: String(Date.now()) }));
+    }
   };
 
   const handlePrint = () => {

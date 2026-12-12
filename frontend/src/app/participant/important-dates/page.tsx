@@ -34,7 +34,7 @@ export default function DelegateImportantDatesPage() {
         <div className="container-custom" style={{ maxWidth: '820px' }}>
           <div style={{ marginBottom: '2rem' }}>
             <Link
-              href="/delegate"
+              href="/participant"
               style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--blue-600)', fontWeight: 600, fontSize: '0.875rem', textDecoration: 'none' }}
             >
               <ArrowLeft size={16} />

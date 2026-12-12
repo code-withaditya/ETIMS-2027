@@ -110,7 +110,12 @@ function DelegateLoginForm() {
       }
 
       localStorage.removeItem(FAILED_LOGIN_KEY);
+      // Clear admin and volunteer sessions so only this participant session is active
+      localStorage.removeItem('etims.admin_jwt_token');
+      localStorage.removeItem('etims_admin_session');
+      localStorage.removeItem('etims2027_current_volunteer');
       loginWithToken(res.token, res.user, res.profile || null);
+      window.dispatchEvent(new StorageEvent('storage', { key: 'etims_auth_signout', newValue: String(Date.now()) }));
 
       if (!res.user.hasProfile) {
         router.push('/participant/register');

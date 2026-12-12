@@ -36,7 +36,7 @@ export default function DelegateRegisterPage() {
                <p style={{ fontSize: '0.9375rem', color: 'var(--muted)', lineHeight: 1.6, marginBottom: '2rem' }}>
                  The Admin has temporarily suspended or closed new delegate registrations. Please check back later or contact the conference secretariat at <strong>support@nsiterp.in</strong> for inquiries.
                </p>
-              <a href="/delegate/status" className="btn-primary" style={{ display: 'inline-block', textDecoration: 'none' }}>
+               <a href="/participant/status" className="btn-primary" style={{ display: 'inline-block', textDecoration: 'none' }}>
                 Return to Delegate Dashboard
               </a>
             </div>
@@ -900,7 +900,7 @@ function DelegateRegisterWizard() {
             <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
               <button
                 type="button"
-                onClick={() => router.push('/delegate')}
+                onClick={() => router.push('/participant')}
                 className="btn-primary"
                 style={{ padding: '0.75rem 2rem' }}
               >
@@ -910,7 +910,7 @@ function DelegateRegisterWizard() {
 
               <button
                 type="button"
-                onClick={() => router.push('/delegate/fees')}
+                onClick={() => router.push('/participant/fees')}
                 className="btn-secondary"
                 style={{ padding: '0.75rem 1.75rem' }}
               >
