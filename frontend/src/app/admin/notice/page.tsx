@@ -378,6 +378,12 @@ export default function AdminNoticePage() {
                           localStorage.setItem(HISTORY_KEY, JSON.stringify(updatedList));
                         }
                         await CmsService.saveSetting('notice_history', updatedList).catch(() => {});
+                        const firstActive = updatedList.find((h) => h.showOnHomepage === true);
+                        await CmsService.saveSetting('landing_notice', {
+                          ...(firstActive || { isEnabled: false, contentType: 'text', title: '', bodyText: '', updatedAt: new Date().toISOString() }),
+                          isEnabled: Boolean(firstActive),
+                          showOnHomepage: Boolean(firstActive),
+                        }).catch(() => {});
                       }}
                       style={{ accentColor: 'var(--burgundy)', width: '15px', height: '15px' }}
                     />
