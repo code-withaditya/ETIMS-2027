@@ -99,6 +99,7 @@ function mapProfileRow(row: any) {
     ...parsed,
     id: parsed.id || `PROF-${row.delegate_id}`,
     delegateId: row.delegate_id,
+    participantCode: row.participant_code || parsed.participantCode,
     fullName: row.full_name || parsed.fullName,
     email: row.email || parsed.email,
     mobile: row.mobile || parsed.mobile,
@@ -706,19 +707,63 @@ export class AuthController {
         return res.status(401).json({ success: false, message: 'Not authenticated.' });
       }
 
-      const userRes = await db.query(
-        'SELECT id, email, mobile, role, name, is_verified, created_at FROM users WHERE id = $1',
+      const result = await db.query(
+        `SELECT
+           u.id, u.email, u.mobile, u.role, u.name, u.is_verified, u.created_at,
+           dp.delegate_id AS dp_delegate_id,
+           dp.participant_code AS dp_participant_code,
+           dp.full_name AS dp_full_name,
+           dp.email AS dp_email,
+           dp.mobile AS dp_mobile,
+           dp.delegate_type AS dp_delegate_type,
+           dp.institution AS dp_institution,
+           dp.city AS dp_city,
+           dp.state AS dp_state,
+           dp.country AS dp_country,
+           dp.fee_category_code AS dp_fee_category_code,
+           dp.dietary_preference AS dp_dietary_preference,
+           dp.profile_json AS dp_profile_json,
+           dp.created_at AS dp_created_at,
+           dp.updated_at AS dp_updated_at
+         FROM users u
+         LEFT JOIN delegate_profiles dp ON dp.delegate_id = u.id
+         WHERE u.id = $1`,
         [req.user.userId]
       );
-      const user = userRes.rows[0] as any;
-      if (!user) {
+      const row = result.rows[0] as any;
+      if (!row) {
         return res.status(404).json({ success: false, message: 'User not found.' });
       }
 
+      const user = {
+        id: row.id,
+        email: row.email,
+        mobile: row.mobile,
+        role: row.role,
+        name: row.name,
+        is_verified: row.is_verified,
+        created_at: row.created_at,
+      };
+
       let profile = null;
-      if (String(user.role).toUpperCase() === 'DELEGATE') {
-        const profileRes = await db.query('SELECT * FROM delegate_profiles WHERE delegate_id = $1', [user.id]);
-        profile = mapProfileRow(profileRes.rows[0]);
+      if (String(user.role).toUpperCase() === 'DELEGATE' && row.dp_delegate_id) {
+        profile = mapProfileRow({
+          delegate_id: row.dp_delegate_id,
+          participant_code: row.dp_participant_code,
+          full_name: row.dp_full_name,
+          email: row.dp_email,
+          mobile: row.dp_mobile,
+          delegate_type: row.dp_delegate_type,
+          institution: row.dp_institution,
+          city: row.dp_city,
+          state: row.dp_state,
+          country: row.dp_country,
+          fee_category_code: row.dp_fee_category_code,
+          dietary_preference: row.dp_dietary_preference,
+          profile_json: row.dp_profile_json,
+          created_at: row.dp_created_at,
+          updated_at: row.dp_updated_at,
+        });
       }
 
       res.json({

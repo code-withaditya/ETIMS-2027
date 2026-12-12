@@ -91,6 +91,7 @@ export default function AdminNoticePage() {
 
     const newHistItem: HistoricNotice = {
       ...updated,
+      showOnHomepage: isEnabled,
       id: `NOT-${Math.floor(1000 + Math.random() * 9000)}`
     };
     const nextHist = [newHistItem, ...history.filter(h => h.bodyText !== updated.bodyText)];
@@ -331,9 +332,9 @@ export default function AdminNoticePage() {
             {history.map(item => (
               <div key={item.id} style={{ backgroundColor: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                    <span style={{ fontSize: '0.7rem', fontWeight: 800, backgroundColor: item.isEnabled ? 'var(--green-50)' : 'var(--surface)', color: item.isEnabled ? 'var(--green-700)' : 'var(--muted)', padding: '0.1rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border)' }}>
-                      {item.isEnabled ? 'ACTIVE' : 'INACTIVE'}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.7rem', fontWeight: 800, backgroundColor: item.showOnHomepage ? 'var(--green-50)' : 'var(--surface)', color: item.showOnHomepage ? 'var(--green-700)' : 'var(--muted)', padding: '0.1rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border)' }}>
+                      {item.showOnHomepage ? 'ON HOMEPAGE' : 'HIDDEN'}
                     </span>
                     <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
                       {new Date(item.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -349,7 +350,39 @@ export default function AdminNoticePage() {
                   </p>
                 </div>
 
-                <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.4rem',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      color: 'var(--navy-900)',
+                      cursor: session?.role === 'SUPER_ADMIN' ? 'pointer' : 'not-allowed',
+                      opacity: session?.role === 'SUPER_ADMIN' ? 1 : 0.6,
+                      whiteSpace: 'nowrap',
+                    }}
+                    title={session?.role === 'SUPER_ADMIN' ? 'Toggle visibility on homepage' : 'Only Super Admin can change homepage visibility'}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(item.showOnHomepage)}
+                      disabled={session?.role !== 'SUPER_ADMIN'}
+                      onChange={async () => {
+                        const updatedList = history.map((h) =>
+                          h.id === item.id ? { ...h, showOnHomepage: !Boolean(h.showOnHomepage), isEnabled: !Boolean(h.showOnHomepage) } : h
+                        );
+                        setHistory(updatedList);
+                        if (typeof window !== 'undefined') {
+                          localStorage.setItem(HISTORY_KEY, JSON.stringify(updatedList));
+                        }
+                        await CmsService.saveSetting('notice_history', updatedList).catch(() => {});
+                      }}
+                      style={{ accentColor: 'var(--burgundy)', width: '15px', height: '15px' }}
+                    />
+                    <span>Show on homepage</span>
+                  </label>
                   <button
                     type="button"
                     onClick={() => handleDeleteHistoric(item.id)}

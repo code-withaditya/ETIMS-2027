@@ -1,8 +1,11 @@
 import { Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import { pool as db } from '../db/databasePg';
 import { AuthRequest } from '../middleware/auth.middleware';
+import { sendMail } from '../services/mail.service';
 
-function mapVolunteerRow(r: any, includePassword = false) {
+function mapVolunteerRow(r: any) {
   let perms: string[] = ['Registration & Helpdesk', 'Check-In & Badge Desk'];
   if (r.assigned_permissions_json) {
     try {
@@ -26,9 +29,6 @@ function mapVolunteerRow(r: any, includePassword = false) {
     assignedPermissions: perms,
     createdAt: r.created_at,
   };
-  if (includePassword) {
-    base.password = r.password;
-  }
   return base;
 }
 
@@ -45,7 +45,7 @@ export class VolunteersController {
       res.json({
         success: true,
         totalCount: totalRes.rows[0]?.total || 0,
-        volunteers: approvedRes.rows.map((r) => mapVolunteerRow(r, false)),
+        volunteers: approvedRes.rows.map((r) => mapVolunteerRow(r)),
       });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message || 'Failed to fetch approved volunteers.' });
@@ -60,7 +60,7 @@ export class VolunteersController {
       const result = await db.query('SELECT * FROM volunteers ORDER BY created_at DESC');
       res.json({
         success: true,
-        volunteers: result.rows.map((r) => mapVolunteerRow(r, true)),
+        volunteers: result.rows.map((r) => mapVolunteerRow(r)),
       });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message || 'Failed to list volunteers.' });
@@ -111,9 +111,9 @@ export class VolunteersController {
         });
       }
 
-      const cleanName = String(fullName).toLowerCase().replace(/[^a-z]/g, '');
       const cleanRoll = String(rollNumber).trim();
-      const generatedPassword = `${cleanName}${cleanRoll}`;
+      const generatedPassword = crypto.randomBytes(6).toString('base64url');
+      const hashedPassword = bcrypt.hashSync(generatedPassword, 10);
       const id = `VOL-${Math.floor(1000 + Math.random() * 9000)}`;
       const defaultPerms = ['Registration & Helpdesk', 'Check-In & Badge Desk'];
       const now = new Date().toISOString();
@@ -133,7 +133,7 @@ export class VolunteersController {
           session || '',
           section || '',
           JSON.stringify(defaultPerms),
-          generatedPassword,
+          hashedPassword,
           now,
           now,
         ]
@@ -142,7 +142,7 @@ export class VolunteersController {
       const created = await db.query('SELECT * FROM volunteers WHERE id = $1', [id]);
       res.status(201).json({
         success: true,
-        volunteer: mapVolunteerRow(created.rows[0], true),
+        volunteer: mapVolunteerRow(created.rows[0]),
       });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message || 'Failed to register volunteer.' });
@@ -164,7 +164,9 @@ export class VolunteersController {
       }
 
       const now = new Date().toISOString();
-      const finalPassword = password && String(password).trim() ? String(password).trim() : existing.password;
+      const finalPassword = password && String(password).trim()
+        ? bcrypt.hashSync(String(password).trim(), 10)
+        : (String(existing.password || '').startsWith('$2') ? existing.password : bcrypt.hashSync(String(existing.password || crypto.randomBytes(6).toString('base64url')), 10));
       const permsJson = Array.isArray(permissions)
         ? JSON.stringify(permissions)
         : existing.assigned_permissions_json || JSON.stringify(['Registration & Helpdesk']);
@@ -189,7 +191,7 @@ export class VolunteersController {
       );
 
       const updated = await db.query('SELECT * FROM volunteers WHERE id = $1', [id]);
-      res.json({ success: true, volunteer: mapVolunteerRow(updated.rows[0], true) });
+      res.json({ success: true, volunteer: mapVolunteerRow(updated.rows[0]) });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message || 'Failed to approve volunteer.' });
     }
@@ -231,6 +233,62 @@ export class VolunteersController {
   }
 
   /**
+   * Staff Admin: Reset Volunteer Password (stores bcrypt hash only and emails new password)
+   */
+  static async resetPassword(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const existingRes = await db.query('SELECT * FROM volunteers WHERE id = $1', [id]);
+      const vol = existingRes.rows[0];
+      if (!vol) {
+        return res.status(404).json({ success: false, message: 'Volunteer not found.' });
+      }
+
+      const newPlainPassword = crypto.randomBytes(6).toString('base64url');
+      const newHash = bcrypt.hashSync(newPlainPassword, 10);
+      const now = new Date().toISOString();
+
+      await db.query('UPDATE volunteers SET password = $1, updated_at = $2 WHERE id = $3', [
+        newHash,
+        now,
+        id,
+      ]);
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'VOLUNTEER_PASSWORD_RESET', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          now,
+          req.user?.userId || 'admin',
+          req.user?.name || 'Super Admin',
+          req.user?.role || 'SUPER_ADMIN',
+          `Reset password and emailed credentials to volunteer ${vol.full_name} (${id}).`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      const mailRes = await sendMail('custom', {
+        to: vol.email,
+        name: vol.full_name,
+        subject: 'ETIMS 2027 Volunteer Portal — Password Reset',
+        text: `Dear ${vol.full_name},\n\nYour ETIMS 2027 Volunteer Portal password has been reset by the organizing committee.\n\nLogin Email: ${vol.email}\nNew Password: ${newPlainPassword}\n\nPlease keep these credentials confidential.\n\nETIMS 2027 Organizing Committee\nNSIT Bihta, Patna`,
+        html: `<div style="font-family: Arial, sans-serif; max-width: 580px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;"><h2 style="color:#7A1F3D;margin-top:0;">Volunteer Password Reset</h2><p>Dear <strong>${vol.full_name}</strong>,</p><p>Your ETIMS 2027 Volunteer Portal password has been reset by the organizing committee.</p><div style="background:#f8fafc;border:1px solid #cbd5e1;padding:14px;border-radius:6px;margin:14px 0;"><div><strong>Login Email:</strong> ${vol.email}</div><div><strong>New Password:</strong> <code>${newPlainPassword}</code></div></div><p style="font-size:13px;color:#475569;">Please keep these credentials confidential and sign in at the staff/volunteer login page.</p></div>`,
+      });
+
+      res.json({
+        success: true,
+        emailSent: mailRes.success,
+        message: mailRes.success
+          ? `A new password was generated, hashed, and emailed to ${vol.email}.`
+          : `Password was reset and securely hashed, but email delivery failed for ${vol.email}. Check Email Logs.`,
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to reset volunteer password.' });
+    }
+  }
+
+  /**
    * Volunteer Login
    */
   static async login(req: Request, res: Response) {
@@ -241,18 +299,42 @@ export class VolunteersController {
       }
 
       const result = await db.query(
-        "SELECT * FROM volunteers WHERE LOWER(email) = LOWER($1) AND password = $2 AND status = 'approved'",
-        [String(email).trim(), String(password).trim()]
+        "SELECT * FROM volunteers WHERE LOWER(email) = LOWER($1) AND status = 'approved'",
+        [String(email).trim()]
       );
-
-      if (result.rows.length === 0) {
+      const vol = result.rows[0];
+      if (!vol) {
         return res.status(401).json({
           success: false,
           message: 'Invalid Volunteer Email ID or Password, or application is pending Super Admin approval.',
         });
       }
 
-      res.json({ success: true, volunteer: mapVolunteerRow(result.rows[0], true) });
+      const stored = String(vol.password || '');
+      const input = String(password).trim();
+      let isMatch = false;
+      if (stored.startsWith('$2a$') || stored.startsWith('$2b$') || stored.startsWith('$2y$')) {
+        isMatch = bcrypt.compareSync(input, stored);
+      } else {
+        isMatch = stored === input;
+        if (isMatch) {
+          const upgradedHash = bcrypt.hashSync(input, 10);
+          await db.query('UPDATE volunteers SET password = $1, updated_at = $2 WHERE id = $3', [
+            upgradedHash,
+            new Date().toISOString(),
+            vol.id,
+          ]);
+        }
+      }
+
+      if (!isMatch) {
+        return res.status(401).json({
+          success: false,
+          message: 'Invalid Volunteer Email ID or Password, or application is pending Super Admin approval.',
+        });
+      }
+
+      res.json({ success: true, volunteer: mapVolunteerRow(vol) });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message || 'Volunteer login failed.' });
     }

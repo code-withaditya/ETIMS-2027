@@ -1,16 +1,20 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import Link from 'next/link';
 import { DelegateGate } from '@/components/delegate/DelegateGate';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 import {
   User, CheckCircle2, FileText, Calendar, CreditCard,
-  Clock, MapPin, ArrowRight, ShieldCheck, Download, Award
+  Clock, MapPin, ArrowRight, ShieldCheck, Download, Award, Sparkles, Lock, QrCode
 } from 'lucide-react';
 import { PaperService } from '@/services/paper.service';
 import { PaymentService } from '@/services/payment.service';
 import { api } from '@/services/apiClient';
+import { downloadBlobSafely } from '@/utils/downloadBlob';
+import { generateAndDownloadPassPdf } from '@/utils/passPdf';
+import { createQrPassPayload } from '@/utils/qrPayload';
 
 export default function DelegateDashboardPage() {
   return (
@@ -22,9 +26,43 @@ export default function DelegateDashboardPage() {
 
 function DelegateDashboardContent() {
   const { session, profile } = useDelegateAuth();
+  const [remotePapers, setRemotePapers] = useState<any[] | null>(null);
+  const [remoteReg, setRemoteReg] = useState<any | null>(null);
+  const [downloadingPass, setDownloadingPass] = useState(false);
 
-  const userPapers = session ? PaperService.getByDelegateId(session.delegateId) : [];
-  const userRegistration = session ? PaymentService.getByDelegateId(session.delegateId) : undefined;
+  useEffect(() => {
+    if (!session?.delegateId) return;
+    Promise.allSettled([
+      api.get<{ success: boolean; papers: any[] }>('/papers/my').then((res) => {
+        if (Array.isArray(res?.papers)) setRemotePapers(res.papers);
+      }),
+      api.get<{ success: boolean; registration: any }>('/payments/my').then((res) => {
+        const r = res?.registration;
+        if (r) {
+          setRemoteReg({
+            id: r.id,
+            delegateId: r.delegate_id,
+            delegateName: profile?.fullName || session.name || session.email,
+            delegateEmail: session.email,
+            delegateMobile: session.mobile || '',
+            delegateType: profile?.delegateType || 'student',
+            institution: profile?.institution || 'NSIT Bihta',
+            categoryCode: r.category_code,
+            categoryLabel: r.category_name || 'Participant',
+            amountInr: Number(r.amount_paid) || Number(r.base_fee) || 0,
+            paymentStatus: r.payment_status,
+            receiptNumber: r.receipt_number,
+            paidAt: r.paid_at,
+            qrPayload: r.qr_payload,
+            isCheckedIn: Boolean(r.is_checked_in),
+          });
+        }
+      }),
+    ]);
+  }, [session?.delegateId, profile?.fullName, profile?.delegateType, profile?.institution, session?.email, session?.mobile, session?.name]);
+
+  const userPapers = remotePapers ?? (session ? PaperService.getByDelegateId(session.delegateId) : []);
+  const userRegistration = remoteReg ?? (session ? PaymentService.getByDelegateId(session.delegateId) : undefined);
 
   // Digital ID avatar states
   const [avatarStyle, setAvatarStyle] = useState<'initials' | 'scholar' | 'tech' | 'crest'>('initials');
@@ -37,21 +75,25 @@ function DelegateDashboardContent() {
 
   const [downloadingDashReceipt, setDownloadingDashReceipt] = useState(false);
   const [dashReceiptError, setDashReceiptError] = useState<string | null>(null);
+  const dashReceiptLockRef = useRef(false);
 
   const handleDownloadDashReceipt = async (regId: string, receiptNum?: string) => {
+    if (dashReceiptLockRef.current) return;
+    dashReceiptLockRef.current = true;
     setDownloadingDashReceipt(true);
     setDashReceiptError(null);
     try {
       const res = await api.getBlob(`/payments/receipt/${regId}`);
+      if (!res || res.byteLength === 0) throw new Error('Generated PDF was empty.');
       const blob = new Blob([res], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${receiptNum || 'ETIMS2027-Receipt'}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
+
+
+
+
+
+
+
+      downloadBlobSafely(blob, `${receiptNum || 'ETIMS2027-Receipt'}.pdf`);
     } catch (err: any) {
       if (err?.status === 401) {
         setDashReceiptError('Please log in again.');
@@ -65,31 +107,114 @@ function DelegateDashboardContent() {
         setDashReceiptError(err?.message || 'Failed to download PDF.');
       }
     } finally {
+      dashReceiptLockRef.current = false;
       setDownloadingDashReceipt(false);
     }
   };
-  const nameStr = profile?.fullName || 'Aditya Raj';
+  const nameStr = profile?.fullName || session?.name || session?.email?.split('@')[0] || 'Participant';
   const categoryStr = profile?.delegateType || 'Student';
-  const instStr = profile?.institution || 'Nsit';
+  const instStr = profile?.institution || 'NSIT Bihta';
   const participantCode = profile?.participantCode || session?.delegateId || 'ETIMS27-P-0001';
-  const isVerified = userRegistration?.paymentStatus === 'VERIFIED';
+  const regStatusUp = String(userRegistration?.paymentStatus || '').toUpperCase();
+  const isVerified = regStatusUp === 'VERIFIED' || regStatusUp === 'PAID' || regStatusUp === 'SUCCESS';
+  const isPendingVerification = regStatusUp === 'PENDING_VERIFICATION' || regStatusUp === 'PENDING';
   const hasPaper = userPapers.length > 0;
-  const isPaid = userRegistration?.paymentStatus === 'VERIFIED';
+  const isPaid = isVerified;
+  const isProfileDone = !!profile;
+  const completedSteps = [isProfileDone, isPaid, hasPaper, isVerified].filter(Boolean).length;
+  const progressPct = Math.round((completedSteps / 4) * 100);
+
+  const nextAction = !isProfileDone
+    ? {
+        badge: 'Step 1 of 4 • Action Needed',
+        title: 'Complete Your Participant Profile',
+        desc: 'Add your institution, category, and contact details so your fee slab and pass are configured accurately.',
+        cta: 'Complete Profile',
+        href: '/participant/profile',
+        accent: 'var(--burgundy)',
+      }
+    : !userRegistration
+      ? {
+          badge: 'Next Action • Unlock Pass',
+          title: 'Complete Registration Fee Payment',
+          desc: 'Pay your registration fee and upload your transaction screenshot to unlock your verified QR Conference Pass and Receipt.',
+          cta: 'Pay Registration Fee',
+          href: '/participant/fees',
+          accent: '#BE185D',
+        }
+      : isPendingVerification
+        ? {
+            badge: 'Under Review • Finance Desk',
+            title: 'Payment Verification in Progress',
+            desc: 'Your payment proof has been received. Once verified by the Finance Committee, your QR Pass and Receipt will unlock automatically.',
+            cta: 'Check Payment Status',
+            href: '/participant/fees',
+            accent: '#B45309',
+          }
+        : !hasPaper
+          ? {
+              badge: 'Pass Active • Optional Research Track',
+              title: 'Submit Your Research Paper',
+              desc: 'Your registration pass is verified! If you are presenting research, submit your full paper before the deadline.',
+              cta: 'Submit a Paper',
+              href: '/participant/submit-paper',
+              accent: '#7A1F3D',
+            }
+          : {
+              badge: 'All Set • Conference Ready',
+              title: 'Everything is Ready for ETIMS 2027',
+              desc: 'Your profile, verified QR pass, and manuscript submission are active. Track review updates or download your pass anytime.',
+              cta: 'Track Paper & Status',
+              href: '/participant/status',
+              accent: '#15803D',
+            };
+
+  const handleDownloadPass = async () => {
+    if (!userRegistration || !isVerified || downloadingPass) return;
+    setDownloadingPass(true);
+    try {
+      await generateAndDownloadPassPdf({
+        registrationId: userRegistration.id,
+        participantName: nameStr,
+        participantCode,
+        email: session?.email,
+        mobile: session?.mobile,
+        categoryLabel: userRegistration.categoryLabel || categoryStr,
+        institution: instStr,
+        receiptNumber: userRegistration.receiptNumber,
+        paidAt: userRegistration.paidAt,
+        amountInr: userRegistration.amountInr,
+        passTheme: 'navy',
+      });
+    } finally {
+      setDownloadingPass(false);
+    }
+  };
 
   return (
     <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg)' }}>
       <div className="container-custom">
-        {/* Dashboard Header */}
-        <div style={{ marginBottom: '2rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
+        {/* Dashboard Hero Banner + Progress & Next Action */}
+        <div
+          className="card-academic"
+          style={{
+            padding: '1.75rem',
+            marginBottom: '1.75rem',
+            background: 'linear-gradient(135deg, var(--surface) 0%, var(--surface-alt) 100%)',
+            border: '1px solid var(--border)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
             <div>
-              <div className="badge-pill" style={{ marginBottom: '0.35rem' }}>Participant Portal</div>
-              <h1 style={{ color: 'var(--navy-900)', fontSize: 'clamp(1.75rem, 3.5vw, 2.25rem)', fontWeight: 800, margin: 0 }}>
-                Welcome, {profile?.fullName || session?.email.split('@')[0]}
+              <div className="badge-pill" style={{ marginBottom: '0.4rem' }}>Participant Portal • ETIMS 2027</div>
+              <h1 style={{ color: 'var(--navy-900)', fontSize: 'clamp(1.65rem, 3.2vw, 2.2rem)', fontWeight: 800, margin: 0 }}>
+                Welcome, {nameStr}
               </h1>
+              <p style={{ color: 'var(--muted)', fontSize: '0.875rem', margin: '0.25rem 0 0 0' }}>
+                {categoryStr} • {instStr}
+              </p>
             </div>
 
-            {/* Participant ID Chip with Copy Button */}
             <div
               style={{
                 display: 'inline-flex',
@@ -98,7 +223,7 @@ function DelegateDashboardContent() {
                 backgroundColor: 'var(--surface)',
                 border: '1px solid var(--border)',
                 borderRadius: 'var(--radius-pill)',
-                padding: '0.4rem 0.9rem',
+                padding: '0.45rem 0.95rem',
                 boxShadow: 'var(--shadow-sm)'
               }}
             >
@@ -110,13 +235,77 @@ function DelegateDashboardContent() {
                 type="button"
                 onClick={() => {
                   navigator.clipboard.writeText(participantCode);
-                  alert('Participant ID copied to clipboard!');
                 }}
                 className="btn-secondary"
-                style={{ padding: '0.15rem 0.5rem', fontSize: '0.7rem', fontWeight: 700 }}
+                style={{ padding: '0.15rem 0.55rem', fontSize: '0.7rem', fontWeight: 700 }}
               >
                 Copy
               </button>
+            </div>
+          </div>
+
+          {/* Progress Bar + Next Action Split */}
+          <div className="row g-3 align-items-stretch">
+            <div className="col-lg-5">
+              <div style={{ height: '100%', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '1rem 1.15rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--navy-900)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Conference Readiness
+                    </span>
+                    <span style={{ fontSize: '0.8125rem', fontWeight: 800, color: 'var(--burgundy)', fontFamily: 'var(--font-mono)' }}>
+                      {completedSteps}/4 Complete ({progressPct}%)
+                    </span>
+                  </div>
+                  <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--surface-alt)', borderRadius: '999px', overflow: 'hidden', border: '1px solid var(--border)' }}>
+                    <div style={{ width: `${progressPct}%`, height: '100%', background: 'linear-gradient(90deg, #BE185D 0%, #B45309 100%)', transition: 'width 0.3s ease' }} />
+                  </div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', marginTop: '0.85rem', fontSize: '0.72rem', color: 'var(--muted)', fontWeight: 600 }}>
+                  <span>{isProfileDone ? '✓ Profile' : '○ Profile'}</span>
+                  <span>{isPaid ? '✓ Fee Paid' : isPendingVerification ? '◷ Verifying' : '○ Fee'}</span>
+                  <span>{hasPaper ? '✓ Paper' : '○ Paper'}</span>
+                  <span>{isVerified ? '✓ QR Pass' : '○ Pass'}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="col-lg-7">
+              <div
+                style={{
+                  height: '100%',
+                  backgroundColor: 'var(--surface)',
+                  border: `1.5px solid ${nextAction.accent}`,
+                  borderRadius: 'var(--radius-md)',
+                  padding: '1rem 1.25rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '1rem'
+                }}
+              >
+                <div style={{ flex: '1 1 260px' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: nextAction.accent, marginBottom: '0.25rem' }}>
+                    <Sparkles size={13} />
+                    <span>{nextAction.badge}</span>
+                  </div>
+                  <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '0.2rem' }}>
+                    {nextAction.title}
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--muted)', lineHeight: 1.45 }}>
+                    {nextAction.desc}
+                  </div>
+                </div>
+                <Link
+                  href={nextAction.href}
+                  className="btn-primary"
+                  style={{ whiteSpace: 'nowrap', textDecoration: 'none', padding: '0.55rem 1.1rem', fontSize: '0.825rem' }}
+                >
+                  <span>{nextAction.cta}</span>
+                  <ArrowRight size={15} />
+                </Link>
+              </div>
             </div>
           </div>
         </div>
@@ -341,34 +530,69 @@ function DelegateDashboardContent() {
                     </div>
                   </div>
 
-                  {/* Compact Payment Received Block */}
-                  {userRegistration?.paymentStatus === 'VERIFIED' && (
-                    <div style={{ backgroundColor: '#DCFCE7', border: '1px solid #86EFAC', borderRadius: 'var(--radius-md)', padding: '0.65rem', marginTop: '1rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
+                  {/* Compact Pass & Payment Block */}
+                  {isVerified && userRegistration ? (
+                    <div style={{ backgroundColor: '#DCFCE7', border: '1px solid #86EFAC', borderRadius: 'var(--radius-md)', padding: '0.85rem', marginTop: '1rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.45rem' }}>
                         <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#166534', textTransform: 'uppercase' }}>
-                          ✓ Payment Received
+                          ✓ Verified QR Pass Active
                         </span>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#7A1CAC', fontFamily: 'var(--font-mono)' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#7A1F3D', fontFamily: 'var(--font-mono)' }}>
                           ₹{Number(userRegistration.amountInr || 0).toLocaleString('en-IN')}
                         </span>
                       </div>
-                      <div style={{ fontSize: '0.7rem', color: '#15803D', marginBottom: '0.4rem', fontFamily: 'var(--font-mono)' }}>
-                        {userRegistration.receiptNumber}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.65rem', backgroundColor: '#FFFFFF', padding: '0.5rem', borderRadius: '8px', border: '1px solid #BBF7D0' }}>
+                        <QRCodeSVG
+                          value={createQrPassPayload(userRegistration.id, 'navy', 'v1')}
+                          size={64}
+                          level="M"
+                          includeMargin={false}
+                        />
+                        <div style={{ fontSize: '0.72rem', color: '#1E293B', lineHeight: 1.4 }}>
+                          <div style={{ fontWeight: 800, fontFamily: 'var(--font-mono)' }}>{userRegistration.id}</div>
+                          <div style={{ color: '#475569' }}>Receipt: {userRegistration.receiptNumber || 'Issued'}</div>
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDownloadDashReceipt(userRegistration.id, userRegistration.receiptNumber)}
-                        disabled={downloadingDashReceipt}
-                        className="btn-primary"
-                        style={{ width: '100%', fontSize: '0.72rem', padding: '0.3rem 0.5rem', backgroundColor: '#15803D', borderColor: '#15803D', cursor: downloadingDashReceipt ? 'not-allowed' : 'pointer' }}
-                      >
-                        <Download size={13} /> {downloadingDashReceipt ? 'Downloading...' : 'Download Receipt (PDF)'}
-                      </button>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                        <button
+                          type="button"
+                          onClick={handleDownloadPass}
+                          disabled={downloadingPass}
+                          className="btn-primary"
+                          style={{ width: '100%', fontSize: '0.75rem', padding: '0.4rem 0.6rem', cursor: downloadingPass ? 'not-allowed' : 'pointer' }}
+                        >
+                          <QrCode size={13} /> {downloadingPass ? 'Preparing...' : 'Download Pass (PDF)'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadDashReceipt(userRegistration.id, userRegistration.receiptNumber)}
+                          disabled={downloadingDashReceipt}
+                          className="btn-secondary"
+                          style={{ width: '100%', fontSize: '0.72rem', padding: '0.32rem 0.5rem', backgroundColor: '#FFFFFF', color: '#166534', borderColor: '#86EFAC', cursor: downloadingDashReceipt ? 'not-allowed' : 'pointer' }}
+                        >
+                          <Download size={13} /> {downloadingDashReceipt ? 'Preparing...' : 'Download Receipt (PDF)'}
+                        </button>
+                      </div>
                       {dashReceiptError && (
                         <div style={{ fontSize: '0.68rem', color: '#DC2626', marginTop: '0.25rem', fontWeight: 600 }}>
                           {dashReceiptError}
                         </div>
                       )}
+                    </div>
+                  ) : (
+                    <div style={{ backgroundColor: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 'var(--radius-md)', padding: '0.75rem', marginTop: '1rem', fontSize: '0.75rem', color: '#92400E' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 800, marginBottom: '0.25rem' }}>
+                        <Lock size={13} />
+                        <span>{isPendingVerification ? 'Pass Pending Verification' : 'QR Pass Locked'}</span>
+                      </div>
+                      <div style={{ marginBottom: '0.5rem' }}>
+                        {isPendingVerification
+                          ? 'Your payment proof is being verified by the Finance Committee.'
+                          : 'Complete your registration fee payment to unlock your QR Entry Pass.'}
+                      </div>
+                      <Link href="/participant/fees" style={{ fontWeight: 800, color: '#B45309', textDecoration: 'underline' }}>
+                        {isPendingVerification ? 'View Verification Status →' : 'Go to Fee Payment →'}
+                      </Link>
                     </div>
                   )}
                 </div>
@@ -420,7 +644,7 @@ function DelegateDashboardContent() {
                   </p>
                   <div style={{ marginTop: '1.25rem' }}>
                     <Link
-                      href="/call-for-papers"
+                      href="/tracks"
                       style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: 'var(--blue-600)', fontSize: '0.8125rem', fontWeight: 700 }}
                     >
                       <span>Explore Tracks</span>
@@ -470,7 +694,7 @@ function DelegateDashboardContent() {
                   </p>
                   <div style={{ marginTop: '1.25rem' }}>
                     <Link
-                      href="/delegate/submit-paper"
+                      href="/participant/submit-paper"
                       style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: 'var(--blue-600)', fontSize: '0.8125rem', fontWeight: 700 }}
                     >
                       <span>{userPapers.length > 0 ? 'Submit Another Paper' : 'Submit Paper Now'}</span>
@@ -490,16 +714,18 @@ function DelegateDashboardContent() {
                     Registration Fee & Payment
                   </h3>
                   <p style={{ fontSize: '0.8125rem', color: 'var(--muted)', lineHeight: 1.5, flex: 1, margin: 0 }}>
-                    {userRegistration?.paymentStatus === 'paid'
-                      ? 'Payment completed! View receipt and download your official QR Delegate Pass.'
-                      : 'Complete conference fee checkout via PhonePe mock gateway to receive QR check-in pass.'}
+                    {isPaid
+                      ? 'Payment verified! View your official receipt and download your QR Participant Pass.'
+                      : isPendingVerification
+                        ? 'Payment proof uploaded and currently under Finance Committee review.'
+                        : 'Pay your conference registration fee via UPI / bank transfer to unlock your QR check-in pass.'}
                   </p>
                   <div style={{ marginTop: '1.25rem' }}>
                     <Link
-                      href="/delegate/fees"
+                      href="/participant/fees"
                       style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: 'var(--blue-600)', fontSize: '0.8125rem', fontWeight: 700 }}
                     >
-                      <span>{userRegistration?.paymentStatus === 'paid' ? 'View Receipt & Pass' : 'Pay Registration Fee'}</span>
+                      <span>{isPaid ? 'View Receipt & Pass' : isPendingVerification ? 'Check Verification' : 'Pay Registration Fee'}</span>
                       <ArrowRight size={14} />
                     </Link>
                   </div>
@@ -520,7 +746,7 @@ function DelegateDashboardContent() {
                   </p>
                   <div style={{ marginTop: '1.25rem', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
                     <Link
-                      href="/delegate/status"
+                      href="/participant/status"
                       style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: 'var(--blue-600)', fontSize: '0.8125rem', fontWeight: 700 }}
                     >
                       <span>Open Status Timeline</span>
@@ -551,7 +777,7 @@ function DelegateDashboardContent() {
                   </p>
                   <div style={{ marginTop: '1.25rem' }}>
                     <Link
-                      href="/contact"
+                      href="/venue"
                       style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: 'var(--blue-600)', fontSize: '0.8125rem', fontWeight: 700 }}
                     >
                       <span>Venue Information</span>

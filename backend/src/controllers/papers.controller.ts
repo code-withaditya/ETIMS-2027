@@ -1,14 +1,41 @@
 import { Response } from 'express';
 import fs from 'fs';
 import crypto from 'crypto';
+import { Readable } from 'stream';
 import { pool as db } from '../db/databasePg';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { countWords } from '../utils/wordCount';
-import { validateUploadedFile } from '../utils/fileValidation';
+import { validateUploadedFile, isPdfBuffer, isDocxBuffer } from '../utils/fileValidation';
 import { ENV } from '../config/env';
 import { BROCHURE_DATA } from '../config/brochureData';
-import { uploadFile } from '../services/storage.service';
+import {
+  uploadFile,
+  createScopedBlobUploadToken,
+  getBlobMetadata,
+  getPrivateBlobStream,
+  deleteBlob,
+} from '../services/storage.service';
 import { sendMail } from '../services/mail.service';
+
+const MAX_PAPER_BYTES = 10 * 1024 * 1024;
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+async function readMagicHeaderFromStream(stream: ReadableStream<Uint8Array>): Promise<Buffer> {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (total < 16) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      chunks.push(value);
+      total += value.byteLength;
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).subarray(0, 16);
+}
 
 function normalizePaperStatus(status?: string): string {
   const upper = String(status || '').trim().toUpperCase();
@@ -17,6 +44,77 @@ function normalizePaperStatus(status?: string): string {
 }
 
 export class PapersController {
+  /**
+   * Issue short-lived client upload token for direct browser -> private Vercel Blob upload (up to 10 MB PDF/DOCX).
+   * Only authenticated users/participants can request a token, scoped to their own userId prefix.
+   */
+  static async createUploadToken(req: AuthRequest, res: Response) {
+    try {
+      const delegateId = req.user?.userId;
+      if (!delegateId) {
+        return res.status(401).json({ success: false, message: 'Authentication required to upload manuscripts.' });
+      }
+
+      const { filename, contentType, size } = req.body || {};
+      const rawName = String(filename || '').trim();
+      const lower = rawName.toLowerCase();
+      const isPdf = lower.endsWith('.pdf');
+      const isDocx = lower.endsWith('.docx');
+
+      if (!rawName || (!isPdf && !isDocx)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid file format. Only PDF (.pdf) or DOCX (.docx) files are accepted.',
+        });
+      }
+
+      const numSize = Number(size || 0);
+      if (!Number.isFinite(numSize) || numSize <= 0 || numSize > MAX_PAPER_BYTES) {
+        return res.status(400).json({
+          success: false,
+          message: 'File size must be between 1 byte and 10 MB.',
+        });
+      }
+
+      const expectedMime = isPdf ? 'application/pdf' : DOCX_MIME;
+      const cleanType = String(contentType || expectedMime);
+      const allowedContentTypes = isPdf
+        ? ['application/pdf']
+        : [DOCX_MIME, 'application/octet-stream'];
+
+      if (!allowedContentTypes.includes(cleanType)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid MIME type for ${isPdf ? 'PDF' : 'DOCX'} file.`,
+        });
+      }
+
+      const safeFilename = rawName.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const uniquePrefix = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+      const pathname = `etims2027/manuscripts/${delegateId}/${uniquePrefix}-${safeFilename}`;
+
+      const clientToken = await createScopedBlobUploadToken({
+        pathname,
+        allowedContentTypes,
+        maximumSizeInBytes: MAX_PAPER_BYTES,
+      });
+
+      return res.json({
+        success: true,
+        clientToken,
+        pathname,
+        access: 'private',
+        contentType: cleanType,
+      });
+    } catch (error: any) {
+      console.error('[PapersController.createUploadToken Error]:', error);
+      return res.status(500).json({
+        success: false,
+        message: error?.message || 'Failed to generate upload token.',
+      });
+    }
+  }
+
   /**
    * Submit a new paper (PostgreSQL + Paper Received Email)
    * Idempotent: repeat Idempotency-Key returns the existing record (201).
@@ -41,6 +139,8 @@ export class PapersController {
         coAuthors,
         fileName,
         fileSize,
+        blobUrl,
+        blobPathname,
       } = req.body;
 
       const resolvedAbstract = (abstract || abstractText || '').trim();
@@ -143,6 +243,71 @@ export class PapersController {
         fileUrl = blob.url;
         fileNameStored = uploadedFile.originalname;
         fileSizeStored = uploadedFile.size;
+      } else if (blobUrl && blobPathname) {
+        const cleanPathname = String(blobPathname).replace(/^\/+/, '');
+        const expectedPrefix = `etims2027/manuscripts/${delegateId}/`;
+        if (!cleanPathname.startsWith(expectedPrefix)) {
+          return res.status(403).json({
+            success: false,
+            message: 'Forbidden: Uploaded file does not belong to your participant account.',
+          });
+        }
+
+        let parsedUrlPathname = '';
+        try {
+          parsedUrlPathname = new URL(String(blobUrl)).pathname.replace(/^\/+/, '');
+        } catch {
+          return res.status(400).json({ success: false, message: 'Invalid blob URL provided.' });
+        }
+
+        if (parsedUrlPathname !== cleanPathname) {
+          return res.status(403).json({
+            success: false,
+            message: 'Blob URL and pathname ownership mismatch.',
+          });
+        }
+
+        const meta = await getBlobMetadata(String(blobUrl));
+        if (!meta || meta.size <= 0 || meta.size > MAX_PAPER_BYTES) {
+          await deleteBlob(String(blobUrl)).catch(() => {});
+          return res.status(400).json({
+            success: false,
+            message: 'Uploaded manuscript exceeds the 10 MB size limit or is empty.',
+          });
+        }
+
+        const lowerName = (fileName || cleanPathname).toLowerCase();
+        const isPdf = lowerName.endsWith('.pdf');
+        const isDocx = lowerName.endsWith('.docx');
+        if (!isPdf && !isDocx) {
+          await deleteBlob(String(blobUrl)).catch(() => {});
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid file extension. Only PDF (.pdf) or DOCX (.docx) are accepted.',
+          });
+        }
+
+        const privateBlob = await getPrivateBlobStream(String(blobUrl));
+        if (!privateBlob?.stream) {
+          return res.status(400).json({
+            success: false,
+            message: 'Could not read uploaded manuscript for security validation.',
+          });
+        }
+
+        const headerBytes = await readMagicHeaderFromStream(privateBlob.stream);
+        const validMagic = isPdf ? isPdfBuffer(headerBytes) : isDocxBuffer(headerBytes);
+        if (!validMagic) {
+          await deleteBlob(String(blobUrl)).catch(() => {});
+          return res.status(400).json({
+            success: false,
+            message: 'File signature verification failed. Please upload a valid PDF or DOCX document.',
+          });
+        }
+
+        fileUrl = String(blobUrl);
+        fileNameStored = fileName ? String(fileName) : cleanPathname.split('/').pop() || 'manuscript';
+        fileSizeStored = meta.size;
       } else if (fileName) {
         fileNameStored = fileName;
         fileSizeStored = fileSize ? Number(fileSize) : null;
@@ -537,9 +702,18 @@ export class PapersController {
         return res.status(403).json({ success: false, message: 'Access denied.' });
       }
 
-      // Serve from Vercel Blob (public URL) or legacy local path
+      // Serve from private Vercel Blob (streamed only after owner/admin auth check) or legacy local path
       if (String(paper.file_path).startsWith('http')) {
-        return res.redirect(paper.file_path);
+        const privateBlob = await getPrivateBlobStream(paper.file_path);
+        if (!privateBlob?.stream) {
+          return res.status(404).json({ success: false, message: 'Manuscript file not found in private storage.' });
+        }
+        const downloadName = paper.file_name || `${id}-manuscript.pdf`;
+        res.setHeader('Content-Type', privateBlob.blob.contentType || 'application/octet-stream');
+        res.setHeader('Content-Disposition', `attachment; filename="${downloadName.replace(/"/g, '')}"`);
+        res.setHeader('Cache-Control', 'private, no-store');
+        Readable.fromWeb(privateBlob.stream as any).pipe(res);
+        return;
       }
 
       if (!fs.existsSync(paper.file_path)) {

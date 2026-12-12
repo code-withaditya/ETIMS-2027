@@ -1,13 +1,20 @@
 /**
  * File upload validation helpers.
- * Validates PDF files by magic bytes (%PDF-...) in addition to extension/size.
+ * Validates PDF (%PDF-) and DOCX (PK\x03\x04 ZIP header) files by magic bytes, extension, and size.
  */
 
 const PDF_MAGIC = Buffer.from('%PDF-');
+const DOCX_ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 export function isPdfBuffer(buffer: Buffer): boolean {
   if (!buffer || buffer.length < 5) return false;
   return buffer.subarray(0, 5).equals(PDF_MAGIC);
+}
+
+export function isDocxBuffer(buffer: Buffer): boolean {
+  if (!buffer || buffer.length < 4) return false;
+  return buffer.subarray(0, 4).equals(DOCX_ZIP_MAGIC);
 }
 
 export function validateUploadedFile(
@@ -18,15 +25,17 @@ export function validateUploadedFile(
     return { valid: false, error: 'No file uploaded.' };
   }
 
-  const ext = (file.originalname || '').toLowerCase();
-  const isPdfExt = ext.endsWith('.pdf');
-  const isPdfMime = file.mimetype === 'application/pdf';
-  const isPdfMagic = isPdfBuffer(file.buffer);
+  const name = (file.originalname || '').toLowerCase();
+  const isPdf = name.endsWith('.pdf') && file.mimetype === 'application/pdf' && isPdfBuffer(file.buffer);
+  const isDocx =
+    name.endsWith('.docx') &&
+    (file.mimetype === DOCX_MIME || file.mimetype === 'application/octet-stream') &&
+    isDocxBuffer(file.buffer);
 
-  if (!isPdfExt || !isPdfMime || !isPdfMagic) {
+  if (!isPdf && !isDocx) {
     return {
       valid: false,
-      error: 'Invalid file format. Only PDF (.pdf) research papers are accepted per conference guidelines.',
+      error: 'Invalid file format. Only PDF (.pdf) or DOCX (.docx) research papers are accepted per conference guidelines.',
     };
   }
 

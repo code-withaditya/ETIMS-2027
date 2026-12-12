@@ -27,21 +27,23 @@ export function formatIstDate(isoString?: string | null): string {
 /**
  * Generate PDF Buffer for Payment Receipt using PDFKit (serverless safe, no native chromium/puppeteer).
  */
-export async function generateReceiptPdfBuffer(registrationId: string): Promise<Buffer> {
+export async function generateReceiptPdfBuffer(registrationId: string, preloadedReg?: any): Promise<Buffer> {
   // Lazy load PDFKit inside the function to prevent top-level module load ERR_REQUIRE_ESM on serverless cold starts
   const PDFDocument = (await import('pdfkit')).default;
-  const regRes = await db.query(
-    `SELECT r.*, u.email as user_email, u.name as user_name,
-            dp.full_name as profile_name, dp.email as profile_email,
-            dp.mobile as profile_mobile, dp.institution as profile_institution
-     FROM registrations_visible r
-     LEFT JOIN users u ON r.delegate_id = u.id
-     LEFT JOIN delegate_profiles dp ON r.delegate_id = dp.delegate_id
-     WHERE r.id = $1`,
-    [registrationId]
-  );
-
-  const reg = regRes.rows[0];
+  let reg = preloadedReg;
+  if (!reg) {
+    const regRes = await db.query(
+      `SELECT r.*, u.email as user_email, u.name as user_name,
+              dp.full_name as profile_name, dp.email as profile_email,
+              dp.mobile as profile_mobile, dp.institution as profile_institution
+       FROM registrations_visible r
+       LEFT JOIN users u ON r.delegate_id = u.id
+       LEFT JOIN delegate_profiles dp ON r.delegate_id = dp.delegate_id
+       WHERE r.id = $1`,
+      [registrationId]
+    );
+    reg = regRes.rows[0];
+  }
   if (!reg) {
     throw new Error('Registration record not found or hidden.');
   }
@@ -50,13 +52,13 @@ export async function generateReceiptPdfBuffer(registrationId: string): Promise<
     throw new Error('Payment not verified yet.');
   }
 
-  const delegateName = reg.profile_name || reg.user_name || 'Delegate';
+  const delegateName = reg.profile_name || reg.user_name || 'Participant';
   const delegateEmail = reg.user_email || reg.profile_email || 'N/A';
   const delegateMobile = reg.profile_mobile || 'N/A';
   const institution = reg.profile_institution || 'NSIT Bihta';
   const receiptNumber = reg.receipt_number || `INV-ETIMS-2027-${reg.id.replace(/[^0-9]/g, '')}`;
   const receiptDate = formatIstDate(reg.paid_at || reg.receipt_issued_at || reg.updated_at || reg.created_at);
-  const categoryLabel = reg.category_name || 'Delegate Registration';
+  const categoryLabel = reg.category_name || 'Participant Registration';
   const slabLabel = reg.is_early_bird ? 'Early Bird Registration' : 'Regular Registration';
   const baseFee = Number(reg.base_fee) || Number(reg.amount_paid) || 0;
   const convenienceFee = 0; // Sponsored / zero processing fee for direct transfer / UPI
@@ -140,19 +142,19 @@ export async function generateReceiptPdfBuffer(registrationId: string): Promise<
         .font('Helvetica-Bold')
         .text('VERIFIED', 410, 158);
 
-      // --- Delegate Details ---
+      // --- Participant Details ---
       doc
         .fillColor(navy)
         .fontSize(12)
         .font('Helvetica-Bold')
-        .text('Delegate & Institutional Details', 50, 210);
+        .text('Participant & Institutional Details', 50, 210);
 
       doc.fontSize(10).font('Helvetica');
       const startY = 230;
       const rowH = 18;
 
       const details = [
-        ['Delegate Name:', delegateName],
+        ['Participant Name:', delegateName],
         ['Registered Email:', delegateEmail],
         ['Mobile Number:', delegateMobile],
         ['Institution / Affiliation:', institution],

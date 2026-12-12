@@ -205,9 +205,9 @@ export class CertificatesController {
           valid: true,
           certificate: {
             id: rawId,
-            name: r.name || 'Registered Delegate',
+            name: r.name || 'Registered Participant',
             category: 'Participant',
-            institution: r.institution || 'ETIMS 2027 Delegate Institution',
+            institution: r.institution || 'ETIMS 2027 Participant Institution',
             issueDate: '24 July 2027',
             valid: true,
           },

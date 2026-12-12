@@ -187,13 +187,28 @@ export default function CommitteesPage() {
                   flexDirection: 'column', 
                   alignItems: 'center',
                 }}>
-                  <div style={{ width: '76px', height: '76px', borderRadius: '50%', margin: '0 auto 1.25rem auto', overflow: 'hidden', border: '2px solid var(--gold-bright)', position: 'relative', background: 'var(--surface-alt)', flexShrink: 0 }}>
+                  <div
+                    style={{
+                      width: card.name === 'Mrs. Nitu Singh' ? '132px' : '112px',
+                      height: card.name === 'Mrs. Nitu Singh' ? '132px' : '112px',
+                      borderRadius: '50%',
+                      margin: '0 auto 1.25rem auto',
+                      overflow: 'hidden',
+                      border: card.name === 'Mrs. Nitu Singh' ? '3px solid var(--gold-bright)' : '2.5px solid var(--gold-bright)',
+                      position: 'relative',
+                      background: 'var(--surface-alt)',
+                      flexShrink: 0,
+                      boxShadow: '0 6px 18px rgba(122, 31, 61, 0.14)',
+                    }}
+                  >
                     {card.image ? (
-                      <Image 
-                        src={card.image} 
-                        alt={card.name} 
-                        fill 
-                        style={{ objectFit: 'cover', objectPosition: 'top' }} 
+                      <Image
+                        src={card.image}
+                        alt={card.name}
+                        fill
+                        sizes="140px"
+                        quality={95}
+                        style={{ objectFit: 'cover', objectPosition: 'center top' }}
                         onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
                       />
                     ) : (
@@ -236,42 +251,45 @@ export default function CommitteesPage() {
             gap: '16px' 
           }} className="co-convenors-grid">
             {coConvenors.map((person, idx) => (
-              <div key={idx} style={{ 
+              <div key={idx} className="live-card" style={{ 
                 background: 'var(--co-convenor-bg)', 
                 border: '1.5px solid var(--co-convenor-border)', 
                 borderRadius: '16px', 
-                padding: '16px 18px', 
+                padding: '18px 14px', 
                 display: 'flex', 
+                flexDirection: 'column',
                 alignItems: 'center', 
+                textAlign: 'center',
                 gap: '12px',
                 boxShadow: '0 2px 10px rgba(0,0,0,0.02)',
                 height: '100%',
                 minWidth: 0
               }}>
-                <div style={{ width: '44px', height: '44px', borderRadius: '50%', overflow: 'hidden', border: '1.5px solid var(--gold-bright)', position: 'relative', background: 'linear-gradient(135deg, #F472B6, #BE185D)', flexShrink: 0 }}>
+                <div style={{ width: '84px', height: '84px', borderRadius: '14px', overflow: 'hidden', border: '2px solid var(--gold-bright)', position: 'relative', background: 'linear-gradient(135deg, #7A1F3D, #BE185D)', flexShrink: 0 }}>
                   {person.image ? (
                     <Image 
                       src={person.image} 
                       alt={person.name} 
                       fill 
-                      style={{ objectFit: 'cover', objectPosition: 'top' }} 
+                      sizes="96px"
+                      style={{ objectFit: 'cover', objectPosition: 'center top' }} 
                       onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
                     />
                   ) : (
-                    <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF', fontWeight: 700, fontSize: '0.85rem', fontFamily: '"Playfair Display", Georgia, serif' }}>
+                    <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF', fontWeight: 700, fontSize: '1.2rem', fontFamily: '"Playfair Display", Georgia, serif' }}>
                       {person.initials}
                     </div>
                   )}
                 </div>
 
-                <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
-                  <h4 style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '0.95rem', fontWeight: 700, color: 'var(--burgundy)', margin: '0 0 0.15rem 0', wordBreak: 'normal', overflowWrap: 'break-word' }}>
+                <div style={{ minWidth: 0, width: '100%', textAlign: 'center' }}>
+                  <h4 style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '0.95rem', fontWeight: 700, color: 'var(--burgundy)', margin: '0 0 0.2rem 0', wordBreak: 'normal', overflowWrap: 'break-word' }}>
                     {person.name}
                   </h4>
-                  <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#1D4ED8', fontFamily: '"Plus Jakarta Sans", sans-serif', marginBottom: '0.15rem' }}>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#1D4ED8', fontFamily: '"Plus Jakarta Sans", sans-serif', marginBottom: '0.2rem' }}>
                     {person.role}
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)', fontFamily: '"Plus Jakarta Sans", sans-serif', lineHeight: 1.35, wordBreak: 'normal', overflowWrap: 'break-word' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--muted)', fontFamily: '"Plus Jakarta Sans", sans-serif', lineHeight: 1.35, wordBreak: 'normal', overflowWrap: 'break-word' }}>
                     {person.institution}
                   </div>
                 </div>
@@ -280,12 +298,17 @@ export default function CommitteesPage() {
           </div>
 
           <style jsx>{`
-            @media (max-width: 1300px) {
+            @media (max-width: 1100px) {
               .co-convenors-grid {
                 grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
               }
             }
-            @media (max-width: 850px) {
+            @media (max-width: 680px) {
+              .co-convenors-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+              }
+            }
+            @media (max-width: 440px) {
               .co-convenors-grid {
                 grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
               }

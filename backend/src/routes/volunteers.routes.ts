@@ -11,5 +11,6 @@ router.post('/login', VolunteersController.login);
 router.get('/', requireAuth, requireStaff, VolunteersController.listAll);
 router.patch('/:id/approve', requireAuth, requireStaff, VolunteersController.approve);
 router.patch('/:id/reject', requireAuth, requireStaff, VolunteersController.reject);
+router.post('/:id/reset-password', requireAuth, requireStaff, VolunteersController.resetPassword);
 
 export default router;

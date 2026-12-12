@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ShieldCheck, XCircle, AlertCircle, RefreshCw, Award, CheckCircle2, HelpCircle } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { getCertificateVerifyUrl } from '@/utils/siteUrl';
 import { CertificateService } from '@/services/certificate.service';
 
 export default function VerifyCertificatePage() {
@@ -221,7 +222,7 @@ function VerifyCertificateContent() {
                     </div>
 
                     <div style={{ textAlign: 'center', backgroundColor: 'var(--surface-alt)', padding: '1.25rem', borderRadius: '14px', border: '1px solid var(--border)', flexShrink: 0 }}>
-                      <QRCodeSVG value={`https://etims-2027.vercel.app/verify-certificate?id=${verifiedResult.id}`} size={120} level="H" />
+                      <QRCodeSVG value={getCertificateVerifyUrl(verifiedResult.id)} size={120} level="H" />
                       <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--burgundy)', marginTop: '0.6rem', fontFamily: 'var(--font-mono)' }}>
                         SECURE QR HASH
                       </div>

@@ -66,25 +66,13 @@ app.use(
       }
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
     credentials: true,
   })
 );
 
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
-
-// Ensure PostgreSQL is reachable on serverless cold start (cheap connection check only).
-// Full schema + seed is run once via `npm run db:init`, not on every request.
-app.use('/api', async (_req, res, next) => {
-  try {
-    await dbHealthCheck();
-    next();
-  } catch (err) {
-    console.error('[DB Cold-Start Check Error]:', err);
-    res.status(500).json({ success: false, message: 'Database connection check failed.' });
-  }
-});
 
 // Root welcome route
 app.get('/', (_req, res) => {

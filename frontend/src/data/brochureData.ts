@@ -48,13 +48,13 @@ export interface FeeStructure {
 }
 
 export const SHARED_TRACK_IMAGES: Record<string, { image: string; alt: string }> = {
-  T1: { image: '/track/t1-cs-ai.png?v=2', alt: 'T1 Computer Science and AI: circuit chip image' },
-  T2: { image: '/track/t2-civil.png?v=2', alt: 'T2 Civil Engineering and Infrastructure: bridge and city image' },
-  T3: { image: '/track/t3-electrical.png?v=2', alt: 'T3 Electrical Engineering: power pylons, transmission lines, and wind turbines' },
+  T1: { image: '/track/t7-management.png?v=2', alt: 'T1 track visual: people at a meeting table image' },
+  T2: { image: '/track/t6-applied-science.png?v=2', alt: 'T2 track visual: atoms, molecules and laser lab image' },
+  T3: { image: '/track/t5-ece.png?v=2', alt: 'T3 track visual: satellite dish, fibre optics, and antenna image' },
   T4: { image: '/track/t4-mechanical.png?v=2', alt: 'T4 Mechanical and Manufacturing: robot arm and 3D printer image' },
-  T5: { image: '/track/t5-ece.png?v=2', alt: 'T5 Electronics and Communication: satellite dish, fibre optics, and antenna image' },
-  T6: { image: '/track/t6-applied-science.png?v=2', alt: 'T6 Applied Science: atoms, molecules and laser lab image' },
-  T7: { image: '/track/t7-management.png?v=2', alt: 'T7 Management: people at a meeting table image' },
+  T5: { image: '/track/t3-electrical.png?v=2', alt: 'T5 track visual: power pylons, transmission lines, and wind turbines' },
+  T6: { image: '/track/t2-civil.png?v=2', alt: 'T6 track visual: bridge and city image' },
+  T7: { image: '/track/t1-cs-ai.png?v=2', alt: 'T7 track visual: circuit chip image' },
   T8: { image: '/track/t8-humanities.png?v=2', alt: 'T8 Humanities and Library Science: books and scrolls image' },
 };
 

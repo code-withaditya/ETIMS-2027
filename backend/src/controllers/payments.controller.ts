@@ -357,7 +357,7 @@ export class PaymentsController {
 
       res.json({
         success: true,
-        message: 'Payment verified and confirmed successfully! Delegate pass unlocked.',
+        message: 'Payment verified and confirmed successfully! Participant pass unlocked.',
         registration: updated,
         qrDataUrl,
         emailSent: false, // email is sent in background; check /admin/email logs for delivery status
@@ -404,7 +404,7 @@ export class PaymentsController {
         ]
       );
 
-      res.json({ success: true, message: 'Payment marked as rejected. Delegate can resubmit proof.' });
+      res.json({ success: true, message: 'Payment marked as rejected. Participant can resubmit proof.' });
     } catch (error: any) {
       console.error('[PaymentsController.rejectPayment Error]:', error);
       res.status(500).json({ success: false, message: error.message || 'Failed to reject payment.' });
@@ -425,7 +425,7 @@ export class PaymentsController {
       }
 
       let qrDataUrl = null;
-      if (reg.qr_payload) {
+      if (reg.qr_payload && req.query?.includeQr === '1') {
         qrDataUrl = await QRCode.toDataURL(reg.qr_payload, {
           errorCorrectionLevel: 'H',
           margin: 2,
@@ -458,7 +458,16 @@ export class PaymentsController {
         return res.status(400).json({ success: false, message: 'Registration ID is required.' });
       }
 
-      const regRes = await db.query('SELECT * FROM registrations_visible WHERE id = $1', [registrationId]);
+      const regRes = await db.query(
+        `SELECT r.*, u.email as user_email, u.name as user_name,
+                dp.full_name as profile_name, dp.email as profile_email,
+                dp.mobile as profile_mobile, dp.institution as profile_institution
+         FROM registrations_visible r
+         LEFT JOIN users u ON r.delegate_id = u.id
+         LEFT JOIN delegate_profiles dp ON r.delegate_id = dp.delegate_id
+         WHERE r.id = $1`,
+        [registrationId]
+      );
       const reg = regRes.rows[0];
       if (!reg) {
         return res.status(404).json({ success: false, message: 'Registration record not found.' });
@@ -478,10 +487,12 @@ export class PaymentsController {
         return res.status(409).json({ success: false, message: 'Payment not verified yet.' });
       }
 
-      const pdfBuffer = await generateReceiptPdfBuffer(registrationId);
+      const pdfBuffer = await generateReceiptPdfBuffer(registrationId, reg);
 
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `inline; filename="ETIMS2027_Receipt_${registrationId}.pdf"`);
+      res.setHeader('Content-Disposition', `attachment; filename="ETIMS2027_Receipt_${registrationId}.pdf"`);
+      res.setHeader('Content-Length', String(pdfBuffer.length));
+      res.setHeader('Cache-Control', 'no-store');
       res.send(pdfBuffer);
     } catch (error: any) {
       console.error('[PaymentsController.getReceiptPdf Error]:', error);
@@ -499,7 +510,16 @@ export class PaymentsController {
         return res.status(400).json({ success: false, message: 'Registration ID is required.' });
       }
 
-      const regRes = await db.query('SELECT * FROM registrations_visible WHERE id = $1', [registrationId]);
+      const regRes = await db.query(
+        `SELECT r.*, u.email as user_email, u.name as user_name,
+                dp.full_name as profile_name, dp.email as profile_email,
+                dp.mobile as profile_mobile, dp.institution as profile_institution
+         FROM registrations_visible r
+         LEFT JOIN users u ON r.delegate_id = u.id
+         LEFT JOIN delegate_profiles dp ON r.delegate_id = dp.delegate_id
+         WHERE r.id = $1`,
+        [registrationId]
+      );
       const reg = regRes.rows[0];
       if (!reg) {
         return res.status(404).json({ success: false, message: 'Registration record not found.' });

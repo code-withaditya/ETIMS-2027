@@ -10,23 +10,21 @@ declare global {
   }
 }
 
-const PDF_MAGIC = Buffer.from('%PDF-');
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 const fileFilter = (_req: Request, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
-  const ext = (file.originalname || '').toLowerCase();
-  const isPdfExt = ext.endsWith('.pdf');
-  const isPdfMime = file.mimetype === 'application/pdf';
+  const name = (file.originalname || '').toLowerCase();
+  const isPdf = name.endsWith('.pdf') && file.mimetype === 'application/pdf';
+  const isDocx =
+    name.endsWith('.docx') &&
+    (file.mimetype === DOCX_MIME || file.mimetype === 'application/octet-stream');
 
-  // Magic bytes validation: PDF files must start with %PDF-
-  let isPdfMagic = false;
-  if (file.buffer && file.buffer.length >= 5) {
-    isPdfMagic = file.buffer.subarray(0, 5).equals(PDF_MAGIC);
-  }
-
-  if (isPdfExt && isPdfMime && isPdfMagic) {
+  // Magic-bytes validation runs on req.file.buffer inside papers.controller.ts (validateUploadedFile),
+  // because Multer does not populate file.buffer until after fileFilter returns true.
+  if (isPdf || isDocx) {
     cb(null, true);
   } else {
-    cb(new Error('Invalid file format. Only PDF (.pdf) research papers are accepted per conference guidelines.'));
+    cb(new Error('Invalid file format. Only PDF (.pdf) or DOCX (.docx) research papers are accepted.'));
   }
 };
 

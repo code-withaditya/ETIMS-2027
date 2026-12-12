@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { pool } from '../db/databasePg';
 import { MailService, sendMail, MailTemplateType } from '../services/mail.service';
 import { AuthService } from '../services/auth.service';
+import { fetchGmailInboxHeaders } from '../services/imap.service';
 
 export const EmailController = {
   // 1. Broadcast Email to Delegates & Volunteers
@@ -351,6 +352,57 @@ export const EmailController = {
       });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message || 'Failed to fetch email logs.' });
+    }
+  },
+
+  async getImapInbox(_req: Request, res: Response): Promise<void> {
+    try {
+      const imapRes = await fetchGmailInboxHeaders(25);
+      if (!imapRes.configured) {
+        res.json({
+          success: true,
+          configured: false,
+          account: imapRes.account,
+          messages: [],
+          message: imapRes.error,
+        });
+        return;
+      }
+      if (imapRes.error) {
+        res.status(502).json({
+          success: false,
+          configured: true,
+          account: imapRes.account,
+          messages: [],
+          message: imapRes.error,
+        });
+        return;
+      }
+
+      const [participantsRes, volunteersRes] = await Promise.all([
+        pool.query('SELECT LOWER(email) AS email FROM delegate_profiles'),
+        pool.query('SELECT LOWER(email) AS email FROM volunteers'),
+      ]);
+      const participantEmails = new Set(participantsRes.rows.map((r: any) => r.email));
+      const volunteerEmails = new Set(volunteersRes.rows.map((r: any) => r.email));
+
+      const enriched = imapRes.messages.map((m) => ({
+        ...m,
+        category: volunteerEmails.has(m.fromEmail)
+          ? 'volunteer'
+          : participantEmails.has(m.fromEmail)
+            ? 'participant'
+            : 'other',
+      }));
+
+      res.json({
+        success: true,
+        configured: true,
+        account: imapRes.account,
+        messages: enriched,
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to read IMAP inbox.' });
     }
   }
 };

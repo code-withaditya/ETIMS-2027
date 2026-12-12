@@ -11,6 +11,7 @@ router.post('/broadcast', requireAuth, requireStaff, EmailController.broadcastEm
 router.get('/broadcasts', requireAuth, requireStaff, EmailController.getBroadcastHistory);
 
 router.get('/inquiries', requireAuth, requireStaff, EmailController.getInbox);
+router.get('/imap-inbox', requireAuth, requireStaff, EmailController.getImapInbox);
 router.post('/inquiries', EmailController.createInquiry); // Public endpoint for contact form / delegate inquiries
 router.post('/inquiries/:id/reply', requireAuth, requireStaff, EmailController.replyInquiry);
 router.patch('/inquiries/:id/status', requireAuth, requireStaff, EmailController.updateInquiryStatus);

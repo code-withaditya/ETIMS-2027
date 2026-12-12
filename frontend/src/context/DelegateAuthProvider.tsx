@@ -1,9 +1,25 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { DelegateAccount, DelegateProfile } from '@/types';
 import { DelegateService, DelegateSession } from '@/services/delegate.service';
 import { api } from '@/services/apiClient';
+
+function isJwtLocallyExpired(token?: string | null): boolean {
+  if (!token) return true;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64));
+    if (typeof payload?.exp === 'number' && payload.exp * 1000 <= Date.now()) {
+      return true;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
 
 interface ApiUser {
   id: string;
@@ -46,40 +62,65 @@ export const DelegateAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [account, setAccount] = useState<DelegateAccount | null>(null);
   const [profile, setProfile] = useState<DelegateProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const refreshInFlightRef = useRef<Promise<void> | null>(null);
 
   const refreshProfile = useCallback(async () => {
+    if (refreshInFlightRef.current) {
+      return refreshInFlightRef.current;
+    }
+
     const currentSession = DelegateService.getSession();
-    if (!currentSession || !currentSession.token) {
+    const fallbackToken = typeof window !== 'undefined' ? localStorage.getItem('etims.jwt_token') : null;
+    const activeToken = currentSession?.token || fallbackToken;
+
+    if (!activeToken || isJwtLocallyExpired(activeToken)) {
+      DelegateService.clearSession();
       setSession(null);
       setAccount(null);
       setProfile(null);
       return;
     }
 
-    setSession(currentSession);
-
-    try {
-      const res = await api.get<{ success: boolean; user: ApiUser; profile: DelegateProfile | null }>('/auth/me');
-      if (res.success && res.user) {
-        const updatedSession = DelegateService.saveSession({
-          ...currentSession,
-          delegateId: res.user.id,
-          email: res.user.email,
-          mobile: res.user.mobile || currentSession.mobile,
-          name: res.profile?.fullName || res.user.name || currentSession.name,
-        });
-        setSession(updatedSession);
-        setAccount(mapUserToAccount(res.user, !!res.profile));
-        setProfile(res.profile || null);
-      }
-    } catch (err: any) {
-      if (err?.status === 401 || err?.status === 404) {
-        DelegateService.clearSession();
-        setSession(null);
-        setAccount(null);
-        setProfile(null);
-      }
+    if (currentSession) {
+      setSession(currentSession);
     }
+
+    const run = (async () => {
+      try {
+        const res = await api.get<{ success: boolean; user: ApiUser; profile: DelegateProfile | null }>('/auth/me');
+        if (res.success && res.user) {
+          const updatedSession = DelegateService.saveSession({
+            ...(currentSession || {
+              delegateId: res.user.id,
+              email: res.user.email,
+              mobile: res.user.mobile || '',
+              loginTime: Date.now(),
+              expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
+            }),
+            delegateId: res.user.id,
+            email: res.user.email,
+            mobile: res.user.mobile || currentSession?.mobile || '',
+            name: res.profile?.fullName || res.user.name || currentSession?.name,
+            token: activeToken,
+          });
+          setSession(updatedSession);
+          setAccount(mapUserToAccount(res.user, !!res.profile));
+          setProfile(res.profile || null);
+        }
+      } catch (err: any) {
+        if (err?.status === 401 || err?.status === 404) {
+          DelegateService.clearSession();
+          setSession(null);
+          setAccount(null);
+          setProfile(null);
+        }
+      } finally {
+        refreshInFlightRef.current = null;
+      }
+    })();
+
+    refreshInFlightRef.current = run;
+    return run;
   }, []);
 
   useEffect(() => {

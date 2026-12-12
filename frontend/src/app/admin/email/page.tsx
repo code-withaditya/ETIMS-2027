@@ -1102,7 +1102,7 @@ export default function SuperAdminEmailCenterPage() {
                       textTransform: 'capitalize'
                     }}
                   >
-                    {f}
+                    {f === 'all' ? 'All' : f === 'delegate' ? 'Participant mail' : f === 'volunteer' ? 'Volunteer mail' : f}
                   </button>
                 ))}
               </div>
@@ -1111,7 +1111,7 @@ export default function SuperAdminEmailCenterPage() {
             {/* List */}
             {filteredInquiries.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--muted)', fontSize: '0.85rem' }}>
-                No delegate or volunteer inquiries/messages found.
+                No participant or volunteer inquiries/messages found.
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', maxHeight: '650px', overflowY: 'auto' }}>
@@ -1411,19 +1411,6 @@ export default function SuperAdminEmailCenterPage() {
               </span>
             </div>
           </div>
-
-          {emailLogCounts.failed > 0 && logStatusFilter !== 'SENT' && (
-            <div style={{ backgroundColor: 'var(--red-50)', border: '1px solid #FECACA', color: 'var(--red-600)', borderRadius: 'var(--radius-md)', padding: '0.85rem 1rem', marginBottom: '1.25rem', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <span>⚠ {emailLogCounts.failed} email delivery failure(s) recorded. Check SMTP environment credentials or recipient addresses below.</span>
-              <button
-                type="button"
-                onClick={() => setLogStatusFilter('FAILED')}
-                style={{ backgroundColor: 'var(--red-600)', color: '#FFFFFF', border: 'none', borderRadius: 'var(--radius-sm)', padding: '0.35rem 0.75rem', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
-              >
-                Show Failures Only
-              </button>
-            </div>
-          )}
 
           {/* Filters */}
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '1.25rem' }}>

@@ -8,6 +8,7 @@ import { api } from '@/services/apiClient';
 import { VolunteerService } from '@/services/volunteer.service';
 import { Award, CheckCircle2, Lock, Unlock, Upload, QrCode, FileText, ShieldCheck, Users } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { getCertificateVerifyUrl } from '@/utils/siteUrl';
 
 export default function AdminCertificatesPage() {
   return (
@@ -517,18 +518,7 @@ function AdminCertificatesContent() {
 
                 <div style={{ backgroundColor: '#FFFFFF', padding: '0.35rem', borderRadius: '6px', border: '1px solid #CBD5E1', textAlign: 'center' }}>
                   <QRCodeSVG
-                    value={JSON.stringify({
-                      registry: 'ETIMS 2027 Official Certificate Registry',
-                      organisation: 'ETIMS 2027 organised by NSIT Bihta',
-                      certificateId: `CERT-ETIMS27-${currentConfig.code.slice(0,3).toUpperCase()}-SAMPLE`,
-                      category: currentConfig.code,
-                      recipientName: recipient.name,
-                      institution: recipient.institution,
-                      registrationId: recipient.refId,
-                      issueDate: '24 July 2027',
-                      venue: 'NSIT Bihta, Patna',
-                      verifyUrl: `/verify-certificate?id=CERT-ETIMS27-${currentConfig.code.slice(0,3).toUpperCase()}-SAMPLE`
-                    })}
+                    value={getCertificateVerifyUrl(`CERT-ETIMS27-${currentConfig.code.slice(0,3).toUpperCase()}-SAMPLE`)}
                     size={76}
                     level="H"
                   />

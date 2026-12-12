@@ -22,12 +22,12 @@ export default function DelegateCallForPapersPage() {
           </div>
 
           <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
-            <div className="badge-pill">Delegate Research Portal</div>
+            <div className="badge-pill">Participant Research Portal</div>
             <h1 style={{ color: 'var(--navy-900)', fontSize: 'clamp(1.75rem, 3.5vw, 2.25rem)' }}>
               Call for Papers & Track Submission
             </h1>
             <p style={{ color: 'var(--muted)', fontSize: '0.9375rem' }}>
-              Select your domain and submit your research directly from your delegate session.
+              Select your domain and submit your research directly from your participant session.
             </p>
           </div>
 

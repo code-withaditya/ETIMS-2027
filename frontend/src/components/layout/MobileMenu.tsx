@@ -175,7 +175,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
                 style={{ padding: '0.625rem', fontSize: '0.875rem' }}
               >
                 <LogIn size={15} />
-                Delegate Login
+                Participant Login
               </Link>
               <Link
                 href="/participant/signup"
@@ -184,7 +184,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
                 style={{ padding: '0.625rem', fontSize: '0.875rem' }}
               >
                 <UserPlus size={15} />
-                Register as Delegate
+                Register as Participant
               </Link>
             </div>
           )}

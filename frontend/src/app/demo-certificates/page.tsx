@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Printer, Eye } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { getCertificateVerifyUrl } from '@/utils/siteUrl';
 
 export default function DemoCertificatesPage() {
   const [activeTab, setActiveTab] = useState<'Best Paper' | 'Best Student Paper' | 'Best Poster' | 'Participant' | 'Volunteer Certificate'>('Best Paper');
@@ -231,18 +232,7 @@ export default function DemoCertificatesPage() {
 
                 <div style={{ textAlign: 'center', backgroundColor: '#FFFFFF', padding: '0.5rem', borderRadius: '8px', border: '1px solid #CBD5E1', boxShadow: 'var(--shadow-sm)' }}>
                   <QRCodeSVG
-                    value={JSON.stringify({
-                      registry: 'ETIMS 2027 Official Certificate Registry',
-                      organisation: 'ETIMS 2027 organised by NSIT Bihta',
-                      certificateId: `CERT-ETIMS27-DEMO-${currentCert.refId}`,
-                      category: currentCert.code,
-                      recipientName: currentCert.recipient,
-                      institution: currentCert.institution,
-                      referenceId: currentCert.refId,
-                      issueDate: '24 July 2027',
-                      venue: 'NSIT Bihta, Patna',
-                      verifyUrl: `/verify-certificate?id=CERT-ETIMS27-DEMO-${currentCert.refId}`
-                    })}
+                    value={getCertificateVerifyUrl(`CERT-ETIMS27-DEMO-${currentCert.refId}`)}
                     size={84}
                     level="H"
                   />

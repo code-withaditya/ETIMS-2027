@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { put } from '@vercel/blob/client';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DelegateGate } from '@/components/delegate/DelegateGate';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
@@ -52,6 +53,8 @@ function PaperSubmissionWizard() {
   // File
   const [selectedFile, setSelectedFile] = useState<{ name: string; size: number } | null>(null);
   const [selectedFileObj, setSelectedFileObj] = useState<File | null>(null);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [copiedPaperId, setCopiedPaperId] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [submittedPaper, setSubmittedPaper] = useState<PaperSubmission | null>(null);
@@ -82,22 +85,35 @@ function PaperSubmissionWizard() {
     setCoAuthors(updated);
   };
 
+  const validateAndSetFile = (file?: File | null) => {
+    if (!file) return false;
+    const lower = file.name.toLowerCase();
+    const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf');
+    const isDocx =
+      file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+      lower.endsWith('.docx');
+    if (!isPdf && !isDocx) {
+      setErrors((prev) => ({ ...prev, file: 'Invalid file format. Please upload a PDF (.pdf) or DOCX (.docx) manuscript.' }));
+      return false;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setErrors((prev) => ({ ...prev, file: `File size (${(file.size / (1024 * 1024)).toFixed(2)} MB) exceeds the 10 MB limit.` }));
+      return false;
+    }
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next.file;
+      return next;
+    });
+    setSelectedFile({ name: file.name, size: file.size });
+    setSelectedFileObj(file);
+    return true;
+  };
+
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-      if (!isPdf) {
-        alert('Invalid file format. Only PDF (.pdf) research papers are accepted.');
-        e.target.value = '';
-        return;
-      }
-      if (file.size > 10 * 1024 * 1024) {
-        alert('File exceeds 10 MB limit. Please upload a smaller PDF document.');
-        e.target.value = '';
-        return;
-      }
-      setSelectedFile({ name: file.name, size: file.size });
-      setSelectedFileObj(file);
+    if (!validateAndSetFile(file)) {
+      e.target.value = '';
     }
   };
 
@@ -136,25 +152,87 @@ function PaperSubmissionWizard() {
   const handleSubmitPaper = async () => {
     const keywords = keywordsInput.split(',').map(k => k.trim()).filter(Boolean);
     setIsSubmitting(true);
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next.submit;
+      return next;
+    });
 
     try {
       let backendPaperId: string | undefined;
-      try {
-        const formData = new FormData();
-        formData.append('trackId', selectedTrack);
-        formData.append('title', title.trim());
-        formData.append('abstract', abstractText.trim());
-        formData.append('keywords', keywords.join(', '));
-        formData.append('coAuthors', JSON.stringify(coAuthors));
-        if (selectedFileObj) {
+      if (selectedFileObj) {
+        const lower = selectedFileObj.name.toLowerCase();
+        const resolvedMime =
+          selectedFileObj.type ||
+          (lower.endsWith('.docx')
+            ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            : 'application/pdf');
+
+        // 1. Try direct browser -> private Vercel Blob upload (supports full 10 MB on Vercel)
+        let directBlob: { url: string; pathname: string } | null = null;
+        try {
+          const tokenRes = await api.post<{
+            success: boolean;
+            clientToken: string;
+            pathname: string;
+            contentType: string;
+          }>('/papers/upload-token', {
+            filename: selectedFileObj.name,
+            contentType: resolvedMime,
+            size: selectedFileObj.size,
+          });
+
+          if (tokenRes?.clientToken && tokenRes?.pathname) {
+            const uploadedBlob = await put(tokenRes.pathname, selectedFileObj, {
+              access: 'private',
+              token: tokenRes.clientToken,
+              contentType: tokenRes.contentType || resolvedMime,
+            });
+            directBlob = {
+              url: uploadedBlob.url,
+              pathname: uploadedBlob.pathname || tokenRes.pathname,
+            };
+          }
+        } catch (tokenErr: any) {
+          // If file > 4 MB and direct cloud upload failed, surface error cleanly rather than hitting 4.5 MB limit
+          if (selectedFileObj.size > 4 * 1024 * 1024) {
+            throw tokenErr;
+          }
+        }
+
+        if (directBlob) {
+          const res = await api.post<{ success: boolean; paper?: { id?: string } }>('/papers', {
+            trackId: selectedTrack,
+            title: title.trim(),
+            abstract: abstractText.trim(),
+            keywords: keywords.join(', '),
+            coAuthors,
+            fileName: selectedFileObj.name,
+            fileSize: selectedFileObj.size,
+            blobUrl: directBlob.url,
+            blobPathname: directBlob.pathname,
+          });
+          if (res?.paper?.id) backendPaperId = res.paper.id;
+        } else {
+          const formData = new FormData();
+          formData.append('trackId', selectedTrack);
+          formData.append('title', title.trim());
+          formData.append('abstract', abstractText.trim());
+          formData.append('keywords', keywords.join(', '));
+          formData.append('coAuthors', JSON.stringify(coAuthors));
           formData.append('manuscript', selectedFileObj);
+          const res = await api.post<{ success: boolean; paper?: { id?: string } }>('/papers', formData);
+          if (res?.paper?.id) backendPaperId = res.paper.id;
         }
-        const res = await api.post<{ success: boolean; paper?: { id?: string } }>('/papers', formData);
-        if (res?.paper?.id) {
-          backendPaperId = res.paper.id;
-        }
-      } catch (err) {
-        console.error('[Paper Submission API Error]:', err);
+      } else {
+        const res = await api.post<{ success: boolean; paper?: { id?: string } }>('/papers', {
+          trackId: selectedTrack,
+          title: title.trim(),
+          abstract: abstractText.trim(),
+          keywords: keywords.join(', '),
+          coAuthors,
+        });
+        if (res?.paper?.id) backendPaperId = res.paper.id;
       }
 
       const paper = PaperService.submitPaper({
@@ -179,6 +257,11 @@ function PaperSubmissionWizard() {
       const finalPaper = backendPaperId ? { ...paper, id: backendPaperId } : paper;
       setSubmittedPaper(finalPaper);
       setStep(4);
+    } catch (err: any) {
+      setErrors((prev) => ({
+        ...prev,
+        submit: err?.message || 'Paper upload failed. Please verify your file and try again.',
+      }));
     } finally {
       setIsSubmitting(false);
     }
@@ -187,7 +270,17 @@ function PaperSubmissionWizard() {
   return (
     <div style={{ padding: '3.5rem 1rem 5rem 1rem', backgroundColor: 'var(--bg)' }}>
       <div className="container-custom" style={{ maxWidth: '860px' }}>
-        
+        <div style={{ marginBottom: '1.25rem' }}>
+          <Link
+            href="/participant"
+            className="btn-secondary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.45rem 0.9rem', fontSize: '0.8125rem', textDecoration: 'none' }}
+          >
+            <ArrowLeft size={15} />
+            <span>Return to Dashboard</span>
+          </Link>
+        </div>
+
         {/* Header Block */}
         <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
           <div className="badge-pill">Manuscript Submission</div>
@@ -328,7 +421,17 @@ function PaperSubmissionWizard() {
                   style={{ height: 'auto', lineHeight: 1.6 }}
                 />
 
-                <div style={{ marginTop: '0.35rem', fontSize: '0.75rem', color: wordCountResult.isValid ? 'var(--green-600)' : 'var(--muted)' }}>
+                <div style={{ marginTop: '0.45rem', height: '6px', borderRadius: '999px', backgroundColor: 'var(--surface-alt)', overflow: 'hidden', border: '1px solid var(--border)' }}>
+                  <div
+                    style={{
+                      width: `${Math.min(100, Math.round((wordCountResult.count / 300) * 100))}%`,
+                      height: '100%',
+                      backgroundColor: wordCountResult.isValid ? '#16A34A' : wordCountResult.count > 300 ? '#DC2626' : '#D97706',
+                      transition: 'width 0.2s ease',
+                    }}
+                  />
+                </div>
+                <div style={{ marginTop: '0.35rem', fontSize: '0.75rem', color: wordCountResult.isValid ? 'var(--green-600)' : wordCountResult.count > 300 ? 'var(--red-600)' : 'var(--muted)', fontWeight: wordCountResult.isValid ? 600 : 400 }}>
                   {wordCountResult.message}
                 </div>
               </div>
@@ -532,24 +635,36 @@ function PaperSubmissionWizard() {
               {/* Dashed File Dropzone */}
               <div>
                 <label className="form-label">
-                  Manuscript Research Paper (PDF Only, max 10 MB) <span style={{ color: 'var(--red-600)' }}>*</span>
+                  Manuscript Research Paper (PDF or DOCX, max 10 MB) <span style={{ color: 'var(--red-600)' }}>*</span>
                 </label>
 
                 <div
                   style={{
-                    border: '2px dashed var(--border-strong)',
+                    border: `2px dashed ${isDraggingFile ? 'var(--burgundy)' : errors.file ? 'var(--red-600)' : selectedFile ? 'var(--green-600)' : 'var(--border-strong)'}`,
                     borderRadius: 'var(--radius-lg)',
                     padding: '2.5rem 1.5rem',
                     textAlign: 'center',
-                    backgroundColor: selectedFile ? 'var(--blue-50)' : 'var(--surface-alt)',
-                    cursor: 'pointer'
+                    backgroundColor: isDraggingFile ? 'rgba(190, 24, 93, 0.08)' : selectedFile ? 'var(--blue-50)' : 'var(--surface-alt)',
+                    cursor: 'pointer',
+                    transition: 'border-color 0.2s ease, background-color 0.2s ease'
                   }}
                   onClick={() => document.getElementById('file-upload-input')?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDraggingFile(true);
+                  }}
+                  onDragLeave={() => setIsDraggingFile(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDraggingFile(false);
+                    const file = e.dataTransfer.files?.[0];
+                    validateAndSetFile(file);
+                  }}
                 >
                   <input
                     id="file-upload-input"
                     type="file"
-                    accept=".pdf,application/pdf"
+                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                     onChange={handleFileUpload}
                     style={{ display: 'none' }}
                   />
@@ -564,16 +679,16 @@ function PaperSubmissionWizard() {
                         {selectedFile.name}
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: '0.2rem' }}>
-                        {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • PDF Verified & Ready
+                        {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • File Verified &amp; Ready
                       </div>
                     </div>
                   ) : (
                     <div>
                       <div style={{ fontWeight: 700, color: 'var(--navy-900)', fontSize: '0.9375rem' }}>
-                        Click to select or drag and drop PDF research paper
+                        Click to select or drag and drop PDF or DOCX research paper
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: '0.2rem' }}>
-                        Strictly PDF format (.pdf only). Maximum file size 10 MB.
+                        PDF (.pdf) or DOCX (.docx) format accepted. Maximum file size 10 MB.
                       </div>
                     </div>
                   )}
@@ -649,6 +764,12 @@ function PaperSubmissionWizard() {
               </div>
             </div>
 
+            {errors.submit && (
+              <div style={{ backgroundColor: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.85rem', fontWeight: 600 }}>
+                {errors.submit}
+              </div>
+            )}
+
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <button
                 type="button"
@@ -717,7 +838,7 @@ function PaperSubmissionWizard() {
               </Link>
 
               <Link
-                href="/delegate"
+                href="/participant"
                 className="btn-primary"
                 style={{ padding: '0.75rem 2rem' }}
               >

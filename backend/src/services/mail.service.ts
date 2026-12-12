@@ -115,7 +115,7 @@ function formatReviewStatusLabel(status?: string): string {
 }
 
 function buildMailPayload(type: MailTemplateType, data: MailTemplateData): { subject: string; text: string; html: string } {
-  const name = data.name || 'Delegate';
+  const name = data.name || 'Participant';
   const portalUrl = getFrontendBaseUrl();
 
   switch (type) {
@@ -171,7 +171,7 @@ function buildMailPayload(type: MailTemplateType, data: MailTemplateData): { sub
       const delegateId = data.delegateId || 'N/A';
       const email = data.email || data.to;
       const mobile = data.mobile || 'N/A';
-      const category = data.category || 'Delegate';
+      const category = data.category || 'Participant';
       const institution = data.institution || 'Not specified yet';
       return {
         subject: `ETIMS 2027: Registration Successful – Participant ID ${delegateId}`,
@@ -210,18 +210,18 @@ function buildMailPayload(type: MailTemplateType, data: MailTemplateData): { sub
       const note = data.note || '';
       const passUrl = `${portalUrl}/participant/fees`;
       return {
-        subject: `ETIMS 2027: Payment Approved & Delegate Pass Issued (${passId})`,
-        text: `Dear ${name},\n\nGreat news! Your ETIMS 2027 registration payment has been verified and approved by the Finance & Registration Team.\n\nPayment & Pass Summary:\n- Delegate / Pass ID: ${passId}\n- Receipt Number: ${receiptNumber}\n- Transaction / UTR Reference: ${txnId}\n- Amount Paid: INR ${amount}\n- Payment Mode: ${paymentMethod}\n- Approved Date: ${paymentDate}\n- Pass Status: ISSUED & UNLOCKED${note ? `\n- Committee Remark: ${note}` : ''}\n\nNext Steps:\n1. Log in to your Participant Portal and open Fee & QR Pass (${passUrl}) to view or print your verified QR Delegate Pass.\n2. Carry a digital or printed copy of your QR Pass along with your institution/photo ID for conference check-in on 23–24 July 2027 at NSIT Bihta, Patna.\n3. Ensure your presentation/camera-ready paper milestones are completed if you are a presenting author.\n\nWarm regards,\nETIMS 2027 Finance & Registration Team\nNSIT Bihta, Patna`,
+        subject: `ETIMS 2027: Payment Approved & Participant Pass Issued (${passId})`,
+        text: `Dear ${name},\n\nGreat news! Your ETIMS 2027 registration payment has been verified and approved by the Finance & Registration Team.\n\nPayment & Pass Summary:\n- Participant / Pass ID: ${passId}\n- Receipt Number: ${receiptNumber}\n- Transaction / UTR Reference: ${txnId}\n- Amount Paid: INR ${amount}\n- Payment Mode: ${paymentMethod}\n- Approved Date: ${paymentDate}\n- Pass Status: ISSUED & UNLOCKED${note ? `\n- Committee Remark: ${note}` : ''}\n\nNext Steps:\n1. Log in to your Participant Portal and open Fee & QR Pass (${passUrl}) to view or print your verified QR Participant Pass.\n2. Carry a digital or printed copy of your QR Pass along with your institution/photo ID for conference check-in on 23–24 July 2027 at NSIT Bihta, Patna.\n3. Ensure your presentation/camera-ready paper milestones are completed if you are a presenting author.\n\nWarm regards,\nETIMS 2027 Finance & Registration Team\nNSIT Bihta, Patna`,
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 22px; border: 1px solid #e2e8f0; border-radius: 10px; background: #ffffff;">
-            <h2 style="color: #065f46; margin-top: 0;">Payment Approved &amp; Delegate Pass Issued</h2>
+            <h2 style="color: #065f46; margin-top: 0;">Payment Approved &amp; Participant Pass Issued</h2>
             <p>Dear <strong>${escapeHtml(name)}</strong>,</p>
-            <p>Your registration payment for <strong>ETIMS 2027 (NSIT Bihta, Patna)</strong> has been verified and approved. Your official QR Delegate Pass is now unlocked!</p>
+            <p>Your registration payment for <strong>ETIMS 2027 (NSIT Bihta, Patna)</strong> has been verified and approved. Your official QR Participant Pass is now unlocked!</p>
 
             <div style="background-color: #f0fdf4; padding: 15px; border-radius: 8px; margin: 16px 0; border: 1px solid #bbf7d0;">
               <h4 style="margin: 0 0 10px 0; color: #065f46;">Pass &amp; Payment Details</h4>
               <ul style="margin: 0; padding-left: 20px; font-size: 14px; color: #166534; line-height: 1.7;">
-                <li><strong>Delegate / Pass ID:</strong> ${escapeHtml(passId)}</li>
+                <li><strong>Participant / Pass ID:</strong> ${escapeHtml(passId)}</li>
                 <li><strong>Receipt Number:</strong> ${escapeHtml(receiptNumber)}</li>
                 <li><strong>Transaction / UTR ID:</strong> ${escapeHtml(txnId)}</li>
                 <li><strong>Amount Paid:</strong> ₹${escapeHtml(amount)}</li>
@@ -235,9 +235,9 @@ function buildMailPayload(type: MailTemplateType, data: MailTemplateData): { sub
             <div style="background-color: #f8fafc; padding: 14px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 16px;">
               <h4 style="margin: 0 0 8px 0; color: #7A1F3D;">Next Steps for Conference Attendance</h4>
               <ol style="margin: 0; padding-left: 20px; font-size: 13.5px; color: #334155; line-height: 1.65;">
-                <li>Open your <a href="${escapeHtml(passUrl)}">Fee &amp; QR Pass Portal</a> to download or print your QR Delegate Pass and payment receipt.</li>
+                <li>Open your <a href="${escapeHtml(passUrl)}">Fee &amp; QR Pass Portal</a> to download or print your QR Participant Pass and payment receipt.</li>
                 <li>Bring your QR Pass (digital or printed) and institutional ID card to the registration desk at <strong>NSIT Bihta, Patna</strong> on <strong>23–24 July 2027</strong>.</li>
-                <li>Track presentation schedules and notices on your Delegate Dashboard.</li>
+                <li>Track presentation schedules and notices on your Participant Dashboard.</li>
               </ol>
             </div>
 
@@ -326,7 +326,7 @@ function buildMailPayload(type: MailTemplateType, data: MailTemplateData): { sub
 
             <p style="font-size: 14px; color: #334155;">
               ${isAccepted
-                ? 'Congratulations! Please prepare your camera-ready manuscript and ensure your delegate registration fee is completed.'
+                ? 'Congratulations! Please prepare your camera-ready manuscript and ensure your participant registration fee is completed.'
                 : 'Please log in to your Participant Portal to check details and follow committee instructions.'}
               <br/><a href="${escapeHtml(statusUrl)}">${escapeHtml(statusUrl)}</a>
             </p>

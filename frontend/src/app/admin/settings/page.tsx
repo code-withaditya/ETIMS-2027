@@ -251,10 +251,10 @@ export default function AdminSettingsPage() {
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
             <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              Delegate Registration Gateway Controls
+              Participant Registration Gateway Controls
             </h3>
             <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-              Globally open or stop new delegate registrations and set seating/capacity limits
+              Globally open or stop new participant registrations and set seating/capacity limits
             </span>
           </div>
         </div>

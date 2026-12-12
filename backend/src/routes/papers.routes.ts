@@ -9,6 +9,7 @@ const router = Router();
 router.get('/public/:id', PapersController.getPublicStatus);
 
 // Delegate routes
+router.post('/upload-token', requireAuth, PapersController.createUploadToken);
 router.post('/', requireAuth, uploadManuscript.single('manuscript'), PapersController.submitPaper);
 router.get('/my', requireAuth, PapersController.getMyPapers);
 router.get('/:id', requireAuth, PapersController.getPaper);

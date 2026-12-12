@@ -93,11 +93,12 @@ function DelegateStatusTimelineContent() {
         
         <div style={{ marginBottom: '2rem' }}>
           <Link
-            href="/delegate"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--blue-600)', fontWeight: 600, fontSize: '0.875rem', textDecoration: 'none' }}
+            href="/participant"
+            className="btn-secondary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.45rem 0.9rem', fontSize: '0.8125rem', textDecoration: 'none' }}
           >
-            <ArrowLeft size={16} />
-            <span>Back to Dashboard</span>
+            <ArrowLeft size={15} />
+            <span>Return to Dashboard</span>
           </Link>
         </div>
 
@@ -300,7 +301,7 @@ function DelegateStatusTimelineContent() {
               <div style={{ flex: 1, backgroundColor: 'var(--surface-alt)', padding: '1.25rem', borderRadius: 'var(--radius-md)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.35rem' }}>
                   <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
-                    4. Delegate Registration & Fee Checkout
+                    4. Participant Registration & Fee Checkout
                   </h3>
                   <span className={isPaymentPaid ? "badge-pill badge-green" : "badge-pill badge-amber"} style={{ margin: 0, fontSize: '0.7rem' }}>
                     {isPaymentPaid ? 'Paid' : 'Payment Pending'}
@@ -311,7 +312,7 @@ function DelegateStatusTimelineContent() {
                   <div style={{ fontSize: '0.8125rem', color: 'var(--text)' }}>
                     <div>Paid Amount: <strong>₹{userReg?.amountInr}</strong> via PhonePe ({userReg?.paymentMethod})</div>
                     <div style={{ color: 'var(--green-700)', fontWeight: 600, marginTop: '0.25rem' }}>
-                      QR Delegate Pass issued. Ready for physical check-in.
+                      QR Participant Pass issued. Ready for physical check-in.
                     </div>
                   </div>
                 ) : (
@@ -319,7 +320,7 @@ function DelegateStatusTimelineContent() {
                     <p style={{ fontSize: '0.8125rem', color: 'var(--muted)', margin: 0 }}>
                       Complete early-bird checkout before 20 June 2027 to generate your official pass.
                     </p>
-                    <Link href="/delegate/fees" className="btn-primary" style={{ padding: '0.4rem 1rem', fontSize: '0.75rem' }}>
+                    <Link href="/participant/fees" className="btn-primary" style={{ padding: '0.4rem 1rem', fontSize: '0.75rem' }}>
                       <span>Pay Fee Now</span>
                       <ArrowRight size={13} />
                     </Link>

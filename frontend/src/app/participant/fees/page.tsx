@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import QRCode from 'qrcode';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { downloadBlobSafely } from '@/utils/downloadBlob';
+import { generateAndDownloadPassPdf } from '@/utils/passPdf';
 import { DelegateGate } from '@/components/delegate/DelegateGate';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 import { PaymentService } from '@/services/payment.service';
@@ -39,24 +40,25 @@ function DelegateFeesContent() {
   });
 
   const [downloadingReceipt, setDownloadingReceipt] = useState(false);
+  const [downloadingPass, setDownloadingPass] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [passDownloadError, setPassDownloadError] = useState<string | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const receiptLockRef = useRef(false);
+  const passLockRef = useRef(false);
 
   const handleDownloadReceipt = async () => {
-    if (!activeReg) return;
+    if (!activeReg || receiptLockRef.current) return;
+    receiptLockRef.current = true;
     setDownloadingReceipt(true);
     setDownloadError(null);
     try {
       const res = await api.getBlob(`/payments/receipt/${activeReg.id}`);
+      if (!res || res.byteLength === 0) {
+        throw new Error('Generated PDF was empty. Please try again.');
+      }
       const blob = new Blob([res], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${activeReg.receiptNumber || 'ETIMS2027-Receipt'}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
+      downloadBlobSafely(blob, `${activeReg.receiptNumber || 'ETIMS2027-Receipt'}.pdf`);
     } catch (err: any) {
       if (err?.status === 401) {
         setDownloadError('Please log in again.');
@@ -70,7 +72,35 @@ function DelegateFeesContent() {
         setDownloadError(err?.message || 'Failed to download receipt PDF.');
       }
     } finally {
+      receiptLockRef.current = false;
       setDownloadingReceipt(false);
+    }
+  };
+
+  const handleDownloadPass = async () => {
+    if (!activeReg || passLockRef.current) return;
+    passLockRef.current = true;
+    setDownloadingPass(true);
+    setPassDownloadError(null);
+    try {
+      await generateAndDownloadPassPdf({
+        registrationId: activeReg.id,
+        participantName: profile?.fullName || activeReg.delegateName || session?.name || 'Participant',
+        participantCode: profile?.participantCode || activeReg.id,
+        email: activeReg.delegateEmail || session?.email,
+        mobile: activeReg.delegateMobile || session?.mobile,
+        categoryLabel: activeReg.categoryLabel,
+        institution: profile?.institution || activeReg.institution || 'NSIT Bihta',
+        receiptNumber: activeReg.receiptNumber,
+        paidAt: activeReg.paidAt,
+        amountInr: activeReg.amountInr,
+        passTheme,
+      });
+    } catch (err: any) {
+      setPassDownloadError(err?.message || 'Failed to generate Pass PDF.');
+    } finally {
+      passLockRef.current = false;
+      setDownloadingPass(false);
     }
   };
 
@@ -79,21 +109,19 @@ function DelegateFeesContent() {
   };
 
   useEffect(() => {
-    const handleStorage = () => {
+    const syncTheme = () => {
       const stored = localStorage.getItem('etims_pass_theme') as any;
-      if (stored) setPassTheme(stored);
+      if (stored) {
+        setPassTheme((prev) => (prev === stored ? prev : stored));
+      }
     };
-    window.addEventListener('storage', handleStorage);
-    // Also poll/check on mount & focus
-    const interval = setInterval(() => {
-      const stored = localStorage.getItem('etims_pass_theme') as any;
-      if (stored && stored !== passTheme) setPassTheme(stored);
-    }, 500);
+    window.addEventListener('storage', syncTheme);
+    window.addEventListener('focus', syncTheme);
     return () => {
-      window.removeEventListener('storage', handleStorage);
-      clearInterval(interval);
+      window.removeEventListener('storage', syncTheme);
+      window.removeEventListener('focus', syncTheme);
     };
-  }, [passTheme]);
+  }, []);
   const [bankDetails, setBankDetails] = useState({
     name: 'State Bank of India (NSIT Bihta Conference A/C)',
     acc: '39820100012345',
@@ -119,8 +147,10 @@ function DelegateFeesContent() {
     submitRef.current = false;
   };
 
-  // QR Code canvas reference
-  const qrCanvasRef = useRef<HTMLCanvasElement>(null);
+  const qrPassPayload = useMemo(() => {
+    if (activeReg?.paymentStatus !== 'VERIFIED' || !activeReg?.id) return '';
+    return createQrPassPayload(activeReg.id, passTheme, 'v1');
+  }, [activeReg?.paymentStatus, activeReg?.id, passTheme]);
 
   useEffect(() => {
     const bName = localStorage.getItem('etims_bank_name');
@@ -138,54 +168,57 @@ function DelegateFeesContent() {
     }
     if (bQr) setQrCodeUrl(bQr);
 
-    CmsService.fetchPublicSettings()
-      .then(({ settings }) => {
-        const b = settings?.bank_upi_settings;
-        if (b) {
-          setBankDetails({
-            name: b.bankName || 'State Bank of India (NSIT Bihta Conference A/C)',
-            acc: b.bankAccNo || '39820100012345',
-            ifsc: b.bankIfsc || 'SBIN0015123',
-            upi: b.upiId || 'nsit.etims2027@sbi',
-          });
-          if (b.qrCodeUrl) setQrCodeUrl(b.qrCodeUrl);
-        }
-      })
-      .catch(() => {});
-
-    CmsService.fetchFees().catch(() => {});
+    const fetches: Promise<any>[] = [
+      CmsService.fetchPublicSettings()
+        .then(({ settings }) => {
+          const b = settings?.bank_upi_settings;
+          if (b) {
+            setBankDetails({
+              name: b.bankName || 'State Bank of India (NSIT Bihta Conference A/C)',
+              acc: b.bankAccNo || '39820100012345',
+              ifsc: b.bankIfsc || 'SBIN0015123',
+              upi: b.upiId || 'nsit.etims2027@sbi',
+            });
+            if (b.qrCodeUrl) setQrCodeUrl(b.qrCodeUrl);
+          }
+        }),
+      CmsService.fetchFees(),
+    ];
 
     if (session?.delegateId) {
-      api
-        .get<{ success: boolean; registration: any }>('/payments/my')
-        .then((res) => {
-          const r = res?.registration;
-          if (r) {
-            setActiveReg({
-              id: r.id,
-              delegateId: r.delegate_id,
-              delegateName: profile?.fullName || session.email,
-              delegateEmail: session.email,
-              delegateMobile: session.mobile || '',
-              delegateType: profile?.delegateType || 'student',
-              institution: profile?.institution || 'NSIT Bihta',
-              categoryCode: r.category_code,
-              categoryLabel: r.category_name,
-              slab: r.is_early_bird ? 'early' : 'regular',
-              amountInr: Number(r.amount_paid) || Number(r.base_fee) || 0,
-              paymentStatus: r.payment_status,
-              paymentMethod: r.payment_mode || 'bank_transfer',
-              transactionId: r.bank_ref_no || r.phonepe_txn_id,
-              receiptNumber: r.receipt_number,
-              qrPayload: r.qr_payload,
-              paidAt: r.paid_at,
-              isCheckedIn: Boolean(r.is_checked_in),
-              createdAt: r.created_at,
-            } as any);
-          }
-        })
-        .catch(() => {});
+      fetches.push(
+        api
+          .get<{ success: boolean; registration: any }>('/payments/my')
+          .then((res) => {
+            const r = res?.registration;
+            if (r) {
+              setActiveReg({
+                id: r.id,
+                delegateId: r.delegate_id,
+                delegateName: profile?.fullName || session.email,
+                delegateEmail: session.email,
+                delegateMobile: session.mobile || '',
+                delegateType: profile?.delegateType || 'student',
+                institution: profile?.institution || 'NSIT Bihta',
+                categoryCode: r.category_code,
+                categoryLabel: r.category_name,
+                slab: r.is_early_bird ? 'early' : 'regular',
+                amountInr: Number(r.amount_paid) || Number(r.base_fee) || 0,
+                paymentStatus: r.payment_status,
+                paymentMethod: r.payment_mode || 'bank_transfer',
+                transactionId: r.bank_ref_no || r.phonepe_txn_id,
+                receiptNumber: r.receipt_number,
+                qrPayload: r.qr_payload,
+                paidAt: r.paid_at,
+                isCheckedIn: Boolean(r.is_checked_in),
+                createdAt: r.created_at,
+              } as any);
+            }
+          })
+      );
     }
+
+    Promise.allSettled(fetches);
   }, [session?.delegateId]);
 
   // Determine applicable fee category
@@ -198,20 +231,7 @@ function DelegateFeesContent() {
   const feeItem = getFeeDetailsByCategoryCode(feeResolution.categoryCode);
   const feeCalc = calculateFee(feeItem);
 
-  // Render QR code when pass is verified with theme matching pass view
-  useEffect(() => {
-    if (activeReg?.paymentStatus === 'VERIFIED' && qrCanvasRef.current) {
-      const payload = createQrPassPayload(activeReg.id, passTheme, 'v1');
-      QRCode.toCanvas(qrCanvasRef.current, payload, {
-        width: 180,
-        margin: 2,
-        color: {
-          dark: passTheme === 'navy' ? '#0B1F3A' : passTheme === 'crest' ? '#1E293B' : '#0F172A',
-          light: '#FFFFFF'
-        }
-      });
-    }
-  }, [activeReg, passTheme]);
+  // QR pass renders directly via memoized QRCodeSVG for instant display without canvas redraw lag
 
   const handleStartPayment = () => {
     resetIdempotencyKey();
@@ -266,7 +286,17 @@ function DelegateFeesContent() {
   return (
     <div style={{ padding: '3.5rem 1rem 5rem 1rem', backgroundColor: 'var(--bg)' }}>
       <div className="container-custom" style={{ maxWidth: '820px' }}>
-        
+        <div style={{ marginBottom: '1.25rem' }}>
+          <Link
+            href="/participant"
+            className="btn-secondary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.45rem 0.9rem', fontSize: '0.8125rem', textDecoration: 'none' }}
+          >
+            <ArrowRight size={15} style={{ transform: 'rotate(180deg)' }} />
+            <span>Return to Dashboard</span>
+          </Link>
+        </div>
+
         {/* Header Block */}
         <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
           <div className="badge-pill">Direct Bank Transfer & QR Pass</div>
@@ -288,7 +318,7 @@ function DelegateFeesContent() {
                 <CheckCircle2 size={28} style={{ color: 'var(--green-600)' }} />
                 <div>
                   <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--green-800)', margin: 0 }}>
-                    Payment Verified & Delegate Pass Issued
+                    Payment Verified & Participant Pass Issued
                   </h3>
                   <span style={{ fontSize: '0.8125rem', color: 'var(--green-700)' }}>
                     Receipt: {activeReg.receiptNumber} • Verified on {activeReg.paidAt ? new Date(activeReg.paidAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) + ' IST' : 'N/A'}
@@ -296,16 +326,34 @@ function DelegateFeesContent() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handlePrint}
-                className="btn-secondary"
-                style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem' }}
-              >
-                <Printer size={15} />
-                <span>Print Pass & Receipt</span>
-              </button>
+              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={handleDownloadPass}
+                  disabled={downloadingPass}
+                  className="btn-primary"
+                  style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem', cursor: downloadingPass ? 'not-allowed' : 'pointer', opacity: downloadingPass ? 0.75 : 1 }}
+                >
+                  <Download size={15} />
+                  <span>{downloadingPass ? 'Preparing...' : 'Download Pass (PDF)'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="btn-secondary"
+                  style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem' }}
+                >
+                  <Printer size={15} />
+                  <span>Print Pass & Receipt</span>
+                </button>
+              </div>
             </div>
+            {passDownloadError && (
+              <div style={{ fontSize: '0.8125rem', color: 'var(--red-600)', marginBottom: '1rem', fontWeight: 600 }}>
+                {passDownloadError}
+              </div>
+            )}
 
             {/* Official QR Delegate Pass Card */}
             <div
@@ -350,7 +398,7 @@ function DelegateFeesContent() {
                   </div>
                   <div>
                     <div style={{ fontSize: '1.15rem', fontWeight: 900, letterSpacing: '0.04em', fontFamily: 'var(--font-heading)', color: '#FFFFFF' }}>
-                      ETIMS 2027 — VERIFIED DELEGATE PASS
+                      ETIMS 2027 — VERIFIED PARTICIPANT PASS
                     </div>
                     <div style={{ fontSize: '0.78rem', opacity: 0.9, fontWeight: 500, color: '#FCE7F0' }}>
                       1st National Conference on Emerging Technologies, Innovation and Multidisciplinary Studies
@@ -382,7 +430,17 @@ function DelegateFeesContent() {
                       borderRadius: '12px',
                       boxShadow: '0 4px 12px rgba(180, 83, 9, 0.15)'
                     }}>
-                      <canvas ref={qrCanvasRef} style={{ display: 'block', margin: '0 auto', minWidth: '180px', minHeight: '180px' }} />
+                    {qrPassPayload && (
+                      <QRCodeSVG
+                        value={qrPassPayload}
+                        size={180}
+                        level="H"
+                        includeMargin={true}
+                        fgColor={passTheme === 'navy' ? '#0B1F3A' : passTheme === 'crest' ? '#1E293B' : '#0F172A'}
+                        bgColor="#FFFFFF"
+                        style={{ display: 'block', margin: '0 auto' }}
+                      />
+                    )}
                     </div>
                     <div style={{ fontSize: '0.75rem', color: '#6B5B62', marginTop: '0.75rem', fontFamily: 'var(--font-mono)', fontWeight: 700, letterSpacing: '0.05em' }}>
                       PASS CODE: {activeReg.id}
@@ -519,7 +577,7 @@ function DelegateFeesContent() {
                     style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem', backgroundColor: 'var(--green-700)', borderColor: 'var(--green-700)', cursor: downloadingReceipt ? 'not-allowed' : 'pointer', opacity: downloadingReceipt ? 0.7 : 1 }}
                   >
                     <Download size={15} />
-                    <span>{downloadingReceipt ? 'Downloading...' : 'Download Receipt (PDF)'}</span>
+                    <span>{downloadingReceipt ? 'Preparing...' : 'Download Receipt (PDF)'}</span>
                   </button>
 
                   <button
@@ -563,7 +621,7 @@ function DelegateFeesContent() {
             </div>
 
             <div style={{ textAlign: 'center' }}>
-              <Link href="/delegate" className="btn-secondary">
+              <Link href="/participant" className="btn-secondary">
                 <span>Return to Dashboard</span>
               </Link>
             </div>
@@ -587,9 +645,9 @@ function DelegateFeesContent() {
               <div><strong>Status:</strong> Pending Approval</div>
             </div>
             <p style={{ fontSize: '0.8125rem', color: 'var(--muted)', marginBottom: '1.5rem' }}>
-              Once approved, your official Delegate Pass and QR code will be generated and unlocked here automatically.
+              Once approved, your official Participant Pass and QR code will be generated and unlocked here automatically.
             </p>
-            <Link href="/delegate" className="btn-primary" style={{ display: 'inline-block', textDecoration: 'none' }}>
+            <Link href="/participant" className="btn-primary" style={{ display: 'inline-block', textDecoration: 'none' }}>
               Return to Dashboard
             </Link>
           </div>

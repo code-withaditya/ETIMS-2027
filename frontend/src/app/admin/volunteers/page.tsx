@@ -2,13 +2,28 @@
 
 import React, { useState, useEffect } from 'react';
 import { VolunteerService, VolunteerApplication } from '@/services/volunteer.service';
+import { api } from '@/services/apiClient';
 import { Users, CheckCircle2, Mail, Send, ExternalLink } from 'lucide-react';
 
 export default function AdminVolunteersPage() {
   const [volunteers, setVolunteers] = useState<VolunteerApplication[]>([]);
   const [selectedVol, setSelectedVol] = useState<VolunteerApplication | null>(null);
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
-  const [editPassword, setEditPassword] = useState('');
+  const [resettingVolId, setResettingVolId] = useState<string | null>(null);
+
+  const handleResetVolunteerPassword = async (vol: VolunteerApplication) => {
+    if (!confirm(`Generate a new random password and email it to ${vol.email}?`)) return;
+    setResettingVolId(vol.id);
+    setSuccessMsg(null);
+    try {
+      const res = await api.post<{ success: boolean; message: string }>(`/volunteers/${vol.id}/reset-password`, {});
+      setSuccessMsg(res.message || `Password reset email sent to ${vol.email}.`);
+    } catch (err: any) {
+      setSuccessMsg(err?.message || 'Failed to reset volunteer password.');
+    } finally {
+      setResettingVolId(null);
+    }
+  };
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [emailPreviewModal, setEmailPreviewModal] = useState<{ vol: VolunteerApplication; pass: string } | null>(null);
 
@@ -64,7 +79,6 @@ export default function AdminVolunteersPage() {
   const handleOpenModal = (v: VolunteerApplication) => {
     setSelectedVol(v);
     setEditPermissions(v.assignedPermissions || ['Registration & Helpdesk', 'Check-In & Badge Desk']);
-    setEditPassword(v.password);
   };
 
   const handleTogglePerm = (perm: string) => {
@@ -79,7 +93,7 @@ export default function AdminVolunteersPage() {
     e.preventDefault();
     if (!selectedVol) return;
 
-    const finalPass = editPassword.trim() || selectedVol.password;
+    const finalPass = '';
     try {
       const approvedObj = await VolunteerService.approveRemote(selectedVol.id, editPermissions, finalPass);
       const updatedList = await VolunteerService.fetchAll().catch(() => VolunteerService.getAll());
@@ -340,7 +354,7 @@ export default function AdminVolunteersPage() {
               <thead>
                 <tr style={{ borderBottom: '2px solid var(--border)', textAlign: 'left', color: 'var(--muted)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                   <th style={{ padding: '0.75rem' }}>Student Name & ID</th>
-                  <th style={{ padding: '0.75rem' }}>Login Email ID & Password</th>
+                  <th style={{ padding: '0.75rem' }}>Login Email ID &amp; Security</th>
                   <th style={{ padding: '0.75rem' }}>Permissions Assigned</th>
                   <th style={{ padding: '0.75rem', textAlign: 'right' }}>Manage</th>
                 </tr>
@@ -354,7 +368,18 @@ export default function AdminVolunteersPage() {
                     </td>
                     <td style={{ padding: '0.75rem', fontSize: '0.8rem' }}>
                       <div><strong style={{ fontFamily: 'var(--font-mono)' }}>{v.email}</strong></div>
-                      <div style={{ color: 'var(--muted)' }}>Pass: <code style={{ backgroundColor: 'var(--surface-alt)', padding: '0.1rem 0.3rem', borderRadius: '4px' }}>{v.password}</code></div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.25rem', flexWrap: 'wrap' }}>
+                        <span style={{ color: 'var(--muted)', fontSize: '0.72rem' }}>Password hashed (hidden)</span>
+                        <button
+                          type="button"
+                          disabled={resettingVolId === v.id}
+                          onClick={() => handleResetVolunteerPassword(v)}
+                          className="btn-secondary"
+                          style={{ padding: '0.15rem 0.55rem', fontSize: '0.7rem', fontWeight: 700 }}
+                        >
+                          {resettingVolId === v.id ? 'Sending...' : 'Reset password'}
+                        </button>
+                      </div>
                     </td>
                     <td style={{ padding: '0.75rem', fontSize: '0.775rem', color: 'var(--muted)' }}>
                       {v.assignedPermissions.join(', ')}
@@ -395,21 +420,8 @@ export default function AdminVolunteersPage() {
                 <div style={{ fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--navy-900)' }}>{selectedVol.email}</div>
               </div>
 
-              <div>
-                <label className="form-label" htmlFor="vol-login-pass">
-                  Login Password (Generated from Name + Roll No, editable):
-                </label>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <input
-                    id="vol-login-pass"
-                    type="text"
-                    required
-                    value={editPassword}
-                    onChange={e => setEditPassword(e.target.value)}
-                    className="form-control-custom"
-                    style={{ fontFamily: 'var(--font-mono)' }}
-                  />
-                </div>
+              <div style={{ fontSize: '0.825rem', color: 'var(--muted)', backgroundColor: 'var(--surface-alt)', padding: '0.85rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
+                Passwords are stored strictly as <strong>bcrypt hashes</strong> and cannot be viewed in plain text. After approving, click <strong>Reset password</strong> in the volunteer row to generate and email a new password.
               </div>
 
               <div>
@@ -470,7 +482,7 @@ export default function AdminVolunteersPage() {
               Dear {emailPreviewModal.vol.fullName},<br /><br />
               Your application to join the ETIMS 2027 Student Corps at Netaji Subhas Institute of Technology (NSIT), Bihta, Patna has been approved!<br /><br />
               <strong>Login ID (Email):</strong> {emailPreviewModal.vol.email}<br />
-              <strong>Assigned Password:</strong> {emailPreviewModal.pass}<br />
+              <strong>Password:</strong> Sent securely via Reset Password (never shown in plain text)<br />
               <strong>Assigned Duties:</strong> {emailPreviewModal.vol.assignedPermissions.join(', ')}<br /><br />
               Sign in at the admin portal login page:<br />
               <a href="/admin/login/" target="_blank" rel="noreferrer" style={{ color: 'var(--info-blue)', wordBreak: 'break-all' }}>
