@@ -156,16 +156,18 @@ export async function initDatabase(): Promise<void> {
               raw_payload TEXT NOT NULL
             );
 
-            CREATE TABLE IF NOT EXISTS announcements (
-              id TEXT PRIMARY KEY,
-              title TEXT NOT NULL,
-              content TEXT NOT NULL,
-              category TEXT NOT NULL,
-              date TEXT NOT NULL,
-              is_ticker INTEGER DEFAULT 0,
-              is_emergency INTEGER DEFAULT 0,
-              created_at TEXT NOT NULL
-            );
+             CREATE TABLE IF NOT EXISTS announcements (
+               id TEXT PRIMARY KEY,
+               title TEXT NOT NULL,
+               content TEXT NOT NULL,
+               category TEXT NOT NULL,
+               date TEXT NOT NULL,
+               is_ticker INTEGER DEFAULT 0,
+               is_emergency INTEGER DEFAULT 0,
+               show_on_home BOOLEAN NOT NULL DEFAULT false,
+               created_at TEXT NOT NULL
+             );
+             ALTER TABLE announcements ADD COLUMN IF NOT EXISTS show_on_home BOOLEAN NOT NULL DEFAULT false;
 
             CREATE TABLE IF NOT EXISTS milestones (
               id TEXT PRIMARY KEY,
