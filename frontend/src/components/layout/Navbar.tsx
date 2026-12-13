@@ -411,49 +411,52 @@ export const Navbar: React.FC = () => {
               </div>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Link
-                  href="/participant/login"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.4rem 0.95rem',
-                    borderRadius: '999px',
-                    fontFamily: 'var(--font-sans)',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    color: '#92400E',
-                    backgroundColor: '#FEF3C7',
-                    border: '1px solid #F59E0B',
-                    textDecoration: 'none',
-                    boxShadow: '0 2px 6px rgba(245, 158, 11, 0.25)',
-                  }}
-                >
-                  <LogIn size={13} />
-                  <span>Login</span>
-                </Link>
+            <Link
+              href="/participant/login"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.4rem 0.65rem',
+                borderRadius: '999px',
+                fontFamily: 'var(--font-sans)',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                color: '#92400E',
+                backgroundColor: '#FEF3C7',
+                border: '1px solid #F59E0B',
+                textDecoration: 'none',
+                boxShadow: '0 2px 6px rgba(245, 158, 11, 0.25)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <LogIn size={13} />
+              <span>Login</span>
+            </Link>
 
-                <Link
-                  href="/participant/signup"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.4rem 1.05rem',
-                    borderRadius: '999px',
-                    fontFamily: 'var(--font-sans)',
-                    fontSize: '0.8rem',
-                    fontWeight: 800,
-                    color: '#FFFFFF',
-                    background: 'linear-gradient(135deg, #BE185D 0%, #7A1F3D 100%)',
-                    border: '1px solid rgba(255,255,255,0.2)',
-                    textDecoration: 'none',
-                    boxShadow: '0 4px 14px rgba(190, 24, 93, 0.35)',
-                  }}
-                >
-                  <UserPlus size={13} />
-                  <span>Register ↗</span>
-                </Link>
+            <Link
+              href="/participant/signup"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.4rem 0.75rem',
+                borderRadius: '999px',
+                fontFamily: 'var(--font-sans)',
+                fontSize: '0.75rem',
+                fontWeight: 800,
+                color: '#FFFFFF',
+                background: 'linear-gradient(135deg, #BE185D 0%, #7A1F3D 100%)',
+                border: '1px solid rgba(255,255,255,0.2)',
+                textDecoration: 'none',
+                boxShadow: '0 4px 14px rgba(190, 24, 93, 0.35)',
+                whiteSpace: 'nowrap',
+              }}
+              className="d-none d-md-inline-flex"
+            >
+              <UserPlus size={13} />
+              <span>Register ↗</span>
+            </Link>
               </div>
             )}
 

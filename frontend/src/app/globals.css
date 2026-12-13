@@ -775,11 +775,11 @@ p, span, li, a {
   animation: floatSlow 7s ease-in-out infinite;
 }
 
-@media (max-width: 767px) {
+/* @media (max-width: 767px) {
   body {
     padding-bottom: 68px;
   }
-}
+} */
 
 @media (prefers-reduced-motion: reduce) {
   html {

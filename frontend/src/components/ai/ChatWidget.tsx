@@ -164,7 +164,7 @@ export const ChatWidget: React.FC = () => {
   if (!aiEnabled) return null;
 
   return (
-    <div style={{ position: 'fixed', bottom: '20px', right: '20px', zIndex: 9999, pointerEvents: 'auto' }}>
+    <div style={{ position: 'fixed', bottom: '16px', right: '16px', zIndex: 999, pointerEvents: 'auto' }} className="chat-widget">
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button
           type="button"
