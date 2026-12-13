@@ -17,6 +17,10 @@ export const pool = new Pool({
   connectionTimeoutMillis: Number(process.env.DB_CONNECT_TIMEOUT_MS) || 10000,
 });
 
+pool.on('connect', (client) => {
+  client.query('SET search_path TO public').catch(() => {});
+});
+
 let initPromise: Promise<void> | null = null;
 
 export async function initDatabase(): Promise<void> {
@@ -27,6 +31,7 @@ export async function initDatabase(): Promise<void> {
     try {
       console.log('[DB] Starting transactional database migration and schema setup...');
       await client.query('BEGIN');
+      await client.query('CREATE SCHEMA IF NOT EXISTS public; SET search_path TO public;');
 
       const steps = [
         {
