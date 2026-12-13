@@ -356,12 +356,44 @@ export class AuthController {
    * Request Email OTP (Persisted in PostgreSQL otps table)
    */
   static async requestOtp(req: Request, res: Response) {
-    const { identifier, name } = req.body;
+    const { identifier, name, mobile } = req.body;
     if (!identifier || !identifier.includes('@')) {
       return res.status(400).json({ success: false, message: 'Valid email address is required for OTP verification.' });
     }
 
     const cleanEmail = identifier.trim().toLowerCase();
+    const cleanMobile = typeof mobile === 'string' ? mobile.replace(/\D/g, '').slice(-10) : '';
+
+    // Check if an account already exists with this email or mobile before sending OTP
+    try {
+      const existing = cleanMobile
+        ? await db.query(
+            'SELECT email, mobile FROM delegates WHERE LOWER(email) = $1 OR mobile = $2 LIMIT 1',
+            [cleanEmail, cleanMobile]
+          )
+        : await db.query(
+            'SELECT email, mobile FROM delegates WHERE LOWER(email) = $1 LIMIT 1',
+            [cleanEmail]
+          );
+
+      if (existing.rows.length > 0) {
+        const row = existing.rows[0];
+        const emailMatch = (row.email || '').toLowerCase() === cleanEmail;
+        const mobileMatch = cleanMobile && (row.mobile || '') === cleanMobile;
+        const conflictType = emailMatch && mobileMatch ? 'both' : mobileMatch ? 'mobile' : 'email';
+        return res.status(409).json({
+          success: false,
+          accountExists: true,
+          conflictType,
+          message:
+            conflictType === 'mobile'
+              ? 'This mobile number is already registered with another account.'
+              : `An account already exists with ${cleanEmail}. Please log in instead.`,
+        });
+      }
+    } catch (checkErr) {
+      console.error('[Request OTP Duplicate Check Error]', checkErr);
+    }
 
     // Rate limit OTP requests max 5 per hour per email and IP
     const otpIp = req.ip || '127.0.0.1';

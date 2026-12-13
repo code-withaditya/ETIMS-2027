@@ -12,6 +12,7 @@ export default function AdminDelegatesPage() {
   const [filterType, setFilterType] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [selectedProfile, setSelectedProfile] = useState<DelegateProfile | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     setProfiles(DelegateService.getAllProfiles());
@@ -22,7 +23,9 @@ export default function AdminDelegatesPage() {
           setProfiles(res.delegates);
         }
       })
-      .catch(() => {});
+      .catch((err: any) => {
+        setLoadError(err?.message || 'Failed to load participant profiles from database.');
+      });
   }, []);
 
   const filtered = profiles.filter(p => {

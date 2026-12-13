@@ -94,18 +94,27 @@ export default function DelegateSignupPage() {
 
     setIsSubmitting(true);
     try {
-      const data = await api.post<{ success: boolean; message?: string }>('/auth/send-otp', {
+      const data = await api.post<{ success: boolean; message?: string; accountExists?: boolean; conflictType?: 'email' | 'mobile' | 'both' }>('/auth/send-otp', {
         identifier: cleanEmail,
-        name: 'Delegate',
+        mobile: cleanMobile,
+        name: 'Participant',
       });
       if (!data.success) {
+        if (data.accountExists) {
+          setAccountConflict(data.conflictType || 'email');
+          return;
+        }
         setErrorMsg(data.message || 'Failed to send verification email OTP.');
         return;
       }
       setIsOtpSent(true);
       startTimer(30);
     } catch (e: any) {
-      setErrorMsg(e.message || 'Unable to connect to conference backend server.');
+      if (e?.status === 409 || /already exists|already registered/i.test(e?.message || '')) {
+        setAccountConflict(/mobile/i.test(e?.message || '') ? 'mobile' : 'email');
+      } else {
+        setErrorMsg(e.message || 'Unable to connect to conference backend server.');
+      }
     } finally {
       setIsSubmitting(false);
     }

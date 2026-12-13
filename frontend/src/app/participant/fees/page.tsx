@@ -997,7 +997,10 @@ function DelegateFeesContent() {
                           transactionId: utrNumber.trim(),
                           screenshotUrl,
                         }, {
-                          headers: { 'Idempotency-Key': idempotencyKey },
+                          headers: {
+                            'Idempotency-Key': idempotencyKey,
+                            ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+                          },
                         })
                         .catch((err) => {
                           resetIdempotencyKey();
