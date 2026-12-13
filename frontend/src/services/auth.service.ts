@@ -81,11 +81,25 @@ export const AuthService = {
   // Session helpers
   getSession(): AdminSession | null {
     const session = StorageService.get<AdminSession | null>(STORE_KEYS.ADMIN_SESSION, null);
-    if (!session) return null;
-    if (Date.now() > session.expiresAt) {
-      StorageService.remove(STORE_KEYS.ADMIN_SESSION);
+    if (!session) {
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(STORE_KEYS.ADMIN_SESSION);
+        localStorage.removeItem('etims.admin_jwt_token');
+      }
       return null;
     }
+    const ADMIN_INACTIVITY_MS = 15 * 60 * 1000; // 15 minutes inactivity limit
+    if (Date.now() > session.expiresAt || (session.loginTime && Date.now() - session.loginTime > ADMIN_INACTIVITY_MS)) {
+      this.logout('INACTIVITY_TIMEOUT');
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(STORE_KEYS.ADMIN_SESSION);
+        localStorage.removeItem('etims.admin_jwt_token');
+      }
+      return null;
+    }
+    // Refresh activity timestamp on session retrieval
+    session.expiresAt = Date.now() + ADMIN_INACTIVITY_MS;
+    StorageService.set(STORE_KEYS.ADMIN_SESSION, session);
     return session;
   },
 

@@ -63,8 +63,10 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       };
 
       if (typeof window !== 'undefined') {
-        localStorage.setItem('etims.admin_jwt_token', backendRes.token);
+        sessionStorage.setItem('etims.admin_jwt_token', backendRes.token);
         StorageService.set(STORE_KEYS.ADMIN_SESSION, backendSession);
+        localStorage.removeItem('etims.admin_jwt_token');
+        localStorage.removeItem(STORE_KEYS.ADMIN_SESSION);
       }
       setSession(backendSession);
       return { success: true };
@@ -76,12 +78,17 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const logout = () => {
     AuthService.logout();
     if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('etims.admin_jwt_token');
       localStorage.removeItem('etims.admin_jwt_token');
       localStorage.removeItem(STORE_KEYS.ADMIN_SESSION);
+      sessionStorage.removeItem(STORE_KEYS.ADMIN_SESSION);
       // Clear all participant sessions and tokens when admin signs out or signs in
+      sessionStorage.removeItem('etims.jwt_token');
       localStorage.removeItem('etims.jwt_token');
+      sessionStorage.removeItem(STORE_KEYS.DELEGATE_SESSION);
       localStorage.removeItem(STORE_KEYS.DELEGATE_SESSION);
       localStorage.removeItem('etims2027_current_volunteer');
+      sessionStorage.removeItem('etims2027_current_volunteer');
       window.dispatchEvent(new StorageEvent('storage', { key: 'etims_auth_signout', newValue: String(Date.now()) }));
     }
     setSession(null);

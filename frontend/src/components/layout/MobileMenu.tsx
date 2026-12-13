@@ -49,7 +49,8 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose }) => {
   ];
 
   const participateLinks = [
-    { href: '/submission', label: 'Submission' },
+    { href: '/participant/submit-paper', label: 'Submit Paper' },
+    { href: '/participant/register', label: 'Register' },
     { href: '/notices', label: 'Notices' },
   ];
 

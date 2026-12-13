@@ -20,7 +20,9 @@ export const DelegateService = {
   saveSession(session: DelegateSession): DelegateSession {
     StorageService.set(STORE_KEYS.DELEGATE_SESSION, session);
     if (typeof window !== 'undefined' && session.token) {
-      localStorage.setItem('etims.jwt_token', session.token);
+      sessionStorage.setItem('etims.jwt_token', session.token);
+      localStorage.removeItem('etims.jwt_token');
+      localStorage.removeItem(STORE_KEYS.DELEGATE_SESSION);
     }
     return session;
   },
@@ -33,25 +35,37 @@ export const DelegateService = {
       name,
       token,
       loginTime: Date.now(),
-      expiresAt: Date.now() + SESSION_DURATION_MS,
+      expiresAt: Date.now() + 30 * 60 * 1000, // 30 min inactivity timeout
     };
     return this.saveSession(session);
   },
 
   getSession(): DelegateSession | null {
     const session = StorageService.get<DelegateSession | null>(STORE_KEYS.DELEGATE_SESSION, null);
-    if (!session) return null;
-    if (Date.now() > session.expiresAt) {
+    if (!session) {
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(STORE_KEYS.DELEGATE_SESSION);
+        localStorage.removeItem('etims.jwt_token');
+      }
+      return null;
+    }
+    const INACTIVITY_LIMIT_MS = 30 * 60 * 1000; // 30 minutes
+    if (Date.now() > session.expiresAt || (session.loginTime && Date.now() - session.loginTime > INACTIVITY_LIMIT_MS)) {
       this.clearSession();
       return null;
     }
+    // Refresh activity timestamp on session retrieval
+    session.expiresAt = Date.now() + INACTIVITY_LIMIT_MS;
+    StorageService.set(STORE_KEYS.DELEGATE_SESSION, session);
     return session;
   },
 
   clearSession(): void {
     StorageService.remove(STORE_KEYS.DELEGATE_SESSION);
     if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('etims.jwt_token');
       localStorage.removeItem('etims.jwt_token');
+      localStorage.removeItem(STORE_KEYS.DELEGATE_SESSION);
     }
   },
 

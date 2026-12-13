@@ -278,7 +278,7 @@ export const Navbar: React.FC = () => {
           </div>
 
           {/* Right: Dark toggle, then Login / Register (or profile dropdown when logged in) */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0, whiteSpace: 'nowrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0, whiteSpace: 'nowrap' }}>
             <button
               type="button"
               onClick={toggleDarkMode}
@@ -287,19 +287,19 @@ export const Navbar: React.FC = () => {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '0.3rem',
-                padding: '0.4rem 0.75rem',
+                gap: '0.2rem',
+                padding: '0.35rem 0.5rem',
                 borderRadius: 'var(--radius-pill)',
                 backgroundColor: 'var(--surface-alt)',
                 color: 'var(--burgundy)',
                 border: '1px solid var(--border-strong)',
                 fontFamily: 'var(--font-sans)',
-                fontSize: '0.78rem',
+                fontSize: '0.72rem',
                 fontWeight: 700,
                 cursor: 'pointer',
               }}
             >
-              {darkMode ? <Sun size={14} style={{ color: 'var(--gold-bright)' }} /> : <Moon size={14} style={{ color: 'var(--brand-indigo)' }} />}
+              {darkMode ? <Sun size={13} style={{ color: 'var(--gold-bright)' }} /> : <Moon size={13} style={{ color: 'var(--brand-indigo)' }} />}
               <span className="d-none d-sm-inline">{darkMode ? 'Light' : 'Dark'}</span>
             </button>
 
@@ -314,22 +314,22 @@ export const Navbar: React.FC = () => {
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.4rem 0.85rem',
+                    gap: '0.3rem',
+                    padding: '0.35rem 0.5rem',
                     backgroundColor: 'var(--indigo-soft)',
                     color: 'var(--brand-indigo)',
                     border: '1px solid var(--border-strong)',
                     borderRadius: 'var(--radius-pill)',
                     fontFamily: 'var(--font-sans)',
                     fontWeight: 700,
-                    fontSize: '0.8rem',
+                    fontSize: '0.75rem',
                     cursor: 'pointer',
                   }}
                 >
-                  <User size={15} />
-                  <span style={{ maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName}</span>
+                  <User size={14} />
+                  <span className="d-none d-sm-inline" style={{ maxWidth: '80px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName}</span>
                   <ChevronDown
-                    size={13}
+                    size={11}
                     style={{
                       transform: userDropdownOpen ? 'rotate(180deg)' : 'none',
                       transition: 'transform 0.2s ease',
@@ -465,9 +465,10 @@ export const Navbar: React.FC = () => {
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open Mobile Menu"
               style={{
+                display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '0.45rem',
+                padding: '0.35rem',
                 borderRadius: 'var(--radius-md)',
                 backgroundColor: 'var(--surface-alt)',
                 border: '1px solid var(--border-strong)',
@@ -476,7 +477,7 @@ export const Navbar: React.FC = () => {
               }}
               className="d-flex d-lg-none"
             >
-              <Menu size={20} />
+              <Menu size={18} />
             </button>
           </div>
         </div>
@@ -509,7 +510,6 @@ export const Navbar: React.FC = () => {
       <div aria-hidden="true" style={{ height: '72px', flexShrink: 0 }} />
 
       <MobileMenu isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
-      <BottomActionBar onOpenMenu={() => setMobileMenuOpen(true)} />
     </>
   );
 };
