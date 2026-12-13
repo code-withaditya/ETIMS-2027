@@ -148,6 +148,8 @@ export async function initDatabase(): Promise<void> {
               updated_at TEXT NOT NULL
             );
 
+            ALTER TABLE registrations ADD COLUMN IF NOT EXISTS is_early_bird INTEGER DEFAULT 1;
+
             CREATE TABLE IF NOT EXISTS checkin_logs (
               id TEXT PRIMARY KEY,
               registration_id TEXT NOT NULL REFERENCES registrations(id) ON DELETE CASCADE,
