@@ -150,18 +150,9 @@
     - Fixed receipt download to call the backend API with JWT using `api.getBlob(...)` and proper error mapping, and added print stylesheet (`@media print`) isolating pass/receipt cards with unambiguous IST dates.
     - Removed public /announcements page; redirects to /notices (UI only).
 
-- **STAGE K — Payment Flow, Admin Visibility, Login Speed & End-to-End QA** *(Done)*:
-   - **A. Payment Submit (`/participant/fees`)**:
-     - Diagnosed and fixed payment submission payload limits: added client-side image compression and canvas resizing to <1.5 MB before upload.
-     - Enforced one-click flow: button is disabled immediately upon click with spinner and "Submitting your payment...". Idempotency key and submit lock guard against double-submits.
-     - Added 30-second timeout with clear retry prompt. Upon success, renders state-backed "Payment submitted - under verification" or verified pass/receipt screen.
-   - **B. Admin Visibility**:
-     - Ensured participants list (`/admin/delegates`, labelled Participants) uses LEFT JOIN on `registrations_visible` so all active participant accounts (including unpaid and incomplete profiles) appear correctly with database count matching.
-     - Ensured Registrations page lists pending payments from `registrations_visible` instantly with correct sidebar badge count.
-     - Added `Cache-Control: no-store` headers to admin endpoints and verified zero cached/mock data.
-     - Created `backend/scripts/find_invisible_records.sql` for dry-run inspection of missing/hidden records.
-   - **C. Login and Click Speed**:
-     - Optimized login response times, enforced bcrypt cost 10 for new hashes while verifying old ones, added instant pending state feedback on login and submit buttons across portal.
-     - Ran parallel requests and added loading skeletons to eliminate blank screens.
-   - **D. End-to-End Live QA & Verification**:
-     - Built backend and frontend successfully (`npm run build`), updated `PROGRESS.md`, committed and pushed to `origin main`, confirming Vercel deployments are Ready.
+- **STAGE L — Signup Step 1 Account Conflict Check & Normalization** *(Done)*:
+   - Updated email and mobile normalization in backend (`auth.controller.ts`) and frontend (`validators.ts`).
+   - Extended `/auth/verify-otp` to return `accountStatus` ("new" | "exists") and `conflict` ("email" | "mobile" | "both") checked against non-hidden users (`is_hidden = false`).
+   - Updated Participant Signup Step 1 (`signup/page.tsx`) to show the account conflict card immediately upon OTP verification when an account exists, preventing progression to Step 2.
+   - Added duplicate duplicate dry-run script at `backend/scripts/find_duplicate_participants.sql`.
+   - Verified clean builds (`npm run build`), committed and pushed to `origin main`.

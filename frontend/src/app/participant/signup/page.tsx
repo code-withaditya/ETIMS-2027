@@ -111,6 +111,8 @@ export default function DelegateSignupPage() {
     }
   };
 
+  const [accountConflict, setAccountConflict] = useState<'email' | 'mobile' | 'both' | null>(null);
+
   // Verify OTP against PostgreSQL otps table (without consuming until final account creation)
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,13 +121,25 @@ export default function DelegateSignupPage() {
 
     setIsSubmitting(true);
     try {
-      const data = await api.post<{ success: boolean; message?: string }>('/auth/verify-otp', {
+      const data = await api.post<{
+        success: boolean;
+        message?: string;
+        accountStatus?: 'new' | 'exists';
+        conflict?: null | 'email' | 'mobile' | 'both';
+      }>('/auth/verify-otp', {
         identifier: cleanEmail,
+        mobile: mobile.trim(),
         otp: otpValue.trim(),
         consume: false,
       });
+
       if (data.success) {
-        setStep(2);
+        if (data.accountStatus === 'exists') {
+          setAccountConflict(data.conflict || 'email');
+        } else {
+          setAccountConflict(null);
+          setStep(2);
+        }
         setErrorMsg(null);
       } else {
         setErrorMsg(data.message || 'Invalid or expired OTP.');
@@ -212,7 +226,62 @@ export default function DelegateSignupPage() {
 
         {step === 1 && (
           <div>
-            {!isOtpSent ? (
+            {accountConflict ? (
+              <div style={{ backgroundColor: 'var(--amber-50)', border: '1px solid var(--amber-200)', borderRadius: 'var(--radius-lg)', padding: '1.75rem', textAlign: 'center' }}>
+                <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: '#FEF3C7', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem auto' }}>
+                  <AlertCircle size={24} />
+                </div>
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#92400E', marginBottom: '0.75rem' }}>
+                  Account Already Exists
+                </h3>
+                <p style={{ fontSize: '0.9rem', color: '#78350F', lineHeight: 1.6, marginBottom: '1.5rem' }}>
+                  {accountConflict === 'mobile'
+                    ? 'This mobile number is already registered with another account. Please use a different mobile number, or log in with the email you used earlier.'
+                    : `You already have an account with ${email}.`}
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  {accountConflict !== 'mobile' && (
+                    <>
+                      <Link
+                        href={`/participant/login?email=${encodeURIComponent(email)}`}
+                        className="btn-primary"
+                        style={{ display: 'block', textDecoration: 'none', padding: '0.65rem' }}
+                      >
+                        Log in
+                      </Link>
+                      <Link
+                        href={`/participant/forgot-password?email=${encodeURIComponent(email)}`}
+                        className="btn-secondary"
+                        style={{ display: 'block', textDecoration: 'none', padding: '0.65rem' }}
+                      >
+                        Reset password
+                      </Link>
+                    </>
+                  )}
+                  {accountConflict === 'mobile' && (
+                    <Link
+                      href="/participant/login"
+                      className="btn-primary"
+                      style={{ display: 'block', textDecoration: 'none', padding: '0.65rem' }}
+                    >
+                      Log in
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountConflict(null);
+                      setIsOtpSent(false);
+                      setOtpValue('');
+                    }}
+                    className="btn-secondary"
+                    style={{ padding: '0.65rem', backgroundColor: 'transparent', border: 'none', color: 'var(--burgundy)', textDecoration: 'underline', cursor: 'pointer' }}
+                  >
+                    {accountConflict === 'mobile' ? 'Change mobile number' : 'Use a different email'}
+                  </button>
+                </div>
+              </div>
+            ) : !isOtpSent ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 <div>
                   <label className="form-label" htmlFor="signup-email">

@@ -41,12 +41,16 @@ export function validatePassword(password: string): {
 }
 
 export function cleanIndianMobile(mobile: string): string {
+  if (!mobile) return '';
   const digits = mobile.replace(/\D/g, '');
   if (digits.length === 12 && digits.startsWith('91')) {
     return digits.substring(2);
   }
   if (digits.length === 11 && digits.startsWith('0')) {
     return digits.substring(1);
+  }
+  if (digits.length === 10) {
+    return digits;
   }
   return digits;
 }

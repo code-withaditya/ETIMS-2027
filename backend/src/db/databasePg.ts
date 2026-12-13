@@ -32,7 +32,7 @@ export async function initDatabase(): Promise<void> {
         {
           name: 'Create base tables (users, delegate_profiles, otps, papers, paper_authors, registrations, checkin_logs, announcements, milestones, fee_structures, audit_logs, site_settings, sponsors, volunteers, issued_certificates, rate_limits, blocked_attempts, email_broadcasts, delegate_inquiries, email_logs)',
           sql: `
-            CREATE TABLE IF NOT EXISTS users (
+             CREATE TABLE IF NOT EXISTS users (
               id TEXT PRIMARY KEY,
               email TEXT UNIQUE NOT NULL,
               mobile TEXT UNIQUE,
@@ -40,6 +40,7 @@ export async function initDatabase(): Promise<void> {
               role TEXT NOT NULL,
               name TEXT NOT NULL,
               is_verified INTEGER DEFAULT 0,
+              is_hidden BOOLEAN DEFAULT false,
               totp_secret TEXT,
               totp_temp_secret TEXT,
               totp_enabled INTEGER DEFAULT 0,
@@ -409,6 +410,19 @@ export async function initDatabase(): Promise<void> {
             CREATE INDEX IF NOT EXISTS idx_blocked_attempts_delegate ON blocked_attempts(delegate_id);
             CREATE INDEX IF NOT EXISTS idx_blocked_attempts_type ON blocked_attempts(attempt_type);
             CREATE INDEX IF NOT EXISTS idx_users_email_lower ON users (LOWER(email));
+            DO $$
+            BEGIN
+              BEGIN
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique_active ON users (LOWER(TRIM(email))) WHERE is_hidden = false;
+              EXCEPTION WHEN others THEN
+                RAISE NOTICE 'Skipping idx_users_email_unique_active creation due to duplicate keys: %', SQLERRM;
+              END;
+              BEGIN
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_users_mobile_unique_active ON users (mobile) WHERE mobile IS NOT NULL AND is_hidden = false;
+              EXCEPTION WHEN others THEN
+                RAISE NOTICE 'Skipping idx_users_mobile_unique_active creation due to duplicate keys: %', SQLERRM;
+              END;
+            END $$;
             CREATE INDEX IF NOT EXISTS idx_papers_delegate ON papers(delegate_id);
             CREATE INDEX IF NOT EXISTS idx_papers_track ON papers(track_id);
             CREATE INDEX IF NOT EXISTS idx_papers_status ON papers(status);

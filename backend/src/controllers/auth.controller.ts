@@ -363,20 +363,22 @@ export class AuthController {
 
     const cleanEmail = identifier.trim().toLowerCase();
 
-    // Rate limit OTP requests per IP
+    // Rate limit OTP requests max 5 per hour per email and IP
     const otpIp = req.ip || '127.0.0.1';
-    const otpRl = await checkRateLimit(`otp-request:${otpIp}`, 5, 15 * 60 * 1000);
-    if (!otpRl.allowed) {
+    const [ipRl, emailRl] = await Promise.all([
+      checkRateLimit(`otp-request-ip:${otpIp}`, 5, 60 * 60 * 1000),
+      checkRateLimit(`otp-request-email:${cleanEmail}`, 5, 60 * 60 * 1000),
+    ]);
+    if (!ipRl.allowed || !emailRl.allowed) {
       return res.status(429).json({
         success: false,
-        message: 'Too many OTP requests. Please try again later.',
-        resetAt: otpRl.resetAt,
+        message: 'Too many OTP requests. Please try again later (max 5 per hour).',
       });
     }
 
     try {
       const otp = await issueOtp(cleanEmail);
-      await MailService.sendRegistrationOtp(cleanEmail, name || 'Delegate', otp);
+      await MailService.sendRegistrationOtp(cleanEmail, name || 'Participant', otp);
 
       res.json({
         success: true,
@@ -441,28 +443,61 @@ export class AuthController {
    */
   static async checkOtp(req: Request, res: Response) {
     try {
-      const { identifier, otp, consume } = req.body;
+      const { identifier, otp, consume, mobile } = req.body;
       if (!identifier || !otp) {
         return res.status(400).json({ success: false, message: 'Identifier and OTP code are required.' });
       }
 
-      // Rate limit OTP verification attempts per IP
+      // Rate limit OTP verification attempts and overall signup checks per IP
       const otpvIp = req.ip || '127.0.0.1';
-      const otpvRl = await checkRateLimit(`otp-verify:${otpvIp}`, 10, 15 * 60 * 1000);
-      if (!otpvRl.allowed) {
+      const [otpvRl, signupCheckRl] = await Promise.all([
+        checkRateLimit(`otp-verify:${otpvIp}`, 5, 15 * 60 * 1000),
+        checkRateLimit(`signup-check:${otpvIp}`, 20, 60 * 60 * 1000),
+      ]);
+      if (!otpvRl.allowed || !signupCheckRl.allowed) {
         return res.status(429).json({
           success: false,
-          message: 'Too many OTP verification attempts. Please try again later.',
-          resetAt: otpvRl.resetAt,
+          message: 'Too many verification attempts. Please try again later.',
         });
       }
 
-      const result = await verifyOtp(identifier, otp, consume !== false);
+      const cleanEmail = identifier.trim().toLowerCase();
+      // Normalize mobile: keep digits, drop leading +91, 91 or 0
+      const rawMobile = mobile ? String(mobile).replace(/\D/g, '') : '';
+      let cleanMobile = rawMobile;
+      if (rawMobile.length === 12 && rawMobile.startsWith('91')) cleanMobile = rawMobile.substring(2);
+      else if (rawMobile.length === 11 && rawMobile.startsWith('0')) cleanMobile = rawMobile.substring(1);
+
+      const result = await verifyOtp(cleanEmail, otp, consume !== false);
       if (!result.success) {
         return res.status(400).json(result);
       }
 
-      res.json({ success: true, message: 'OTP verified successfully.' });
+      // Check if account already exists among non-hidden users (is_hidden = false)
+      let accountStatus: 'new' | 'exists' = 'new';
+      let conflict: null | 'email' | 'mobile' | 'both' = null;
+
+      const userQuery = await db.query(
+        `SELECT email, mobile FROM users WHERE (LOWER(email) = $1 OR ($2 != '' AND mobile = $2)) AND (is_hidden = false OR is_hidden IS NULL)`,
+        [cleanEmail, cleanMobile]
+      );
+
+      if (userQuery.rows.length > 0) {
+        accountStatus = 'exists';
+        const found = userQuery.rows[0];
+        const emailMatch = found.email.toLowerCase() === cleanEmail;
+        const mobileMatch = cleanMobile !== '' && found.mobile === cleanMobile;
+        if (emailMatch && mobileMatch) conflict = 'both';
+        else if (emailMatch) conflict = 'email';
+        else conflict = 'mobile';
+      }
+
+      res.json({
+        success: true,
+        message: 'OTP verified successfully.',
+        accountStatus,
+        conflict,
+      });
     } catch (error: any) {
       console.error('[Verify OTP Error]', error);
       res.status(500).json({ success: false, message: 'Failed to verify OTP.' });
@@ -506,7 +541,10 @@ export class AuthController {
       }
 
       const cleanEmail = email.trim().toLowerCase();
-      const cleanMobile = mobile.trim();
+      const rawMobile = mobile ? String(mobile).replace(/\D/g, '') : '';
+      let cleanMobile = rawMobile;
+      if (rawMobile.length === 12 && rawMobile.startsWith('91')) cleanMobile = rawMobile.substring(2);
+      else if (rawMobile.length === 11 && rawMobile.startsWith('0')) cleanMobile = rawMobile.substring(1);
       const displayName = (name && String(name).trim()) || cleanEmail.split('@')[0];
 
       if (otp) {
@@ -517,7 +555,7 @@ export class AuthController {
       }
 
       const existingRes = await db.query(
-        'SELECT id FROM users WHERE LOWER(email) = $1 OR mobile = $2',
+        'SELECT id FROM users WHERE (LOWER(email) = $1 OR ($2 != \'\' AND mobile = $2)) AND (is_hidden = false OR is_hidden IS NULL)',
         [cleanEmail, cleanMobile]
       );
       if (existingRes.rows.length > 0) {
