@@ -368,11 +368,11 @@ export class AuthController {
     try {
       const existing = cleanMobile
         ? await db.query(
-            'SELECT email, mobile FROM delegates WHERE LOWER(email) = $1 OR mobile = $2 LIMIT 1',
+            `SELECT email, mobile FROM users WHERE (LOWER(email) = $1 OR mobile = $2) AND (is_hidden = false OR is_hidden IS NULL) LIMIT 1`,
             [cleanEmail, cleanMobile]
           )
         : await db.query(
-            'SELECT email, mobile FROM delegates WHERE LOWER(email) = $1 LIMIT 1',
+            `SELECT email, mobile FROM users WHERE LOWER(email) = $1 AND (is_hidden = false OR is_hidden IS NULL) LIMIT 1`,
             [cleanEmail]
           );
 

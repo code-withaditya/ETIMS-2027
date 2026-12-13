@@ -190,6 +190,7 @@ export class PaymentsController {
           amount,
           paymentMode || 'UPI_QR',
           txnRef,
+          txnRef,
           screenshotUrlStored,
           idempotencyKey || null,
           utrNormalized,

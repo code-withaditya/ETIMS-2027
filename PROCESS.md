@@ -12,6 +12,31 @@
 
 ## Session Log
 
+### 2026-12-13 — Fix OTP Verification, Payment Parameter Mapping, DB Cold-Start Migrations & Admin Delegates List
+- **Problem Identified:**
+  1. `initDatabase()` in `backend/src/db/databasePg.ts` was never invoked at runtime in `backend/src/app.ts` or `server.ts`, so `ALTER TABLE` schema migrations (`registrations.is_early_bird`, `users.is_hidden`, etc.) did not run on cold start, causing `/api/payments/initiate` (`column "is_early_bird" does not exist`) and `/api/auth/verify-otp` (`Failed to verify OTP.`) to fail in production.
+  2. `PaymentsController.initiatePayment` had a shifted SQL parameter list (`$10..$15` missing `bank_ref_no = txnRef` and missing the 15th parameter `updated_at`) and used `db.query` instead of `client.query` inside the transaction.
+  3. `AuthController.requestOtp` queried `delegates` instead of `users` for duplicate email/mobile detection before sending OTP.
+  4. `DelegatesController.listDelegates` returned snake_case DB columns (`name`, `delegate_type`, `id`) without mapping to the camelCase `DelegateProfile` fields expected by `/admin/delegates`, and `admin/delegates/page.tsx` silently swallowed API errors.
+- **Fix Implemented:**
+  1. Mounted an `/api` middleware in `backend/src/app.ts` calling `await initDatabase()` (cached singleton `initPromise` so it runs once per cold start).
+  2. Added missing `ALTER TABLE users ADD COLUMN IF NOT EXISTS` (`is_hidden`, `is_verified`, `must_change_password`, `login_failed_count`, `locked_until`) and `registrations.is_early_bird` in `backend/src/db/databasePg.ts`.
+  3. Fixed `AuthController.requestOtp` to check `users` (`LOWER(email) = $1 OR mobile = $2`) before issuing OTPs, returning `409` with `accountExists: true` when already registered.
+  4. Fixed `PaymentsController.initiatePayment` parameter alignment (`$1..$15`) and transaction query (`client.query`).
+  5. Mapped `DelegatesController.listDelegates` rows with `mapProfileRow` + payment fields, and surfaced API errors in `frontend/src/app/admin/delegates/page.tsx`.
+- **Files Modified:**
+  - `backend/src/app.ts`
+  - `backend/src/db/databasePg.ts`
+  - `backend/src/controllers/auth.controller.ts`
+  - `backend/src/controllers/payments.controller.ts`
+  - `backend/src/controllers/delegates.controller.ts`
+  - `frontend/src/app/admin/delegates/page.tsx`
+  - `PROCESS.md`
+- **Verification & Test Steps:**
+  1. `cd backend; npm run build` (`npx tsc`) exited with code `0`.
+  2. `cd frontend; npm run build` (`next build`, `81/81` static pages) exited with code `0`.
+  3. Deploy backend + frontend to Vercel, then test `/participant/signup` (duplicate check + OTP verify), `/participant/fees` (UTR + screenshot submit), and `/admin/delegates` + `/admin/registrations` (live PostgreSQL records + payment approval).
+
 ### 2026-12-13 — Fix Payment Proof Submission Stuck State & Admin Dashboard DB Sync
 - **Problem Identified:**
   1. On `/participant/fees/`, clicking **Submit Payment Proof** set `submitRef.current = true` without resetting it in `finally` or catching API errors, and `PaymentService.completeBankTransferPayment` returned `null` when the registration wasn't in `localStorage`, wiping `activeReg` to `undefined` or leaving the button stuck on `"Submitting…"`.

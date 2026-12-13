@@ -199,12 +199,14 @@ export class DelegatesController {
         SELECT u.id, u.email, u.mobile, u.name, u.created_at,
                COALESCE(dp.delegate_type, 'student') as delegate_type,
                COALESCE(dp.institution, 'ETIMS Participant') as institution,
-               dp.department, dp.designation, dp.is_complete, dp.participant_code,
+               dp.full_name, dp.department, dp.designation, dp.city, dp.state, dp.country,
+               dp.fee_category_code, dp.is_complete, dp.participant_code, dp.profile_json,
                r.id as registration_id, r.payment_status, r.amount_paid
         FROM users u
         LEFT JOIN delegate_profiles dp ON u.id = dp.delegate_id
         LEFT JOIN registrations_visible r ON u.id = r.delegate_id
         WHERE UPPER(u.role) = 'DELEGATE'
+          AND (u.is_hidden = false OR u.is_hidden IS NULL)
       `;
 
       const params: any[] = [];
@@ -228,11 +230,22 @@ export class DelegatesController {
       query += ' ORDER BY u.created_at DESC';
 
       const result = await db.query(query, params);
+      const delegates = result.rows.map((row: any) => ({
+        ...mapProfileRow({
+          ...row,
+          delegate_id: row.id,
+          full_name: row.full_name || row.name,
+        }),
+        id: row.id,
+        registrationId: row.registration_id || null,
+        paymentStatus: row.payment_status || 'UNPAID',
+        amountPaid: row.amount_paid ? Number(row.amount_paid) : 0,
+      }));
 
       res.json({
         success: true,
-        count: result.rows.length,
-        delegates: result.rows,
+        count: delegates.length,
+        delegates,
       });
     } catch (error: any) {
       console.error('[List Delegates Error]', error);
