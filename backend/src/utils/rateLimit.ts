@@ -20,26 +20,21 @@ export async function checkRateLimit(
   const resetAt = windowStart + windowMs;
   const id = `rl_${Buffer.from(key).toString('hex')}_${windowStart}`;
 
-  const existing = await pool.query('SELECT count FROM rate_limits WHERE id = $1', [id]);
-  const row = existing.rows[0];
-
-  if (!row) {
-    await pool.query(
+  try {
+    const res = await pool.query(
       `INSERT INTO rate_limits (id, key, window_start, count, updated_at)
-       VALUES ($1, $2, $3, 1, $4)`,
-      [id, key, windowStart, new Date().toISOString()],
+       VALUES ($1, $2, $3, 1, $4)
+       ON CONFLICT (id) DO UPDATE SET count = rate_limits.count + 1, updated_at = EXCLUDED.updated_at
+       RETURNING count`,
+      [id, key, windowStart, new Date().toISOString()]
     );
-    return { allowed: true, remaining: Math.max(0, limit - 1), resetAt };
+    const count = Number(res.rows[0]?.count || 1);
+    const allowed = count <= limit;
+    return { allowed, remaining: Math.max(0, limit - count), resetAt };
+  } catch (err) {
+    console.error('[RateLimit Error - Fail Open]', err);
+    return { allowed: true, remaining: limit, resetAt };
   }
-
-  const count = Number(row.count) + 1;
-  await pool.query(
-    `UPDATE rate_limits SET count = $1, updated_at = $2 WHERE id = $3`,
-    [count, new Date().toISOString(), id],
-  );
-
-  const allowed = count <= limit;
-  return { allowed, remaining: Math.max(0, limit - count), resetAt };
 }
 
 /**

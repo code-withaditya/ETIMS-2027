@@ -21,6 +21,7 @@ export default function AdminLoginPage() {
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lockedRemaining, setLockedRemaining] = useState<number>(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // If already authenticated, redirect to /admin
   useEffect(() => {
@@ -54,44 +55,50 @@ export default function AdminLoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     setErrorMsg(null);
 
-    if (selectedRole === 'VOLUNTEER') {
-      const found = (await VolunteerService.loginRemote(email, password)) || VolunteerService.login(email, password);
-      if (found) {
-        // Clear admin and participant sessions so only one account is active
-        localStorage.removeItem('etims.admin_jwt_token');
-        localStorage.removeItem('etims_admin_session');
+    try {
+      if (selectedRole === 'VOLUNTEER') {
+        const found = (await VolunteerService.loginRemote(email, password)) || VolunteerService.login(email, password);
+        if (found) {
+          // Clear admin and participant sessions so only one account is active
+          localStorage.removeItem('etims.admin_jwt_token');
+          localStorage.removeItem('etims_admin_session');
+          localStorage.removeItem('etims.jwt_token');
+          localStorage.removeItem('etims_delegate_session');
+          localStorage.setItem('etims2027_current_volunteer', JSON.stringify(found));
+          window.dispatchEvent(new StorageEvent('storage', { key: 'etims_auth_signout', newValue: String(Date.now()) }));
+          router.push('/volunteers');
+        } else {
+          setErrorMsg('Invalid Volunteer Email ID or Password, or application is pending Super Admin approval.');
+        }
+        return;
+      }
+
+      if (lockedRemaining > 0) {
+        setErrorMsg(`Portal is locked due to multiple failed attempts. Please wait ${lockedRemaining}s.`);
+        return;
+      }
+
+      const res = await login(email, password, selectedRole as AdminRole);
+      if (res.success) {
+        // Clear participant and volunteer sessions so only admin is active
         localStorage.removeItem('etims.jwt_token');
         localStorage.removeItem('etims_delegate_session');
-        localStorage.setItem('etims2027_current_volunteer', JSON.stringify(found));
+        localStorage.removeItem('etims2027_current_volunteer');
         window.dispatchEvent(new StorageEvent('storage', { key: 'etims_auth_signout', newValue: String(Date.now()) }));
-        router.push('/volunteers');
+        router.push('/admin');
       } else {
-        setErrorMsg('Invalid Volunteer Email ID or Password, or application is pending Super Admin approval.');
+        setErrorMsg(res.error || 'Email or password is incorrect.');
+        const lockRes = AuthService.isAccountLocked();
+        if (lockRes.isLocked) {
+          setLockedRemaining(lockRes.remainingSeconds);
+        }
       }
-      return;
-    }
-
-    if (lockedRemaining > 0) {
-      setErrorMsg(`Portal is locked due to multiple failed attempts. Please wait ${lockedRemaining}s.`);
-      return;
-    }
-
-    const res = await login(email, password, selectedRole as AdminRole);
-    if (res.success) {
-      // Clear participant and volunteer sessions so only admin is active
-      localStorage.removeItem('etims.jwt_token');
-      localStorage.removeItem('etims_delegate_session');
-      localStorage.removeItem('etims2027_current_volunteer');
-      window.dispatchEvent(new StorageEvent('storage', { key: 'etims_auth_signout', newValue: String(Date.now()) }));
-      router.push('/admin');
-    } else {
-      setErrorMsg(res.error || 'Email or password is incorrect.');
-      const lockRes = AuthService.isAccountLocked();
-      if (lockRes.isLocked) {
-        setLockedRemaining(lockRes.remainingSeconds);
-      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -214,11 +221,11 @@ export default function AdminLoginPage() {
 
           <button
             type="submit"
-            disabled={(lockedRemaining > 0 && selectedRole !== 'VOLUNTEER') || !email || !password}
+            disabled={isSubmitting || (lockedRemaining > 0 && selectedRole !== 'VOLUNTEER') || !email || !password}
             className="btn-primary"
-            style={{ width: '100%', padding: '0.75rem', marginTop: '0.5rem' }}
+            style={{ width: '100%', padding: '0.75rem', marginTop: '0.5rem', opacity: isSubmitting ? 0.7 : 1, cursor: isSubmitting ? 'not-allowed' : 'pointer' }}
           >
-            <span>{lockedRemaining > 0 && selectedRole !== 'VOLUNTEER' ? `Locked (${lockedRemaining}s)` : selectedRole === 'VOLUNTEER' ? 'Sign In as Volunteer' : 'Authenticate as Staff'}</span>
+            <span>{isSubmitting ? 'Authenticating...' : lockedRemaining > 0 && selectedRole !== 'VOLUNTEER' ? `Locked (${lockedRemaining}s)` : selectedRole === 'VOLUNTEER' ? 'Sign In as Volunteer' : 'Authenticate as Staff'}</span>
             <ArrowRight size={16} />
           </button>
         </form>
