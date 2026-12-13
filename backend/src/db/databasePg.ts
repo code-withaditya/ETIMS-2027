@@ -345,6 +345,19 @@ export async function initDatabase(): Promise<void> {
             ALTER TABLE papers ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
             ALTER TABLE papers ADD COLUMN IF NOT EXISTS title_hash TEXT;
 
+            ALTER TABLE registrations ADD COLUMN IF NOT EXISTS category_code TEXT;
+            ALTER TABLE registrations ADD COLUMN IF NOT EXISTS category_name TEXT;
+            ALTER TABLE registrations ADD COLUMN IF NOT EXISTS is_early_bird INTEGER DEFAULT 1;
+            ALTER TABLE registrations ADD COLUMN IF NOT EXISTS base_fee INTEGER DEFAULT 0;
+            ALTER TABLE registrations ADD COLUMN IF NOT EXISTS amount_paid INTEGER DEFAULT 0;
+            ALTER TABLE registrations ADD COLUMN IF NOT EXISTS payment_status TEXT DEFAULT 'PENDING_VERIFICATION';
+            ALTER TABLE registrations ADD COLUMN IF NOT EXISTS payment_mode TEXT;
+            ALTER TABLE registrations ADD COLUMN IF NOT EXISTS phonepe_txn_id TEXT;
+            ALTER TABLE registrations ADD COLUMN IF NOT EXISTS bank_ref_no TEXT;
+            ALTER TABLE registrations ADD COLUMN IF NOT EXISTS paid_at TEXT;
+            ALTER TABLE registrations ADD COLUMN IF NOT EXISTS qr_payload TEXT;
+            ALTER TABLE registrations ADD COLUMN IF NOT EXISTS is_checked_in INTEGER DEFAULT 0;
+            ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checkin_timestamp TEXT;
             ALTER TABLE registrations ADD COLUMN IF NOT EXISTS payment_screenshot TEXT;
             ALTER TABLE registrations ADD COLUMN IF NOT EXISTS verification_note TEXT;
             ALTER TABLE registrations ADD COLUMN IF NOT EXISTS verified_by TEXT;
