@@ -150,9 +150,8 @@
     - Fixed receipt download to call the backend API with JWT using `api.getBlob(...)` and proper error mapping, and added print stylesheet (`@media print`) isolating pass/receipt cards with unambiguous IST dates.
     - Removed public /announcements page; redirects to /notices (UI only).
 
-- **STAGE L — Signup Step 1 Account Conflict Check & Normalization** *(Done)*:
-   - Updated email and mobile normalization in backend (`auth.controller.ts`) and frontend (`validators.ts`).
-   - Extended `/auth/verify-otp` to return `accountStatus` ("new" | "exists") and `conflict` ("email" | "mobile" | "both") checked against non-hidden users (`is_hidden = false`).
-   - Updated Participant Signup Step 1 (`signup/page.tsx`) to show the account conflict card immediately upon OTP verification when an account exists, preventing progression to Step 2.
-   - Added duplicate duplicate dry-run script at `backend/scripts/find_duplicate_participants.sql`.
+- **STAGE M — Production Hardening, CORS Regex & Storage Isolation** *(Done)*:
+   - Removed runtime creation of `/tmp/data` and `/tmp/uploads/*` from `server.ts`.
+   - Updated CORS in `app.ts` to support production origin plus regex `^https:\/\/etims-2027-usai(-[a-z0-9]+)?-aditya-9a68\.vercel\.app$` with clean 403 response for unauthorized origins.
+   - Renamed leftover admin text ("Registered Delegate Profiles", "Total Delegates", "All Delegate Types", "No delegate profiles match the query") to "Participant".
    - Verified clean builds (`npm run build`), committed and pushed to `origin main`.

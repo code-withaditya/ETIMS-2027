@@ -67,10 +67,10 @@ export default function AdminDelegatesPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.75rem' }}>
         <div>
           <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
-            Registered Delegate Profiles
+            Registered Participant Profiles
           </h2>
           <span style={{ fontSize: '0.8125rem', color: 'var(--muted)' }}>
-            Total Delegates: {filtered.length} matching filters
+            Total Participants: {filtered.length} matching filters
           </span>
         </div>
 
@@ -109,7 +109,7 @@ export default function AdminDelegatesPage() {
             className="form-control-custom"
             style={{ fontSize: '0.875rem', width: 'auto' }}
           >
-            <option value="all">All Delegate Types</option>
+            <option value="all">All Participant Types</option>
             <option value="student">Student</option>
             <option value="teacher">Teacher / Faculty</option>
             <option value="industry">Industry / Other</option>
@@ -121,7 +121,7 @@ export default function AdminDelegatesPage() {
       <div className="card-academic" style={{ padding: 0, overflowX: 'auto' }}>
         {filtered.length === 0 ? (
           <div style={{ padding: '3.5rem 1rem', textAlign: 'center', color: 'var(--muted)', fontSize: '0.875rem' }}>
-            No delegate profiles match the query.
+            No participant profiles match the query.
           </div>
         ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '700px' }}>

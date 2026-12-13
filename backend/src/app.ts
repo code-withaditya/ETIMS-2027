@@ -41,7 +41,7 @@ app.use((_req, res, next) => {
   next();
 });
 
-// CORS Configuration (strict: only configured origins; localhost allowed only in non-production)
+// CORS Configuration (strict: production origin + regex for deployment-specific vercel subdomains)
 const parseOrigins = (val?: string) =>
   val ? val.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean) : [];
 
@@ -54,15 +54,18 @@ if (ENV.NODE_ENV !== 'production') {
   allowedOrigins.push('http://localhost:3000', 'http://localhost:5173');
 }
 
+const vercelDeploymentRegex = /^https:\/\/etims-2027-usai(-[a-z0-9]+)?-aditya-9a68\.vercel\.app$/;
+
 app.use(
   cors({
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
       const cleanOrigin = origin.replace(/\/+$/, '');
-      if (allowedOrigins.includes(cleanOrigin)) {
+      if (allowedOrigins.includes(cleanOrigin) || vercelDeploymentRegex.test(cleanOrigin)) {
         callback(null, true);
       } else {
-        callback(new Error(`Origin ${cleanOrigin} not allowed by CORS`));
+        console.warn(`[CORS Blocked] Origin ${cleanOrigin} not allowed.`);
+        callback(null, false);
       }
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
