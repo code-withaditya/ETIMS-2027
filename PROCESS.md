@@ -12,6 +12,21 @@
 
 ## Session Log
 
+### 2026-12-13 — Fix Payment Proof Submission Stuck State & Admin Dashboard DB Sync
+- **Problem Identified:**
+  1. On `/participant/fees/`, clicking **Submit Payment Proof** set `submitRef.current = true` without resetting it in `finally` or catching API errors, and `PaymentService.completeBankTransferPayment` returned `null` when the registration wasn't in `localStorage`, wiping `activeReg` to `undefined` or leaving the button stuck on `"Submitting…"`.
+  2. `/admin` (`frontend/src/app/admin/page.tsx`) only read `localStorage` (`PaperService`, `PaymentService`, `DelegateService`), so participant registrations, fees, and profiles did not appear in the Admin Dashboard.
+- **Fix Implemented:**
+  1. Reset `submitRef.current = false` in `finally`, added `catch` error display (`paymentSubmitError`), set `activeReg` directly to `PENDING_VERIFICATION` from `/payments/initiate`, and redirected to `/participant/payment-status`.
+  2. Wired `/admin` to fetch live `/payments`, `/delegates`, and `/papers` from PostgreSQL via `Promise.allSettled`.
+- **Files Modified:**
+  - `frontend/src/app/participant/fees/page.tsx`
+  - `frontend/src/app/admin/page.tsx`
+  - `PROCESS.md`
+- **Verification & Test Steps:**
+  1. `cd frontend && npm run build` passes cleanly.
+  2. Submit UTR + screenshot on `/participant/fees/` -> transitions immediately to `/participant/payment-status` (`Pending Verification`), appears in `/admin` & `/admin/registrations` as pending, and verifying in admin unlocks the QR pass & PDF receipt + triggers the confirmation email.
+
 ### 2026-12-13 — Fast Login, Payment Confirmation Flow, Admin Data Sync & Process Tracking
 - **Problem Identified:**
   1. Session verification (`/api/auth/me`) and login routes ran redundant DB queries (`SELECT 1` middleware + sequential `users` and `delegate_profiles` queries) and lacked a dedicated payment confirmation view after proof submission.

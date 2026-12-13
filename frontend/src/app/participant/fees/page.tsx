@@ -17,6 +17,7 @@ import {
   CreditCard, QrCode, CheckCircle2, ShieldCheck, Printer,
   ArrowRight, Smartphone, Building, RefreshCw, AlertCircle, Clock, Download
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
 export default function DelegateFeesPage() {
@@ -28,6 +29,7 @@ export default function DelegateFeesPage() {
 }
 
 function DelegateFeesContent() {
+  const router = useRouter();
   const { session, profile } = useDelegateAuth();
   const [activeReg, setActiveReg] = useState(session ? PaymentService.getByDelegateId(session.delegateId) : undefined);
 
@@ -44,6 +46,7 @@ function DelegateFeesContent() {
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [passDownloadError, setPassDownloadError] = useState<string | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [paymentSubmitError, setPaymentSubmitError] = useState<string | null>(null);
   const receiptLockRef = useRef(false);
   const passLockRef = useRef(false);
 
@@ -949,6 +952,12 @@ function DelegateFeesContent() {
                 </div>
               </div>
 
+              {paymentSubmitError && (
+                <div style={{ backgroundColor: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-sm)', fontSize: '0.8rem', fontWeight: 600, marginBottom: '1rem' }}>
+                  {paymentSubmitError}
+                </div>
+              )}
+
               <div style={{ display: 'flex', gap: '0.75rem' }}>
                 <button
                   type="button"
@@ -979,9 +988,10 @@ function DelegateFeesContent() {
                     }
                     submitRef.current = true;
                     setIsProcessing(true);
+                    setPaymentSubmitError(null);
                     try {
                       const payRes = await api
-                        .post<{ success: boolean; registrationId?: string }>('/payments/initiate', {
+                        .post<{ success: boolean; registrationId?: string; message?: string }>('/payments/initiate', {
                           categoryCode: feeCalc.categoryCode,
                           paymentMode: selectedPayMethod.toUpperCase(),
                           transactionId: utrNumber.trim(),
@@ -990,23 +1000,31 @@ function DelegateFeesContent() {
                           headers: { 'Idempotency-Key': idempotencyKey },
                         })
                         .catch((err) => {
-                          // On failure, reset idempotency key so the user can retry.
                           resetIdempotencyKey();
                           throw err;
                         });
 
-                      const completed = PaymentService.completeBankTransferPayment(
-                        activeReg!.id,
-                        utrNumber.trim(),
-                        screenshotUrl || undefined
-                      );
-                      const synced =
-                        payRes?.registrationId && completed
-                          ? { ...completed, id: payRes.registrationId }
-                          : completed;
-                      setActiveReg(synced || undefined);
+                      const regId = payRes?.registrationId || activeReg?.id || `REG-${Date.now()}`;
+                      setActiveReg({
+                        ...(activeReg || ({} as any)),
+                        id: regId,
+                        delegateId: session?.delegateId || '',
+                        delegateName: profile?.fullName || session?.email || '',
+                        delegateEmail: session?.email || '',
+                        delegateMobile: session?.mobile || '',
+                        categoryCode: feeCalc.categoryCode,
+                        categoryLabel: feeCalc.categoryLabel,
+                        amountInr: feeCalc.amountInr,
+                        paymentStatus: 'PENDING_VERIFICATION',
+                        paymentMethod: selectedPayMethod.toUpperCase(),
+                        transactionId: utrNumber.trim(),
+                      } as any);
                       setShowPaymentModal(false);
+                      router.push('/participant/payment-status');
+                    } catch (err: any) {
+                      setPaymentSubmitError(err?.message || 'Failed to submit payment proof. Please try again.');
                     } finally {
+                      submitRef.current = false;
                       setIsProcessing(false);
                     }
                   }}

@@ -7,6 +7,7 @@ import { PaperService } from '@/services/paper.service';
 import { PaymentService } from '@/services/payment.service';
 import { AuthService } from '@/services/auth.service';
 import { DelegateService } from '@/services/delegate.service';
+import { api } from '@/services/apiClient';
 import { PaperSubmission, DelegateRegistration, AuditLogEntry } from '@/types';
 import { Layers, FileText, Users, Activity, ArrowRight, CheckCircle2, Clock, CreditCard, ShieldCheck } from 'lucide-react';
 
@@ -21,6 +22,45 @@ export default function AdminDashboardOverviewPage() {
     setRegistrations(PaymentService.getAll());
     setAuditLogs(AuthService.getAuditLogs());
     setDelegatesCount(DelegateService.getAllAccounts().length);
+
+    Promise.allSettled([
+      api.get<{ success: boolean; registrations: any[] }>('/payments').then((res) => {
+        if (Array.isArray(res?.registrations)) {
+          setRegistrations(
+            res.registrations.map((r) => ({
+              id: r.id,
+              delegateId: r.delegate_id,
+              delegateName: r.delegate_name || r.user_name || 'Participant',
+              delegateEmail: r.delegate_email || r.user_email || '',
+              delegateMobile: r.delegate_mobile || '',
+              delegateType: r.delegate_type || 'student',
+              institution: r.institution || '',
+              categoryCode: r.category_code,
+              categoryLabel: r.category_name,
+              slab: r.is_early_bird ? 'early' : 'regular',
+              amountInr: Number(r.amount_paid) || Number(r.base_fee) || 0,
+              paymentStatus: r.payment_status,
+              paymentMethod: r.payment_mode,
+              transactionId: r.bank_ref_no || r.phonepe_txn_id,
+              receiptNumber: r.receipt_number,
+              paidAt: r.paid_at,
+              isCheckedIn: Boolean(r.is_checked_in),
+              createdAt: r.created_at,
+            })) as any
+          );
+        }
+      }),
+      api.get<{ success: boolean; delegates: any[] }>('/delegates').then((res) => {
+        if (Array.isArray(res?.delegates)) {
+          setDelegatesCount(res.delegates.length);
+        }
+      }),
+      api.get<{ success: boolean; papers: any[] }>('/papers').then((res) => {
+        if (Array.isArray(res?.papers)) {
+          setPapers(res.papers as any);
+        }
+      }),
+    ]);
   }, []);
 
   const totalTracks = BROCHURE_DATA.tracks.length; // 8
