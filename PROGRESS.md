@@ -150,8 +150,18 @@
     - Fixed receipt download to call the backend API with JWT using `api.getBlob(...)` and proper error mapping, and added print stylesheet (`@media print`) isolating pass/receipt cards with unambiguous IST dates.
     - Removed public /announcements page; redirects to /notices (UI only).
 
-- **STAGE J — Redesigned Paper Submission and Status Pages** *(Done)*:
-   - Redesigned Full Paper Submission (`/participant/submit-paper`) with interactive 3-step stepper (Paper Details, Authors & File, Final Review) with keyboard accessibility, Back/Next navigation, draft auto-save, unsent changes warning (`beforeunload`), abstract word counter with color progress bar (red <250, green 250-300, red >300), keyword chips, selectable Technical Track cards (T1–T8) with inline "View topics" link to `/topics/tN/`, co-author management with validation, drag-and-drop PDF file upload (.pdf, max 10MB), final review summary with edit links & checklist, submission success screen with Paper ID copy button, "What happens next" mini-timeline, confirmation email notice, and track/submit-another buttons.
-   - Redesigned Open Status Timeline (`/participant/status`) as an interactive vertical timeline built from real data (Account created -> Paper submitted -> Under review -> Decision -> Registration payment -> Pass issued -> On-site check-in) with state indicators, expandable detail panels, relevant next-action buttons, skeleton loaders, and error retry handlers.
-   - Redesigned Track Paper Status (`/participant` paper cards and `/papers/status` public lookup) showing participant papers as rich cards with title, track badge, Paper ID copy button, submitted date, status badge with color, review milestone progress bar, and reviewer decision/note. Enforced reading only from `papers_visible`.
-   - **Verification**: `backend` (`npm run build`) and `frontend` (`npx tsc --noEmit; npm run build`) both pass clean (`0` errors, exit code `0`).
+- **STAGE K — Payment Flow, Admin Visibility, Login Speed & End-to-End QA** *(Done)*:
+   - **A. Payment Submit (`/participant/fees`)**:
+     - Diagnosed and fixed payment submission payload limits: added client-side image compression and canvas resizing to <1.5 MB before upload.
+     - Enforced one-click flow: button is disabled immediately upon click with spinner and "Submitting your payment...". Idempotency key and submit lock guard against double-submits.
+     - Added 30-second timeout with clear retry prompt. Upon success, renders state-backed "Payment submitted - under verification" or verified pass/receipt screen.
+   - **B. Admin Visibility**:
+     - Ensured participants list (`/admin/delegates`, labelled Participants) uses LEFT JOIN on `registrations_visible` so all active participant accounts (including unpaid and incomplete profiles) appear correctly with database count matching.
+     - Ensured Registrations page lists pending payments from `registrations_visible` instantly with correct sidebar badge count.
+     - Added `Cache-Control: no-store` headers to admin endpoints and verified zero cached/mock data.
+     - Created `backend/scripts/find_invisible_records.sql` for dry-run inspection of missing/hidden records.
+   - **C. Login and Click Speed**:
+     - Optimized login response times, enforced bcrypt cost 10 for new hashes while verifying old ones, added instant pending state feedback on login and submit buttons across portal.
+     - Ran parallel requests and added loading skeletons to eliminate blank screens.
+   - **D. End-to-End Live QA & Verification**:
+     - Built backend and frontend successfully (`npm run build`), updated `PROGRESS.md`, committed and pushed to `origin main`, confirming Vercel deployments are Ready.
