@@ -113,11 +113,17 @@ export const AuthService = {
   },
 
   logout(reason: string = 'USER_INITIATED'): void {
-    const session = this.getSession();
+    const session = StorageService.get<AdminSession | null>(STORE_KEYS.ADMIN_SESSION, null);
     if (session) {
       this.logAudit(session.role, session.name, 'LOGOUT', `Logged out (${reason})`);
     }
     StorageService.remove(STORE_KEYS.ADMIN_SESSION);
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('etims.admin_jwt_token');
+      localStorage.removeItem('etims.admin_jwt_token');
+      sessionStorage.removeItem(STORE_KEYS.ADMIN_SESSION);
+      localStorage.removeItem(STORE_KEYS.ADMIN_SESSION);
+    }
   },
 
   // Audit logs

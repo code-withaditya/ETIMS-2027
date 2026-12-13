@@ -45,7 +45,12 @@ export class VolunteersController {
       res.json({
         success: true,
         totalCount: totalRes.rows[0]?.total || 0,
-        volunteers: approvedRes.rows.map((r) => mapVolunteerRow(r)),
+        volunteers: approvedRes.rows.map((r) => {
+          const mapped = mapVolunteerRow(r);
+          // Public roster must not expose private email or mobile
+          const { email: _e, mobile: _m, ...publicFields } = mapped;
+          return publicFields;
+        }),
       });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message || 'Failed to fetch approved volunteers.' });

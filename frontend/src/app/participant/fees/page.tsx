@@ -211,6 +211,7 @@ function DelegateFeesContent() {
                 paymentMethod: r.payment_mode || 'bank_transfer',
                 transactionId: r.bank_ref_no || r.phonepe_txn_id,
                 receiptNumber: r.receipt_number,
+                verificationNote: r.verification_note || '',
                 qrPayload: r.qr_payload,
                 paidAt: r.paid_at,
                 isCheckedIn: Boolean(r.is_checked_in),
@@ -237,6 +238,9 @@ function DelegateFeesContent() {
   // QR pass renders directly via memoized QRCodeSVG for instant display without canvas redraw lag
 
   const handleStartPayment = () => {
+    if (activeReg?.paymentStatus === 'PENDING_VERIFICATION' || activeReg?.paymentStatus === 'VERIFIED') {
+      return;
+    }
     resetIdempotencyKey();
     if (!activeReg) {
       const initiated = PaymentService.initiateRegistration(
@@ -641,7 +645,10 @@ function DelegateFeesContent() {
               Payment Under Admin Verification
             </h2>
             <p style={{ fontSize: '0.9375rem', color: '#78350F', maxWidth: '600px', margin: '0 auto 1.5rem auto', lineHeight: 1.6 }}>
-              Your payment proof / transaction reference (<strong>{activeReg.transactionId}</strong>) has been successfully submitted and is currently queued for manual reconciliation by the ETIMS 2027 finance team.
+              Your payment has been recorded. The admin will verify it. Your pass and receipt will be generated after verification.
+            </p>
+            <p style={{ fontSize: '0.85rem', color: '#78350F', maxWidth: '600px', margin: '0 auto 1.5rem auto' }}>
+              Transaction Reference: <strong>{activeReg.transactionId}</strong>
             </p>
             <div style={{ backgroundColor: 'var(--surface)', padding: '1.25rem', borderRadius: 'var(--radius-md)', maxWidth: '400px', margin: '0 auto 1.5rem auto', textAlign: 'left', fontSize: '0.875rem' }}>
               <div><strong>Registration ID:</strong> {activeReg.id}</div>
@@ -657,8 +664,16 @@ function DelegateFeesContent() {
             </Link>
           </div>
         ) : (
-          /* State B: Payment Pending -> Fee Card & Mock PhonePe Checkout */
+          /* State B: Payment Pending / Rejected -> Fee Card & Payment Checkout */
           <div className="row g-4">
+            {activeReg && activeReg.paymentStatus === 'REJECTED' && (
+              <div className="col-12">
+                <div style={{ backgroundColor: 'var(--red-50)', color: 'var(--red-700)', border: '1px solid #FECACA', padding: '1rem 1.25rem', borderRadius: 'var(--radius-md)', fontSize: '0.875rem' }}>
+                  <strong>Previous Payment Rejected:</strong>{' '}
+                  {(activeReg as any).verificationNote || 'Your previous payment proof could not be verified. Please verify your UTR and resubmit.'}
+                </div>
+              </div>
+            )}
             <div className="col-lg-6">
               <div className="card-academic" style={{ height: '100%', padding: '2.25rem' }}>
                 <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '1.25rem' }}>
@@ -1023,7 +1038,7 @@ function DelegateFeesContent() {
                         transactionId: utrNumber.trim(),
                       } as any);
                       setShowPaymentModal(false);
-                      router.push('/participant/payment-status');
+                      setPaymentSubmitError(null);
                     } catch (err: any) {
                       setPaymentSubmitError(err?.message || 'Failed to submit payment proof. Please try again.');
                     } finally {

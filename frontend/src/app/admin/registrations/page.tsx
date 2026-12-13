@@ -12,6 +12,7 @@ export default function AdminRegistrationsPage() {
   const { session } = useAdminAuth();
   const [registrations, setRegistrations] = useState<DelegateRegistration[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState<'status' | 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc' | 'name'>('date_desc');
@@ -29,6 +30,7 @@ export default function AdminRegistrationsPage() {
     loadRef.current = true;
     setLoading(true);
     const localRegs = PaymentService.getAll();
+    setLoadError(null);
     setReconAudits(PaymentService.getReconAudits());
     try {
       const res = await api.get<{ success: boolean; registrations: any[] }>('/payments');
@@ -60,6 +62,7 @@ export default function AdminRegistrationsPage() {
       const seen = new Set(dbRegs.map((d) => d.id));
       setRegistrations([...dbRegs, ...localRegs.filter((lr) => !seen.has(lr.id))]);
     } catch {
+      setLoadError('Failed to load registrations from database.');
       setRegistrations(localRegs);
     } finally {
       setLoading(false);
@@ -279,6 +282,11 @@ export default function AdminRegistrationsPage() {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.75rem' }}>
+        {loadError && (
+          <div style={{ width: '100%', backgroundColor: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem', fontWeight: 600 }}>
+            {loadError}
+          </div>
+        )}
         <div>
           <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
             Registrations & Payment Verification Lookup

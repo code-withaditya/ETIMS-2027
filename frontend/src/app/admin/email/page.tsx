@@ -96,6 +96,7 @@ export default function SuperAdminEmailCenterPage() {
   const [logStatusFilter, setLogStatusFilter] = useState<'ALL' | 'FAILED' | 'SENT'>('ALL');
   const [logTypeFilter, setLogTypeFilter] = useState<string>('all');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Delegate Emails list for live rotation card
   const [delegateEmails, setDelegateEmails] = useState<string[]>([]);
@@ -121,61 +122,56 @@ export default function SuperAdminEmailCenterPage() {
 
   const loadData = async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const [bcRes, inqRes, logsRes] = await Promise.all([
-        api.get<{ success: boolean; broadcasts: BroadcastItem[] }>('/admin/email/broadcasts').catch(() => ({ broadcasts: [] })),
-        api.get<{ success: boolean; inquiries: InquiryItem[] }>('/admin/email/inquiries').catch(() => ({ inquiries: [] })),
-        api
-          .get<{ success: boolean; logs: EmailLogItem[]; counts?: { total: number; sent: number; failed: number } }>(
-            `/admin/email/logs?status=${encodeURIComponent(logStatusFilter)}&type=${encodeURIComponent(logTypeFilter)}`
-          )
-          .catch(() => ({ logs: [], counts: { total: 0, sent: 0, failed: 0 } })),
+        api.get<{ success: boolean; broadcasts: BroadcastItem[] }>('/admin/email/broadcasts'),
+        api.get<{ success: boolean; inquiries: InquiryItem[] }>('/admin/email/inquiries'),
+        api.get<{ success: boolean; logs: EmailLogItem[]; counts?: { total: number; sent: number; failed: number } }>(
+          `/admin/email/logs?status=${encodeURIComponent(logStatusFilter)}&type=${encodeURIComponent(logTypeFilter)}`
+        ),
       ]);
       setBroadcasts(bcRes.broadcasts || []);
       setInquiries(inqRes.inquiries || []);
       setEmailLogs(logsRes.logs || []);
       if (logsRes.counts) setEmailLogCounts(logsRes.counts);
 
-      // Load registered delegate & volunteer emails dynamically from PostgreSQL (with local fallback)
-      const [delRes, volList] = await Promise.all([
-        api.get<{ success: boolean; delegates: any[] }>('/delegates').catch(() => null),
-        VolunteerService.fetchAll().catch(() => VolunteerService.getAll()),
+      // Load registered delegate, paper & volunteer emails dynamically from PostgreSQL
+      const [delRes, papersRes, volRes] = await Promise.all([
+        api.get<{ success: boolean; delegates: any[] }>('/delegates'),
+        api.get<{ success: boolean; papers: any[] }>('/papers').catch(() => ({ papers: [] })),
+        api.get<{ success: boolean; volunteers: VolunteerApplication[] }>('/volunteers'),
       ]);
 
-      const accounts = DelegateService.getAllAccounts();
-      const profiles = delRes?.delegates || DelegateService.getAllProfiles();
-      const payments = PaymentService.getAll();
-      const papers = PaperService.getAll();
+      const profiles = delRes?.delegates || [];
+      const dbPapers = papersRes?.papers || [];
 
-      let emailsSet = new Set<string>();
-      accounts.forEach(a => { if (a.email) emailsSet.add(a.email.trim().toLowerCase()); });
-      profiles.forEach(p => { if (p.email) emailsSet.add(p.email.trim().toLowerCase()); });
-
-      let filteredEmails = Array.from(emailsSet);
+      let filteredProfiles = profiles.filter((p: any) => !!p.email);
       if (recipientFilter === 'verified_paid') {
-        const paidDelegateIds = new Set(payments.filter(r => r.paymentStatus === 'VERIFIED' || r.paymentStatus === 'paid').map(r => r.delegateId));
-        filteredEmails = filteredEmails.filter(email => {
-          const acc = accounts.find(a => a.email.toLowerCase() === email);
-          return acc && paidDelegateIds.has(acc.id);
-        });
+        filteredProfiles = filteredProfiles.filter(
+          (p: any) => p.paymentStatus === 'VERIFIED' || p.paymentStatus === 'paid'
+        );
       } else if (recipientFilter === 'authors_presenters') {
-        const authorDelegateIds = new Set(papers.map(p => p.delegateId));
-        filteredEmails = filteredEmails.filter(email => {
-          const acc = accounts.find(a => a.email.toLowerCase() === email);
-          return acc && authorDelegateIds.has(acc.id);
-        });
+        const authorDelegateIds = new Set(dbPapers.map((p: any) => p.delegate_id || p.delegateId));
+        filteredProfiles = filteredProfiles.filter((p: any) =>
+          authorDelegateIds.has(p.delegateId || p.id)
+        );
       }
-      setDelegateEmails(filteredEmails);
 
-      // Load registered student volunteer emails
-      let volEmailsSet = new Set<string>();
-      (volList || []).forEach(v => {
+      const emailsSet = new Set<string>();
+      filteredProfiles.forEach((p: any) => {
+        if (p.email) emailsSet.add(p.email.trim().toLowerCase());
+      });
+      setDelegateEmails(Array.from(emailsSet));
+
+      const volEmailsSet = new Set<string>();
+      (volRes?.volunteers || []).forEach((v: any) => {
         if (v.email) volEmailsSet.add(v.email.trim().toLowerCase());
       });
       setVolunteerEmails(Array.from(volEmailsSet));
-
-    } catch (e) {
+    } catch (e: any) {
       console.error('Failed to load email center data:', e);
+      setLoadError(e?.message || 'Failed to load Email Center data from database.');
     } finally {
       setIsLoading(false);
     }
@@ -365,6 +361,11 @@ export default function SuperAdminEmailCenterPage() {
 
   return (
     <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
+      {loadError && (
+        <div style={{ backgroundColor: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem', marginBottom: '1rem', fontWeight: 600 }}>
+          {loadError}
+        </div>
+      )}
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.75rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>

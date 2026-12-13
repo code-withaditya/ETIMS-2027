@@ -16,6 +16,7 @@ export default function AdminDashboardOverviewPage() {
   const [registrations, setRegistrations] = useState<DelegateRegistration[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [delegatesCount, setDelegatesCount] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     setPapers(PaperService.getAll());
@@ -60,7 +61,12 @@ export default function AdminDashboardOverviewPage() {
           setPapers(res.papers as any);
         }
       }),
-    ]);
+    ]).then((results) => {
+      const firstErr = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+      if (firstErr) {
+        setLoadError(firstErr.reason?.message || 'Failed to load live dashboard metrics from database.');
+      }
+    });
   }, []);
 
   const totalTracks = BROCHURE_DATA.tracks.length; // 8
@@ -76,6 +82,11 @@ export default function AdminDashboardOverviewPage() {
 
   return (
     <div>
+      {loadError && (
+        <div style={{ backgroundColor: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem', marginBottom: '1rem', fontWeight: 600 }}>
+          {loadError}
+        </div>
+      )}
       {/* 5-Card Executive KPI Row */}
       <div className="row g-3 mb-4">
         

@@ -21,6 +21,19 @@ interface AdminAuthContextType {
 
 const AdminAuthContext = createContext<AdminAuthContextType | undefined>(undefined);
 
+function isJwtLocallyExpired(token?: string | null): boolean {
+  if (!token) return true;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (!payload.exp) return false;
+    return Date.now() >= payload.exp * 1000;
+  } catch {
+    return true;
+  }
+}
+
 export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<AdminSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -28,7 +41,19 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const refreshSession = () => {
     if (typeof window !== 'undefined') {
-      const s = AuthService.getSession();
+      const s = AuthService.getSession() as (AdminSession & { token?: string }) | null;
+      const token =
+        sessionStorage.getItem('etims.admin_jwt_token') ||
+        localStorage.getItem('etims.admin_jwt_token') ||
+        s?.token ||
+        null;
+      if (!s || !token || isJwtLocallyExpired(token)) {
+        if (s) {
+          AuthService.logout('TOKEN_MISSING_OR_EXPIRED');
+        }
+        setSession(null);
+        return;
+      }
       setSession(s);
     }
   };

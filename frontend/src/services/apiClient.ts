@@ -42,7 +42,7 @@ class ApiClient {
         ];
 
     for (const key of orderedKeys) {
-      const raw = localStorage.getItem(key);
+      const raw = sessionStorage.getItem(key) ?? localStorage.getItem(key);
       if (!raw) continue;
       if (key === 'etims.jwt_token' || key === 'etims.admin_jwt_token') {
         return raw;
