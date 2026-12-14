@@ -324,6 +324,95 @@ export async function initDatabase(): Promise<void> {
               dedupe_key TEXT,
               created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS volunteer_helpdesk (
+              id TEXT PRIMARY KEY,
+              participant_query TEXT NOT NULL,
+              participant_name TEXT NOT NULL,
+              category TEXT,
+              status TEXT DEFAULT 'OPEN',
+              answered_by TEXT,
+              answer_note TEXT,
+              created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS volunteer_sessions (
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              hall TEXT NOT NULL,
+              timing TEXT NOT NULL,
+              status TEXT DEFAULT 'SCHEDULED',
+              problem_report TEXT,
+              updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS volunteer_avit (
+              id TEXT PRIMARY KEY,
+              hall TEXT NOT NULL,
+              issue_desc TEXT NOT NULL,
+              status TEXT DEFAULT 'PENDING',
+              assigned_volunteer TEXT,
+              created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS volunteer_hospitality (
+              id TEXT PRIMARY KEY,
+              guest_name TEXT NOT NULL,
+              affiliation TEXT NOT NULL,
+              arrival_time TEXT NOT NULL,
+              is_received INTEGER DEFAULT 0,
+              received_by TEXT,
+              created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS volunteer_photos (
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              session_tag TEXT NOT NULL,
+              photo_url TEXT NOT NULL,
+              status TEXT DEFAULT 'PENDING_APPROVAL',
+              uploaded_by TEXT NOT NULL,
+              created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS volunteer_notices (
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              message TEXT NOT NULL,
+              target_duty TEXT DEFAULT 'ALL',
+              is_urgent INTEGER DEFAULT 0,
+              created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS volunteer_sos (
+              id TEXT PRIMARY KEY,
+              location TEXT NOT NULL,
+              message TEXT NOT NULL,
+              raised_by TEXT NOT NULL,
+              status TEXT DEFAULT 'ACTIVE',
+              accepted_by TEXT,
+              created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS volunteer_queries (
+              id TEXT PRIMARY KEY,
+              volunteer_id TEXT NOT NULL,
+              volunteer_name TEXT NOT NULL,
+              query_text TEXT NOT NULL,
+              status TEXT DEFAULT 'OPEN',
+              admin_reply TEXT,
+              replied_at TEXT,
+              created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS volunteer_extras (
+              id TEXT PRIMARY KEY,
+              volunteer_id TEXT NOT NULL,
+              item_type TEXT NOT NULL,
+              details_json TEXT NOT NULL,
+              created_at TEXT NOT NULL
+            );
           `
         },
         {
