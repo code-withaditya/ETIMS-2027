@@ -37,6 +37,38 @@ export default function AdminSubmissionsPage() {
 
   const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [emailStatusMsg, setEmailStatusMsg] = useState<string | null>(null);
+
+  // The real manuscript bytes for the open paper
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const openPaperId = activeModalPaper?.id;
+
+  useEffect(() => {
+    setPdfUrl(null);
+    setPdfError(null);
+    if (!openPaperId) return;
+    let cancelled = false;
+    let url: string | null = null;
+    api
+      .getBlob(`/papers/${encodeURIComponent(openPaperId)}/file`)
+      .then((bytes) => {
+        if (cancelled) return;
+        const header = String.fromCharCode(...Array.from(new Uint8Array(bytes.slice(0, 5))));
+        if (header !== '%PDF-') {
+          setPdfError('Stored file is damaged - ask the author to re-upload');
+          return;
+        }
+        url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        setPdfUrl(url);
+      })
+      .catch((err) => {
+        if (!cancelled) setPdfError(err?.message || 'Could not load the manuscript.');
+      });
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [openPaperId]);
   const [savingStatus, setSavingStatus] = useState(false);
 
   const refreshPapers = async () => {
@@ -434,27 +466,19 @@ export default function AdminSubmissionsPage() {
                     <span>{showPdfPreview ? 'Hide Inline Preview' : 'Preview PDF Inline'}</span>
                   </button>
                   <a
-                    href={`#download-${activeModalPaper.id}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      const blob = new Blob([`[ETIMS 2027 Official Manuscript Preview]\nPaper ID: ${activeModalPaper.id}\nTitle: ${activeModalPaper.title}\nAuthor: ${activeModalPaper.correspondingAuthor.name}\nAbstract:\n${activeModalPaper.abstractText}`], { type: 'application/pdf' });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = `${activeModalPaper.id}-manuscript.pdf`;
-                      document.body.appendChild(a);
-                      a.click();
-                      document.body.removeChild(a);
-                      URL.revokeObjectURL(url);
-                    }}
+                    href={pdfUrl || undefined}
+                    download={`${activeModalPaper.id}-manuscript.pdf`}
+                    aria-disabled={!pdfUrl}
                     className="btn-primary"
-                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem', textDecoration: 'none' }}
+                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem', textDecoration: 'none', opacity: pdfUrl ? 1 : 0.6 }}
                   >
                     <Download size={14} />
                     <span>Download PDF</span>
                   </a>
                 </div>
               </div>
+
+              {pdfError && !showPdfPreview && <div style={{ marginBottom: '0.75rem' }}>{pdfError}</div>}
 
               {/* Inline PDF Viewer / Preview Container */}
               {showPdfPreview && (
@@ -463,18 +487,17 @@ export default function AdminSubmissionsPage() {
                     <span>📄 Inline PDF Viewer — {activeModalPaper.id}</span>
                     <span style={{ color: '#34D399' }}>Secure Preview Active</span>
                   </div>
-                  <div style={{ backgroundColor: '#FFFFFF', color: '#0F172A', padding: '1.5rem', borderRadius: '6px', minHeight: '220px', maxHeight: '320px', overflowY: 'auto', fontSize: '0.85rem', fontFamily: 'serif' }}>
-                    <h4 style={{ color: '#0B1F3A', marginBottom: '0.5rem', fontFamily: 'sans-serif' }}>{activeModalPaper.title}</h4>
-                    <p style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: '1rem', fontFamily: 'sans-serif' }}>
-                      Corresponding Author: {activeModalPaper.correspondingAuthor.name} ({activeModalPaper.correspondingAuthor.institution}) • Track: {activeModalPaper.trackId}
-                    </p>
-                    <hr style={{ border: 'none', borderTop: '1px solid #e2e8f0', margin: '10px 0' }} />
-                    <strong style={{ fontFamily: 'sans-serif', fontSize: '0.8rem', color: '#1e293b' }}>Abstract:</strong>
-                    <p style={{ marginTop: '0.25rem', lineHeight: 1.6 }}>{activeModalPaper.abstractText}</p>
-                    <div style={{ marginTop: '1.5rem', padding: '10px', background: '#f8fafc', borderRadius: '4px', fontSize: '0.75rem', color: '#475569', fontFamily: 'sans-serif' }}>
-                      [End of preview excerpt. Full manuscript verified for ETIMS 2027 peer review screening.]
+                  {pdfUrl ? (
+                    <iframe
+                      src={pdfUrl}
+                      title={`Manuscript ${activeModalPaper.id}`}
+                      style={{ width: '100%', height: '480px', border: 'none', borderRadius: '6px', backgroundColor: '#FFFFFF' }}
+                    />
+                  ) : (
+                    <div style={{ backgroundColor: '#FFFFFF', color: '#0F172A', padding: '1.5rem', borderRadius: '6px' }}>
+                      {pdfError || 'Loading manuscript...'}
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
 

@@ -32,6 +32,8 @@ const nextConfig = {
               "default-src 'self'",
               "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.google.com https://www.gstatic.com",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+              "frame-src 'self' blob:",
+              "object-src 'self' blob:",
               "img-src 'self' data: https: blob:",
               "font-src 'self' https://fonts.gstatic.com",
               "connect-src 'self' https://etims-backend.vercel.app https://vercel.com https://*.blob.vercel-storage.com https://generativelanguage.googleapis.com https://maps.googleapis.com https://maps.gstatic.com https://www.google.com https://www.gstatic.com wss:",

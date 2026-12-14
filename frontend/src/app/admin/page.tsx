@@ -58,7 +58,19 @@ export default function AdminDashboardOverviewPage() {
       }),
       api.get<{ success: boolean; papers: any[] }>('/papers').then((res) => {
         if (Array.isArray(res?.papers)) {
-          setPapers(res.papers as any);
+          // API returns database rows, so map them to the shape this page renders
+          setPapers(
+            res.papers.map((p) => ({
+              id: p.id,
+              trackId: p.track_id,
+              title: p.title,
+              status: String(p.status || 'submitted').toLowerCase(),
+              correspondingAuthor: {
+                name: p.author_name || 'Author',
+                institution: p.author_institution || 'Institution not provided',
+              },
+            })) as any
+          );
         }
       }),
     ]).then((results) => {
