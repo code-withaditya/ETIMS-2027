@@ -208,17 +208,9 @@ export class PapersController {
       const track = BROCHURE_DATA.tracks.find((t) => t.id === cleanTrackId);
       const trackName = track ? track.title : `Track ${cleanTrackId}`;
 
-      const countRes = await db.query('SELECT COUNT(*) as count FROM papers_visible WHERE track_id = $1', [
-        cleanTrackId,
-      ]);
-      let seqNum = parseInt(countRes.rows[0]?.count || '0', 10) + 1;
-      let paperId = `ETIMS27-${cleanTrackId}-${String(seqNum).padStart(3, '0')}`;
-
-      // Guard against collisions if concurrent inserts happen
-      const dupCheck = await db.query('SELECT id FROM papers WHERE id = $1', [paperId]);
-      if (dupCheck.rows.length > 0) {
-        paperId = `ETIMS27-${cleanTrackId}-${String(seqNum).padStart(3, '0')}-${Date.now().toString(36).slice(-3).toUpperCase()}`;
-      }
+      // Generate cryptographically secure random paper submission ID ETIMS27-CS-7KQ9M2XA
+      const randomPaperHex = crypto.randomBytes(4).toString('hex').toUpperCase();
+      let paperId = `ETIMS27-${cleanTrackId}-${randomPaperHex}`;
 
       const uploadedFile = req.file;
       const keywordsText = Array.isArray(keywords) ? keywords.join(', ') : String(keywords || '');

@@ -596,10 +596,9 @@ export class AuthController {
 
       const delegateId = `del_${Date.now()}_${Math.floor(100 + Math.random() * 900)}`;
       
-      // Generate clean participant code: ETIMS27-P-0001 based on count + 1
-      const countRes = await db.query("SELECT COUNT(*)::int as cnt FROM delegate_profiles");
-      const nextNum = (countRes.rows[0]?.cnt || 0) + 1;
-      const participantCode = `ETIMS27-P-${String(nextNum).padStart(4, '0')}`;
+      // Generate cryptographically secure random participant code: ETIMS27-P-7KQ9M2XA
+      const randomPartHex = crypto.randomBytes(4).toString('hex').toUpperCase();
+      const participantCode = `ETIMS27-P-${randomPartHex}`;
 
       const pwdHash = bcrypt.hashSync(password, 10);
       const now = new Date().toISOString();
