@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import crypto from 'crypto';
 import QRCode from 'qrcode';
 import { pool as db } from '../db/databasePg';
 import { AuthRequest } from '../middleware/auth.middleware';
@@ -161,10 +162,9 @@ export class PaymentsController {
 
       await client.query('BEGIN');
 
-      // Generate sequential serial REG-ETIMS27-0001
-      const countRes = await db.query('SELECT COUNT(*)::int as cnt FROM registrations');
-      const nextSeq = (countRes.rows[0]?.cnt || 0) + 1;
-      const regId = `REG-ETIMS27-${String(nextSeq).padStart(4, '0')}`;
+      // Generate cryptographically secure random registration ID REG-ETIMS27-7KQ9M2XA
+      const randomHex = crypto.randomBytes(4).toString('hex').toUpperCase();
+      const regId = `REG-ETIMS27-${randomHex}`;
       const txnRef = rawUtr || `TXN_${Date.now()}`;
 
       let screenshotUrlStored: string | null = screenshotUrl || null;
