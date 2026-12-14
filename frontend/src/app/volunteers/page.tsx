@@ -19,14 +19,24 @@ export default function VolunteerDashboardPage() {
   const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem('etims2027_current_volunteer');
-      if (stored) {
-        setVolunteer(JSON.parse(stored));
+    (window as any).updateSession = async (id: string, status: string, problem: string | null) => {
+      try {
+        await api.patch(`/volunteers/sessions/${id}/status`, { status, problemReport: problem });
+        alert('Session status updated successfully!');
+      } catch (err: any) {
+        alert(err?.message || 'Failed to update session.');
       }
-    } catch {
-      // ignore
-    }
+    };
+    (window as any).reportSessionProblem = async (id: string) => {
+      const prob = prompt('Describe the hall or seating problem:');
+      if (!prob) return;
+      try {
+        await api.patch(`/volunteers/sessions/${id}/status`, { status: 'ISSUE_REPORTED', problemReport: prob });
+        alert('Problem reported to committee successfully!');
+      } catch (err: any) {
+        alert(err?.message || 'Failed to report problem.');
+      }
+    };
   }, []);
 
   // Fetch check-in stats & today's count if checkin duty is active
@@ -428,17 +438,43 @@ export default function VolunteerDashboardPage() {
                 <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
                   Manage session hall statuses and report operational or seating problems immediately to the committee.
                 </p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
-                  <div style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem' }}>
-                    <h4 style={{ color: 'var(--navy-900)', fontWeight: 700, margin: '0 0 0.5rem 0' }}>Hall A — CS & AI Track</h4>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--muted)', margin: '0 0 1rem 0' }}>Timing: 10:00 AM – 11:30 AM | Status: <strong style={{ color: '#10B981' }}>On Schedule</strong></p>
-                    <button type="button" onClick={() => alert('Hall A status reported as operational.')} className="btn-secondary" style={{ fontSize: '0.75rem' }}>Report Status / Issue</button>
-                  </div>
-                  <div style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem' }}>
-                    <h4 style={{ color: 'var(--navy-900)', fontWeight: 700, margin: '0 0 0.5rem 0' }}>Hall B — Civil & Mechanical</h4>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--muted)', margin: '0 0 1rem 0' }}>Timing: 11:45 AM – 01:15 PM | Status: <strong style={{ color: '#10B981' }}>On Schedule</strong></p>
-                    <button type="button" onClick={() => alert('Hall B status reported as operational.')} className="btn-secondary" style={{ fontSize: '0.75rem' }}>Report Status / Issue</button>
-                  </div>
+                <div style={{ marginBottom: '1.5rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const container = document.getElementById('sessions-list-container');
+                      if (container) container.innerHTML = '<div style="color:var(--muted);padding:1rem;">Loading sessions...</div>';
+                      try {
+                        const res = await api.get<{ success: boolean; sessions: any[] }>('/volunteers/sessions');
+                        if (res?.success && Array.isArray(res.sessions) && container) {
+                          container.innerHTML = res.sessions.length === 0 ? '<div style="color:var(--muted);">No conference sessions scheduled yet.</div>' : res.sessions.map(s => `
+                            <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:1.25rem;margin-bottom:1rem;">
+                              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;">
+                                <div>
+                                  <h4 style="color:var(--navy-900);font-weight:700;margin:0 0 0.3rem 0;">${s.title}</h4>
+                                  <div style="font-size:0.8rem;color:var(--muted);">Hall: <strong>${s.hall}</strong> | Timing: ${s.timing}</div>
+                                  <div style="font-size:0.78rem;color:var(--burgundy);margin-top:0.3rem;">Status: <strong>${s.status}</strong> ${s.problem_report ? `| Issue: <span style="color:#DC2626;">${s.problem_report}</span>` : ''}</div>
+                                </div>
+                                <div style="display:flex;gap:0.5rem;">
+                                  <button type="button" onclick="window.updateSession('${s.id}', 'RUNNING', null)" class="btn-primary" style="padding:0.3rem 0.75rem;font-size:0.75rem;background:#10B981;border-color:#10B981;">Set Running</button>
+                                  <button type="button" onclick="window.reportSessionProblem('${s.id}')" class="btn-secondary" style="padding:0.3rem 0.75rem;font-size:0.75rem;color:#DC2626;border-color:#FECACA;">Report Problem</button>
+                                </div>
+                              </div>
+                            </div>
+                          `).join('');
+                        }
+                      } catch {
+                        if (container) container.innerHTML = '<div style="color:#DC2626;">Failed to load sessions.</div>';
+                      }
+                    }}
+                    className="btn-secondary"
+                    style={{ fontSize: '0.8125rem' }}
+                  >
+                    Refresh Sessions Schedule
+                  </button>
+                </div>
+                <div id="sessions-list-container">
+                  <div style={{ color: 'var(--muted)', padding: '1rem' }}>Click "Refresh Sessions Schedule" to view assigned halls and timings.</div>
                 </div>
               </div>
             )}
