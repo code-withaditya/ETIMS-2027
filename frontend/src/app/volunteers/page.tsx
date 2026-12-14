@@ -4,9 +4,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { VolunteerService, VolunteerApplication } from '@/services/volunteer.service';
-import { Users, Award, Download, Printer, ArrowRight, ShieldCheck, CheckCircle2, UserCheck, LogOut, QrCode, Search, AlertCircle } from 'lucide-react';
+import { Users, Award, Download, Printer, ArrowRight, ShieldCheck, CheckCircle2, UserCheck, LogOut, QrCode, Search, Camera, X } from 'lucide-react';
 import { EtimsLogo } from '@/components/EtimsLogo';
 import { api } from '@/services/apiClient';
+import { Html5Qrcode } from 'html5-qrcode';
 
 export default function VolunteerDashboardPage() {
   const router = useRouter();
@@ -317,7 +318,57 @@ export default function VolunteerDashboardPage() {
                 <Search size={16} />
                 <span>Verify & Check-In</span>
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const readerDiv = document.getElementById('qr-reader-container');
+                  if (readerDiv) {
+                    readerDiv.style.display = readerDiv.style.display === 'none' ? 'block' : 'none';
+                    if (readerDiv.style.display === 'block') {
+                      const html5QrCode = new Html5Qrcode("qr-reader");
+                      html5QrCode.start(
+                        { facingMode: "environment" },
+                        { fps: 10, qrbox: { width: 250, height: 250 } },
+                        async (decodedText) => {
+                          const inputEl = document.getElementById('volunteer-checkin-input') as HTMLInputElement;
+                          if (inputEl) inputEl.value = decodedText;
+                          await html5QrCode.stop();
+                          if (readerDiv) readerDiv.style.display = 'none';
+                          const submitBtn = document.querySelector('#volunteer-checkin-input')?.closest('form')?.querySelector('button[type="submit"]') as HTMLButtonElement;
+                          if (submitBtn) submitBtn.click();
+                        },
+                        () => {}
+                      ).catch(err => {
+                        console.error("Camera start error:", err);
+                        alert("Could not access rear camera. Please ensure camera permissions are granted.");
+                      });
+                    }
+                  }
+                }}
+                style={{
+                  background: 'linear-gradient(135deg, #0B1F3A, #1E3A8A)',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  padding: '0.75rem 1.5rem',
+                  borderRadius: '50px',
+                  fontWeight: 700,
+                  fontSize: '0.875rem',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  fontFamily: '"Plus Jakarta Sans", sans-serif',
+                  boxShadow: '0 4px 15px rgba(11, 31, 58, 0.25)'
+                }}
+              >
+                <Camera size={16} />
+                <span>Scan QR</span>
+              </button>
             </form>
+
+            <div id="qr-reader-container" style={{ display: 'none', marginTop: '1.25rem', maxWidth: '400px', margin: '1.25rem auto 0 auto' }}>
+              <div id="qr-reader" style={{ width: '100%', borderRadius: '12px', overflow: 'hidden' }}></div>
+            </div>
 
             <div id="checkin-result-box" style={{ marginTop: '1.25rem' }}></div>
           </div>
