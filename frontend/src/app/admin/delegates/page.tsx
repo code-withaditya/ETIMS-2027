@@ -135,12 +135,13 @@ export default function AdminDelegatesPage() {
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '700px' }}>
             <thead>
               <tr style={{ backgroundColor: 'var(--surface-alt)', borderBottom: '1px solid var(--border)', fontSize: '0.75rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                <th style={{ padding: '0.75rem 1.25rem' }}>Delegate</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Category</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Institution</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Contact</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Status</th>
-                <th style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>Actions</th>
+                 <th style={{ padding: '0.75rem 1.25rem' }}>Delegate</th>
+                 <th style={{ padding: '0.75rem 1rem' }}>Category</th>
+                 <th style={{ padding: '0.75rem 1rem' }}>Institution</th>
+                 <th style={{ padding: '0.75rem 1rem' }}>Receipt No.</th>
+                 <th style={{ padding: '0.75rem 1rem' }}>Contact</th>
+                 <th style={{ padding: '0.75rem 1rem' }}>Status</th>
+                 <th style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -160,6 +161,9 @@ export default function AdminDelegatesPage() {
                     </td>
                     <td style={{ padding: '1rem', color: 'var(--text)', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {p.institution}
+                    </td>
+                    <td style={{ padding: '1rem', fontFamily: 'var(--font-mono)', fontSize: '0.8rem', fontWeight: 700, color: 'var(--navy-900)' }}>
+                      {(p as any).receiptNumber || reg?.receiptNumber || '-'}
                     </td>
                     <td style={{ padding: '1rem', fontSize: '0.8125rem' }}>
                       <div>{p.email}</div>
