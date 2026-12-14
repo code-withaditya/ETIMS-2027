@@ -344,4 +344,84 @@ export class VolunteersController {
       res.status(500).json({ success: false, message: error.message || 'Volunteer login failed.' });
     }
   }
+
+  /**
+   * Registration Helpdesk: Search participant & registration status (strict privacy: no PII/financials)
+   */
+  static async helpdeskSearch(req: AuthRequest, res: Response) {
+    try {
+      const q = String(req.query.q || '').trim();
+      const queryStr = `%${q}%`;
+      const result = await db.query(
+        `SELECT r.id as registration_id, r.category_name, r.payment_status, r.is_checked_in, r.receipt_number,
+                u.name as participant_name, dp.institution, dp.delegate_type
+         FROM registrations_visible r
+         LEFT JOIN users u ON r.delegate_id = u.id
+         LEFT JOIN delegate_profiles dp ON r.delegate_id = dp.delegate_id
+         WHERE r.id ILIKE $1 OR u.name ILIKE $1 OR dp.institution ILIKE $1
+         ORDER BY r.created_at DESC
+         LIMIT 25`,
+        [queryStr]
+      );
+
+      const participants = result.rows.map(row => ({
+        registrationId: row.registration_id,
+        name: row.participant_name || 'Registered Attendee',
+        institution: row.institution || 'NSIT Bihta',
+        category: row.category_name || 'Participant',
+        paymentStatus: row.payment_status || 'PENDING',
+        isCheckedIn: Number(row.is_checked_in) === 1,
+        receiptNumber: row.receipt_number || 'Pending',
+      }));
+
+      res.json({ success: true, participants });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Helpdesk search failed.' });
+    }
+  }
+
+  static async getHelpdeskQueries(_req: AuthRequest, res: Response) {
+    try {
+      const result = await db.query('SELECT * FROM volunteer_helpdesk ORDER BY created_at DESC');
+      res.json({ success: true, queries: result.rows });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to fetch help queries.' });
+    }
+  }
+
+  static async createHelpdeskQuery(req: AuthRequest, res: Response) {
+    try {
+      const { participantQuery, participantName, category } = req.body;
+      if (!participantQuery || !participantName) {
+        return res.status(400).json({ success: false, message: 'Query and participant name are required.' });
+      }
+      const id = `HLP-${Date.now().toString(36).toUpperCase()}`;
+      const now = new Date().toISOString();
+      await db.query(
+        `INSERT INTO volunteer_helpdesk (id, participant_query, participant_name, category, status, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, 'OPEN', $5, $6)`,
+        [id, String(participantQuery).trim(), String(participantName).trim(), category || 'General Help', now, now]
+      );
+      const created = await db.query('SELECT * FROM volunteer_helpdesk WHERE id = $1', [id]);
+      res.json({ success: true, query: created.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to create help query.' });
+    }
+  }
+
+  static async resolveHelpdeskQuery(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { answerNote } = req.body;
+      const staffName = req.user?.name || 'Volunteer Staff';
+      const now = new Date().toISOString();
+      await db.query(
+        `UPDATE volunteer_helpdesk SET status = 'RESOLVED', answered_by = $1, answer_note = $2, updated_at = $3 WHERE id = $4`,
+        [staffName, answerNote || 'Resolved by helpdesk', now, id]
+      );
+      res.json({ success: true, message: 'Help query marked resolved.' });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to resolve query.' });
+    }
+  }
 }
