@@ -11,7 +11,8 @@ router.post('/login', VolunteersController.login);
 import multer from 'multer';
 const uploadPhotoMulter = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
-router.get('/queries', requireAuth, VolunteersController.getVolunteerQueries);
+router.get('/extras', requireAuth, VolunteersController.getExtras);
+router.post('/extras', requireAuth, VolunteersController.createExtraItem);
 router.post('/queries', requireAuth, VolunteersController.createVolunteerQuery);
 router.patch('/queries/:id/reply', requireAuth, requireStaff, VolunteersController.replyVolunteerQuery);
 router.post('/sos', requireAuth, VolunteersController.createSosAlert);

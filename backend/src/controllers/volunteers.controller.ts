@@ -790,4 +790,45 @@ export class VolunteersController {
       res.status(500).json({ success: false, message: error.message || 'Failed to reply to volunteer query.' });
     }
   }
+
+  /**
+   * Extras: My Day shifts, attendance, lost & found, emergency contacts, venue guide
+   */
+  static async getExtras(req: AuthRequest, res: Response) {
+    try {
+      const { itemType } = req.query;
+      let queryStr = 'SELECT * FROM volunteer_extras';
+      const params: any[] = [];
+      if (itemType) {
+        queryStr += ' WHERE item_type = $1';
+        params.push(String(itemType));
+      }
+      queryStr += ' ORDER BY created_at DESC';
+      const result = await db.query(queryStr, params);
+      res.json({ success: true, items: result.rows });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to fetch volunteer extras.' });
+    }
+  }
+
+  static async createExtraItem(req: AuthRequest, res: Response) {
+    try {
+      const { itemType, detailsJson } = req.body;
+      if (!itemType || !detailsJson) {
+        return res.status(400).json({ success: false, message: 'Item type and details are required.' });
+      }
+      const id = `EXT-${Date.now().toString(36).toUpperCase()}`;
+      const volId = req.user?.userId || 'vol_unknown';
+      const now = new Date().toISOString();
+      await db.query(
+        `INSERT INTO volunteer_extras (id, volunteer_id, item_type, details_json, created_at)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [id, volId, String(itemType).trim(), typeof detailsJson === 'string' ? detailsJson : JSON.stringify(detailsJson), now]
+      );
+      const created = await db.query('SELECT * FROM volunteer_extras WHERE id = $1', [id]);
+      res.json({ success: true, item: created.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to save record.' });
+    }
+  }
 }
