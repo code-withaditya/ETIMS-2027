@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { Pool, PoolClient, PoolConfig } from 'pg';
 import { ENV } from '../config/env';
 import { seedPostgresDatabase } from './seedPg';
 
@@ -9,17 +9,24 @@ const needsSsl =
   ENV.DATABASE_URL.includes('supabase') ||
   ENV.DATABASE_URL.includes('sslmode=require');
 
+// pg currently treats these modes as verify-full. Saying so explicitly keeps the same behaviour
+// and avoids the library's security warning.
+const connectionString = ENV.DATABASE_URL.replace(
+  /([?&]sslmode=)(prefer|require|verify-ca)(?=&|$)/,
+  '$1verify-full'
+);
+
 export const pool = new Pool({
-  connectionString: ENV.DATABASE_URL,
+  connectionString,
   ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
   max: Number(process.env.DB_POOL_MAX) || (process.env.VERCEL ? 6 : 10),
   idleTimeoutMillis: Number(process.env.DB_IDLE_TIMEOUT_MS) || 30000,
   connectionTimeoutMillis: Number(process.env.DB_CONNECT_TIMEOUT_MS) || 10000,
-});
-
-pool.on('connect', (client) => {
-  client.query('SET search_path TO public').catch(() => {});
-});
+  // Runs once per new connection, and finishes before the connection is handed out.
+  verify: (client: PoolClient, done: (err?: Error) => void) => {
+    client.query('SET search_path TO public', (err) => done(err));
+  },
+} as PoolConfig);
 
 let initPromise: Promise<void> | null = null;
 
