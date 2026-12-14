@@ -147,7 +147,9 @@ export default function AdminDelegatesPage() {
             <tbody>
               {filtered.map(p => {
                 const reg = PaymentService.getByDelegateId(p.delegateId);
-                const isPaid = reg?.paymentStatus === 'VERIFIED' || String(reg?.paymentStatus).toLowerCase() === 'paid' || String(reg?.paymentStatus).toLowerCase() === 'success';
+                const pStatus = String((p as any).paymentStatus || reg?.paymentStatus || '').toUpperCase();
+                const isPaid = pStatus === 'VERIFIED' || pStatus === 'SUCCESS' || pStatus === 'PAID' || pStatus === 'paid';
+                const recNo = (p as any).receiptNumber || reg?.receiptNumber || '-';
                 return (
                   <tr key={p.id} style={{ borderBottom: '1px solid var(--border)', fontSize: '0.875rem' }}>
                     <td style={{ padding: '1rem 1.25rem' }}>
@@ -163,7 +165,7 @@ export default function AdminDelegatesPage() {
                       {p.institution}
                     </td>
                     <td style={{ padding: '1rem', fontFamily: 'var(--font-mono)', fontSize: '0.8rem', fontWeight: 700, color: 'var(--navy-900)' }}>
-                      {(p as any).receiptNumber || reg?.receiptNumber || '-'}
+                      {recNo}
                     </td>
                     <td style={{ padding: '1rem', fontSize: '0.8125rem' }}>
                       <div>{p.email}</div>
