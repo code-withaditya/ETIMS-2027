@@ -201,10 +201,10 @@ export class DelegatesController {
                COALESCE(dp.institution, 'ETIMS Participant') as institution,
                dp.full_name, dp.department, dp.designation, dp.city, dp.state, dp.country,
                dp.fee_category_code, dp.is_complete, dp.participant_code, dp.profile_json,
-               r.id as registration_id, r.payment_status, r.amount_paid
+               r.id as registration_id, r.payment_status, r.amount_paid, r.receipt_number
         FROM users u
         LEFT JOIN delegate_profiles dp ON u.id = dp.delegate_id
-        LEFT JOIN registrations_visible r ON u.id = r.delegate_id
+        LEFT JOIN registrations_visible r ON u.id = r.delegate_id AND r.payment_status NOT IN ('REJECTED','CANCELLED','DUPLICATE')
         WHERE UPPER(u.role) = 'DELEGATE'
           AND (u.is_hidden = false OR u.is_hidden IS NULL)
       `;
@@ -240,6 +240,7 @@ export class DelegatesController {
         registrationId: row.registration_id || null,
         paymentStatus: row.payment_status || 'UNPAID',
         amountPaid: row.amount_paid ? Number(row.amount_paid) : 0,
+        receiptNumber: row.receipt_number || '',
       }));
 
       res.json({
@@ -264,8 +265,9 @@ export class DelegatesController {
                r.payment_status, r.amount_paid, r.receipt_number, r.paid_at
         FROM users u
         LEFT JOIN delegate_profiles dp ON u.id = dp.delegate_id
-        LEFT JOIN registrations r ON u.id = r.delegate_id
+        LEFT JOIN registrations_visible r ON u.id = r.delegate_id AND r.payment_status NOT IN ('REJECTED','CANCELLED','DUPLICATE')
         WHERE UPPER(u.role) = 'DELEGATE'
+          AND (u.is_hidden = false OR u.is_hidden IS NULL)
         ORDER BY u.created_at DESC
       `);
 
