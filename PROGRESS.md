@@ -150,8 +150,9 @@
     - Fixed receipt download to call the backend API with JWT using `api.getBlob(...)` and proper error mapping, and added print stylesheet (`@media print`) isolating pass/receipt cards with unambiguous IST dates.
     - Removed public /announcements page; redirects to /notices (UI only).
 
-- **STAGE M — Production Hardening, CORS Regex & Storage Isolation** *(Done)*:
-   - Removed runtime creation of `/tmp/data` and `/tmp/uploads/*` from `server.ts`.
-   - Updated CORS in `app.ts` to support production origin plus regex `^https:\/\/etims-2027-usai(-[a-z0-9]+)?-aditya-9a68\.vercel\.app$` with clean 403 response for unauthorized origins.
-   - Renamed leftover admin text ("Registered Delegate Profiles", "Total Delegates", "All Delegate Types", "No delegate profiles match the query") to "Participant".
-   - Verified clean builds (`npm run build`), committed and pushed to `origin main`.
+- **STAGE N — Admin Crash Fix, Real AI Review Notes, Email Dedupe & Status Page Redesign** *(Done)*:
+   - **`/admin` Crash Root Cause**: `AdminDashboardOverviewPage` (`frontend/src/app/admin/page.tsx`) called `.filter()` and `.reduce()` on `registrations` and `papers` arrays without null checks when API payloads or local cache entries returned non-array values or missing attributes after a submission decision save. Fixed by wrapping array helpers with `Array.isArray(...)` and adding fallback defaults, plus creating an admin error boundary (`frontend/src/app/admin/error.tsx`) that catches unhandled exceptions and logs stack traces.
+   - **AI Review Fix**: Removed hardcoded heuristic fake scores (`Originality Score 82%`, `AI-Writing Likelihood Low (<18%)`). Replaced with true Gemini-powered structured academic peer review notes (`/api/ai-paper-review`), returning summary, strengths, weaknesses, methodology concerns, track fit, language quality, and suggested reviewer questions under "AI-assisted Reviewer Notes" with required disclaimer.
+   - **Email Deduplicate & Cold Start Fix**: Added a server-side `dedupeKey` (`paper_review_notif:${id}:${normalizedStatus}`) and disabled the Save button while saving in `AdminSubmissionsPage` to ensure exactly one notification email is dispatched per review decision save. Optimized database cold starts in `databasePg.ts` by caching a `schema_version` in `site_settings` so serverless instances skip redundant full table initialization checks on every normal API request.
+   - **Status Page Redesign**: Redesigned `frontend/src/app/papers/status/page.tsx` with a centered container (`max-width: 1100px`), responsive horizontal/vertical timeline steps, clickable submission cards, committee note callouts, and clean spacing with zero edge-touching.
+   - **Verification**: Backend and frontend production builds pass clean (`npm run build`, `next build`). Committed and pushed to `origin main`.
