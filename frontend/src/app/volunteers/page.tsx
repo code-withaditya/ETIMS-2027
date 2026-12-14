@@ -28,6 +28,26 @@ export default function VolunteerDashboardPage() {
     }
   }, []);
 
+  // Fetch check-in stats & today's count if checkin duty is active
+  useEffect(() => {
+    const fetchCheckinStats = async () => {
+      try {
+        const res = await api.get<{ success: boolean; stats: { checkedInCount: number } }>('/checkin/stats');
+        if (res?.success && res.stats) {
+          const countBadge = document.getElementById('checkin-todays-count');
+          if (countBadge) {
+            countBadge.innerText = `Today's Checked-In: ${res.stats.checkedInCount || 0}`;
+          }
+        }
+      } catch {
+        // ignore
+      }
+    };
+    fetchCheckinStats();
+    const interval = setInterval(fetchCheckinStats, 15000);
+    return () => clearInterval(interval);
+  }, [volunteer]);
+
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -245,18 +265,25 @@ export default function VolunteerDashboardPage() {
 
         {/* Check-In & Badge Desk Duty Panel (If Authorized) */}
         {volunteer.assignedPermissions.some(p => p.toLowerCase().includes('check-in') || p.toLowerCase().includes('badge')) && (
-          <div style={{ background: 'var(--surface)', border: '2px solid var(--accent-gold)', borderRadius: '20px', padding: '2rem', marginBottom: '2.5rem', boxShadow: '0 6px 25px rgba(245, 158, 11, 0.12)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
-              <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: 'var(--amber-50)', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <QrCode size={22} />
-              </div>
-              <div>
-                <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.35rem', fontWeight: 700, color: 'var(--burgundy)', margin: 0 }}>
-                  Duty Active: Check-In & Badge Desk
-                </h3>
-                <div style={{ fontSize: '0.8rem', color: 'var(--muted)', fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
-                  Scan attendee QR pass or enter pass/registration code below.
+          <div id="duty-section-checkin" style={{ background: 'var(--surface)', border: '2px solid var(--accent-gold)', borderRadius: '20px', padding: '2rem', marginBottom: '2.5rem', boxShadow: '0 6px 25px rgba(245, 158, 11, 0.12)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: 'var(--amber-50)', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <QrCode size={22} />
                 </div>
+                <div>
+                  <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.35rem', fontWeight: 700, color: 'var(--burgundy)', margin: 0 }}>
+                    Duty Active: Check-In & Badge Desk
+                  </h3>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--muted)', fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
+                    Scan attendee QR pass or enter pass/registration code below.
+                  </div>
+                </div>
+              </div>
+
+              {/* Today's Check-In Live Count Badge */}
+              <div id="checkin-todays-count" style={{ background: 'var(--navy-900)', color: '#FFFFFF', padding: '0.5rem 1.15rem', borderRadius: '50px', fontSize: '0.825rem', fontWeight: 800, fontFamily: '"Plus Jakarta Sans", sans-serif', boxShadow: '0 4px 12px rgba(11,31,58,0.2)' }}>
+                Today's Checked-In: Loading...
               </div>
             </div>
 
