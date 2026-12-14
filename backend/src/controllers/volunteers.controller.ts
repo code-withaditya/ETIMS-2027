@@ -472,4 +472,52 @@ export class VolunteersController {
       res.status(500).json({ success: false, message: error.message || 'Failed to update session status.' });
     }
   }
+
+  /**
+   * AV & IT Support: Create request by hall, accept it, mark resolved
+   */
+  static async getAvItRequests(_req: AuthRequest, res: Response) {
+    try {
+      const result = await db.query('SELECT * FROM volunteer_avit ORDER BY created_at DESC');
+      res.json({ success: true, requests: result.rows });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to fetch AV/IT requests.' });
+    }
+  }
+
+  static async createAvItRequest(req: AuthRequest, res: Response) {
+    try {
+      const { hall, issueDesc } = req.body;
+      if (!hall || !issueDesc) {
+        return res.status(400).json({ success: false, message: 'Hall and issue description are required.' });
+      }
+      const id = `AV-${Date.now().toString(36).toUpperCase()}`;
+      const now = new Date().toISOString();
+      await db.query(
+        `INSERT INTO volunteer_avit (id, hall, issue_desc, status, created_at)
+         VALUES ($1, $2, $3, 'PENDING', $4)`,
+        [id, String(hall).trim(), String(issueDesc).trim(), now]
+      );
+      const created = await db.query('SELECT * FROM volunteer_avit WHERE id = $1', [id]);
+      res.json({ success: true, request: created.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to create AV/IT request.' });
+    }
+  }
+
+  static async updateAvItStatus(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+      const volName = req.user?.name || 'Volunteer';
+      await db.query(
+        `UPDATE volunteer_avit SET status = $1, assigned_volunteer = COALESCE($2, assigned_volunteer) WHERE id = $3`,
+        [status || 'IN_PROGRESS', status === 'IN_PROGRESS' ? volName : null, id]
+      );
+      const updated = await db.query('SELECT * FROM volunteer_avit WHERE id = $1', [id]);
+      res.json({ success: true, request: updated.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to update AV/IT request status.' });
+    }
+  }
 }

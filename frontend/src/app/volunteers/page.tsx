@@ -27,14 +27,14 @@ export default function VolunteerDashboardPage() {
         alert(err?.message || 'Failed to update session.');
       }
     };
-    (window as any).reportSessionProblem = async (id: string) => {
-      const prob = prompt('Describe the hall or seating problem:');
-      if (!prob) return;
+    (window as any).updateAvIt = async (id: string, status: string) => {
       try {
-        await api.patch(`/volunteers/sessions/${id}/status`, { status: 'ISSUE_REPORTED', problemReport: prob });
-        alert('Problem reported to committee successfully!');
+        await api.patch(`/volunteers/avit/${id}/status`, { status });
+        alert(`AV/IT ticket status updated to ${status}!`);
+        const refreshBtn = document.getElementById('avit-refresh-btn');
+        if (refreshBtn) refreshBtn.click();
       } catch (err: any) {
-        alert(err?.message || 'Failed to report problem.');
+        alert(err?.message || 'Failed to update AV/IT ticket.');
       }
     };
   }, []);
@@ -482,18 +482,73 @@ export default function VolunteerDashboardPage() {
             {activeScreen === 'avit' && (
               <div>
                 <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
-                  Receive and resolve projector, microphone, and internet connectivity requests across conference halls.
+                  Create technical requests by hall, accept pending requests, and mark them resolved. Admins monitor all tickets.
                 </p>
-                <div style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem', marginBottom: '1rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <strong style={{ color: 'var(--navy-900)' }}>Projector HDMI Cable Issue — Hall C</strong>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>Reported 10 mins ago • Status: PENDING</div>
-                    </div>
-                    <button type="button" onClick={() => alert('Marked AV/IT ticket as Resolved.')} className="btn-primary" style={{ fontSize: '0.75rem', backgroundColor: '#10B981', borderColor: '#10B981' }}>
-                      Mark Resolved
-                    </button>
-                  </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const hall = (document.getElementById('avit-hall') as HTMLInputElement)?.value;
+                    const desc = (document.getElementById('avit-desc') as HTMLInputElement)?.value;
+                    if (!hall || !desc) return;
+                    try {
+                      await api.post('/volunteers/avit', { hall, issueDesc: desc });
+                      alert('AV/IT support request submitted successfully!');
+                      (document.getElementById('avit-desc') as HTMLInputElement).value = '';
+                      const refreshBtn = document.getElementById('avit-refresh-btn');
+                      if (refreshBtn) refreshBtn.click();
+                    } catch (err: any) {
+                      alert(err?.message || 'Failed to submit AV/IT request.');
+                    }
+                  }}
+                  style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem', marginBottom: '1.5rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}
+                >
+                  <select id="avit-hall" className="form-control-custom" style={{ width: '160px' }}>
+                    <option value="Hall A">Hall A (CS/AI)</option>
+                    <option value="Hall B">Hall B (Civil/Mech)</option>
+                    <option value="Hall C">Hall C (Auditorium)</option>
+                    <option value="Hall D">Hall D (Seminar Hall)</option>
+                  </select>
+                  <input id="avit-desc" type="text" placeholder="Describe AV/IT issue (e.g. Projector bulb or microphone failure)..." className="form-control-custom" style={{ flex: 1, minWidth: '220px' }} required />
+                  <button type="submit" className="btn-primary" style={{ backgroundColor: 'var(--burgundy)', borderColor: 'var(--burgundy)' }}>Create Request</button>
+                </form>
+
+                <div style={{ marginBottom: '1rem' }}>
+                  <button
+                    id="avit-refresh-btn"
+                    type="button"
+                    onClick={async () => {
+                      const container = document.getElementById('avit-list-container');
+                      if (container) container.innerHTML = '<div style="color:var(--muted);padding:1rem;">Loading AV/IT requests...</div>';
+                      try {
+                        const res = await api.get<{ success: boolean; requests: any[] }>('/volunteers/avit');
+                        if (res?.success && Array.isArray(res.requests) && container) {
+                          container.innerHTML = res.requests.length === 0 ? '<div style="color:var(--muted);">No pending AV/IT requests.</div>' : res.requests.map(r => `
+                            <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:1.25rem;margin-bottom:1rem;">
+                              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;">
+                                <div>
+                                  <h4 style="color:var(--navy-900);font-weight:700;margin:0 0 0.3rem 0;">${r.hall} — ${r.issue_desc}</h4>
+                                  <div style="font-size:0.78rem;color:var(--muted);">Status: <strong style="color:${r.status === 'RESOLVED' ? '#10B981' : r.status === 'IN_PROGRESS' ? '#F59E0B' : '#EF4444'}">${r.status}</strong> ${r.assigned_volunteer ? `| Handled by: ${r.assigned_volunteer}` : ''}</div>
+                                </div>
+                                <div style="display:flex;gap:0.5rem;">
+                                  ${r.status === 'PENDING' ? `<button type="button" onclick="window.updateAvIt('${r.id}', 'IN_PROGRESS')" class="btn-secondary" style="padding:0.3rem 0.75rem;font-size:0.75rem;">Accept Request</button>` : ''}
+                                  ${r.status !== 'RESOLVED' ? `<button type="button" onclick="window.updateAvIt('${r.id}', 'RESOLVED')" class="btn-primary" style="padding:0.3rem 0.75rem;font-size:0.75rem;background:#10B981;border-color:#10B981;">Mark Resolved</button>` : '<span style="color:#10B981;font-weight:700;font-size:0.8rem;">✓ Resolved</span>'}
+                                </div>
+                              </div>
+                            </div>
+                          `).join('');
+                        }
+                      } catch {
+                        if (container) container.innerHTML = '<div style="color:#DC2626;">Failed to load AV/IT requests.</div>';
+                      }
+                    }}
+                    className="btn-secondary"
+                    style={{ fontSize: '0.8125rem' }}
+                  >
+                    Refresh AV/IT Tickets
+                  </button>
+                </div>
+                <div id="avit-list-container">
+                  <div style={{ color: 'var(--muted)', padding: '1rem' }}>Click "Refresh AV/IT Tickets" to load active technical requests.</div>
                 </div>
               </div>
             )}
