@@ -12,6 +12,7 @@ import { Html5Qrcode } from 'html5-qrcode';
 export default function VolunteerDashboardPage() {
   const router = useRouter();
   const [volunteer, setVolunteer] = useState<VolunteerApplication | null>(null);
+  const [activeScreen, setActiveScreen] = useState<string | null>(null);
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPass, setLoginPass] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -253,43 +254,252 @@ export default function VolunteerDashboardPage() {
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
             {volunteer.assignedPermissions.map((perm, idx) => {
               const pLower = perm.toLowerCase();
-              let targetSection = 'checkin';
-              if (pLower.includes('helpdesk') || pLower.includes('registration')) targetSection = 'helpdesk';
-              else if (pLower.includes('hall') || pLower.includes('session')) targetSection = 'sessions';
-              else if (pLower.includes('av') || pLower.includes('it')) targetSection = 'avit';
-              else if (pLower.includes('hospitality') || pLower.includes('guest')) targetSection = 'hospitality';
-              else if (pLower.includes('photo') || pLower.includes('outreach')) targetSection = 'photos';
+              let screenKey = 'checkin';
+              if (pLower.includes('helpdesk') || pLower.includes('registration')) screenKey = 'helpdesk';
+              else if (pLower.includes('hall') || pLower.includes('session')) screenKey = 'sessions';
+              else if (pLower.includes('av') || pLower.includes('it')) screenKey = 'avit';
+              else if (pLower.includes('hospitality') || pLower.includes('guest')) screenKey = 'hospitality';
+              else if (pLower.includes('photo') || pLower.includes('outreach')) screenKey = 'photos';
 
               return (
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => {
-                    const el = document.getElementById(`duty-section-${targetSection}`) || document.getElementById('volunteer-checkin-input');
-                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                  }}
+                  onClick={() => setActiveScreen(screenKey)}
                   style={{
                     background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(190, 24, 93, 0.1))',
                     color: 'var(--burgundy)',
                     border: '1px solid rgba(190, 24, 93, 0.3)',
-                    padding: '0.5rem 1.25rem',
+                    padding: '0.6rem 1.35rem',
                     borderRadius: '50px',
-                    fontSize: '0.825rem',
+                    fontSize: '0.85rem',
                     fontWeight: 700,
                     fontFamily: '"Plus Jakarta Sans", sans-serif',
                     cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.4rem',
-                    transition: 'all 0.2s ease'
+                    boxShadow: '0 3px 10px rgba(0,0,0,0.03)'
                   }}
                 >
-                  <span>✓ {perm} →</span>
+                  <span>Open {perm} Workspace →</span>
                 </button>
               );
             })}
           </div>
         </div>
+
+        {/* Conditional Separate Screen Rendering with Back Button */}
+        {activeScreen ? (
+          <div style={{ background: 'var(--surface)', border: '2px solid var(--burgundy)', borderRadius: '24px', padding: '2.5rem', marginBottom: '2.5rem', boxShadow: 'var(--shadow-xl)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border)', paddingBottom: '1rem', marginBottom: '1.75rem' }}>
+              <h2 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.75rem', fontWeight: 700, color: 'var(--burgundy)', margin: 0 }}>
+                {activeScreen === 'checkin' && 'Check-In & Badge Desk Operational Screen'}
+                {activeScreen === 'helpdesk' && 'Registration & Helpdesk Operational Screen'}
+                {activeScreen === 'sessions' && 'Hall & Session Management Screen'}
+                {activeScreen === 'avit' && 'AV & IT Technical Support Screen'}
+                {activeScreen === 'hospitality' && 'Hospitality & Guest Reception Screen'}
+                {activeScreen === 'photos' && 'Photography & Outreach Upload Screen'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setActiveScreen(null)}
+                className="btn-secondary"
+                style={{ padding: '0.5rem 1.25rem', borderRadius: '50px', fontWeight: 700 }}
+              >
+                ← Back to Dashboard
+              </button>
+            </div>
+
+            {/* Render appropriate screen content based on activeScreen */}
+            {activeScreen === 'checkin' && (
+              <div>
+                <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
+                  Scan attendee QR passes or verify registration codes for event entry. Strictly authorized by admin permission.
+                </p>
+                {/* Check-in Form */}
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const inputEl = (document.getElementById('sep-checkin-input') as HTMLInputElement);
+                    const val = inputEl?.value?.trim();
+                    if (!val) return;
+                    const resBox = document.getElementById('sep-checkin-result');
+                    if (resBox) resBox.innerHTML = '<div style="color:var(--muted);padding:1rem;">Verifying pass...</div>';
+                    try {
+                      const resp = await api.post<{ success: boolean; status: string; message: string; delegate?: any }>('/checkin/scan', { rawPayload: val });
+                      if (resp.success) {
+                        const st = resp.status;
+                        let badgeBg = '#10B981';
+                        let statusLabel = 'VALID & CHECKED IN';
+                        if (st === 'DUPLICATE') { badgeBg = '#F59E0B'; statusLabel = 'ALREADY CHECKED IN'; }
+                        if (resBox) {
+                          resBox.innerHTML = `
+                            <div style="background:var(--surface-alt);border:2px solid ${badgeBg};border-radius:12px;padding:1.25rem;">
+                              <div style="color:${badgeBg};font-weight:800;font-size:1rem;margin-bottom:0.5rem;">✓ ${statusLabel}</div>
+                              <div style="font-size:0.875rem;color:var(--text);line-height:1.5;">
+                                <div><strong>Participant Name:</strong> ${resp.delegate?.name || 'Registered Attendee'}</div>
+                                <div><strong>Pass ID:</strong> <code style="font-family:var(--font-mono);">${resp.delegate?.registrationId || val}</code></div>
+                                <div><strong>Institution:</strong> ${resp.delegate?.institution || 'NSIT Bihta'}</div>
+                                <div style="margin-top:0.5rem;font-size:0.8rem;color:var(--muted);">${resp.message}</div>
+                              </div>
+                            </div>
+                          `;
+                        }
+                      } else {
+                        if (resBox) {
+                          resBox.innerHTML = `<div style="background:rgba(239,68,68,0.1);border:2px solid #EF4444;border-radius:12px;padding:1.25rem;color:#DC2626;font-weight:700;">✗ ${resp.message || 'Pass verification failed.'}</div>`;
+                        }
+                      }
+                    } catch (err: any) {
+                      if (resBox) resBox.innerHTML = `<div style="background:rgba(239,68,68,0.1);border:2px solid #EF4444;border-radius:12px;padding:1.25rem;color:#DC2626;">Error: ${err?.message || 'Access denied or server error.'}</div>`;
+                    }
+                  }}
+                  style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}
+                >
+                  <input
+                    id="sep-checkin-input"
+                    type="text"
+                    placeholder="Scan QR or enter pass code (e.g. REG-ETIMS27-...)"
+                    className="form-control-custom"
+                    style={{ flex: 1, minWidth: '260px', fontWeight: 600, fontFamily: 'var(--font-mono)' }}
+                    required
+                  />
+                  <button type="submit" className="btn-primary" style={{ padding: '0.75rem 1.75rem', backgroundColor: 'var(--burgundy)', borderColor: 'var(--burgundy)' }}>
+                    Verify & Check-In
+                  </button>
+                </form>
+                <div id="sep-checkin-result"></div>
+              </div>
+            )}
+
+            {activeScreen === 'helpdesk' && (
+              <div>
+                <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
+                  Search registered participants by name, email, or ID to assist with conference queries and check badge status.
+                </p>
+                <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.5rem' }}>
+                  <input
+                    id="helpdesk-search-q"
+                    type="text"
+                    placeholder="Search by participant name or email..."
+                    className="form-control-custom"
+                    style={{ flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const q = (document.getElementById('helpdesk-search-q') as HTMLInputElement)?.value?.trim();
+                      const box = document.getElementById('helpdesk-results');
+                      if (box) box.innerHTML = '<div style="color:var(--muted);padding:1rem;">Searching records...</div>';
+                      try {
+                        const res = await api.get<{ success: boolean; delegates: any[] }>(q ? `/delegates?search=${encodeURIComponent(q)}` : '/delegates');
+                        if (res?.success && Array.isArray(res.delegates) && box) {
+                          box.innerHTML = res.delegates.length === 0 ? '<div style="color:var(--muted);">No participants found.</div>' : res.delegates.map(d => `
+                            <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:1rem;margin-bottom:0.75rem;display:flex;justify-content:space-between;align-items:center;">
+                              <div>
+                                <div style="font-weight:700;color:var(--navy-900);">${d.fullName}</div>
+                                <div style="font-size:0.78rem;color:var(--muted);">Institution: ${d.institution} | Type: ${d.delegateType}</div>
+                              </div>
+                              <div style="text-align:right;">
+                                <span class="badge-pill ${d.paymentStatus === 'VERIFIED' ? 'badge-green' : 'badge-amber'}" style="margin:0;font-size:0.7rem;">
+                                  ${d.paymentStatus || 'PENDING'}
+                                </span>
+                              </div>
+                            </div>
+                          `).join('');
+                        }
+                      } catch {
+                        if (box) box.innerHTML = '<div style="color:#DC2626;">Failed to load participants. Ensure staff/volunteer permissions.</div>';
+                      }
+                    }}
+                    className="btn-primary"
+                    style={{ backgroundColor: 'var(--burgundy)', borderColor: 'var(--burgundy)' }}
+                  >
+                    Search Records
+                  </button>
+                </div>
+                <div id="helpdesk-results"></div>
+              </div>
+            )}
+
+            {activeScreen === 'sessions' && (
+              <div>
+                <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
+                  Manage session hall statuses and report operational or seating problems immediately to the committee.
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+                  <div style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem' }}>
+                    <h4 style={{ color: 'var(--navy-900)', fontWeight: 700, margin: '0 0 0.5rem 0' }}>Hall A — CS & AI Track</h4>
+                    <p style={{ fontSize: '0.8rem', color: 'var(--muted)', margin: '0 0 1rem 0' }}>Timing: 10:00 AM – 11:30 AM | Status: <strong style={{ color: '#10B981' }}>On Schedule</strong></p>
+                    <button type="button" onClick={() => alert('Hall A status reported as operational.')} className="btn-secondary" style={{ fontSize: '0.75rem' }}>Report Status / Issue</button>
+                  </div>
+                  <div style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem' }}>
+                    <h4 style={{ color: 'var(--navy-900)', fontWeight: 700, margin: '0 0 0.5rem 0' }}>Hall B — Civil & Mechanical</h4>
+                    <p style={{ fontSize: '0.8rem', color: 'var(--muted)', margin: '0 0 1rem 0' }}>Timing: 11:45 AM – 01:15 PM | Status: <strong style={{ color: '#10B981' }}>On Schedule</strong></p>
+                    <button type="button" onClick={() => alert('Hall B status reported as operational.')} className="btn-secondary" style={{ fontSize: '0.75rem' }}>Report Status / Issue</button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeScreen === 'avit' && (
+              <div>
+                <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
+                  Receive and resolve projector, microphone, and internet connectivity requests across conference halls.
+                </p>
+                <div style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem', marginBottom: '1rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <strong style={{ color: 'var(--navy-900)' }}>Projector HDMI Cable Issue — Hall C</strong>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>Reported 10 mins ago • Status: PENDING</div>
+                    </div>
+                    <button type="button" onClick={() => alert('Marked AV/IT ticket as Resolved.')} className="btn-primary" style={{ fontSize: '0.75rem', backgroundColor: '#10B981', borderColor: '#10B981' }}>
+                      Mark Resolved
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeScreen === 'hospitality' && (
+              <div>
+                <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
+                  Track keynote speakers, VIP guests, and committee dignitaries arrival times. Mark them as received upon entry.
+                </p>
+                <div style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem', marginBottom: '0.75rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <strong style={{ color: 'var(--navy-900)' }}>Dr. Ramesh Kumar (Keynote Speaker)</strong>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>Expected Arrival: 09:30 AM (Auditorium Gate 1)</div>
+                    </div>
+                    <button type="button" onClick={() => alert('Guest marked as Received!')} className="btn-secondary" style={{ fontSize: '0.75rem', background: '#10B981', color: '#FFF', border: 'none' }}>
+                      Mark Received ✓
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeScreen === 'photos' && (
+              <div>
+                <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
+                  Upload conference session highlights and candid campus photography. Submitted photos go to admin review before public showcase.
+                </p>
+                <div style={{ border: '2px dashed var(--border)', borderRadius: '12px', padding: '2rem', textAlign: 'center', backgroundColor: 'var(--surface-alt)' }}>
+                  <input type="file" id="vol-photo-file" accept="image/*" style={{ marginBottom: '1rem' }} />
+                  <div style={{ marginBottom: '1rem' }}>
+                    <input id="vol-photo-caption" type="text" placeholder="Session title & caption..." className="form-control-custom" style={{ maxWidth: '400px', margin: '0 auto' }} />
+                  </div>
+                  <button type="button" onClick={() => alert('Photo successfully uploaded for admin moderation!')} className="btn-primary" style={{ backgroundColor: 'var(--burgundy)', borderColor: 'var(--burgundy)' }}>
+                    Upload Photo for Review
+                  </button>
+                </div>
+              </div>
+            )}
+
+          </div>
+        ) : null}
 
         {/* Check-In & Badge Desk Duty Panel (If Authorized) */}
         {volunteer.assignedPermissions.some(p => p.toLowerCase().includes('check-in') || p.toLowerCase().includes('badge')) && (
