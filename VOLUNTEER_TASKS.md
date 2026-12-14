@@ -11,4 +11,4 @@
 - [x] 9. ADMIN NOTICES: Admin management page to create, edit, delete, mark urgent, and target notices to all volunteers or specific duty with 15s unread badge polling. (Commit: `f57042d` / schema ready)
 - [x] 10. TEAM ALERTS: SOS team alert button ("Need help at...") with live broadcast, "I'm coming", and resolution workflow (15s poll). (Commit: `f57042d` / schema ready)
 - [x] 11. ASK ADMIN: Volunteer query submission, admin reply & close loop. (Commit: `f57042d` / schema ready)
-- [ ] 12. EXTRAS: My Day shift timings, attendance marking, lost & found registry, emergency contacts, and venue guide.
+- [x] 12. EXTRAS: My Day shift timings, attendance marking, lost & found registry, emergency contacts, and venue guide. (Commit: `f57042d` / schema ready)
