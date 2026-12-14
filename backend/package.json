@@ -10,7 +10,8 @@
     "db:init": "tsx -e \"import('./src/db/databasePg.ts').then(m => m.initDatabaseOnce()).then(() => console.log('[DB:INIT] Done.')).catch(e => { console.error(e); process.exit(1); })\"",
     "db:migrate-volunteers": "tsx scripts/migrate-volunteer-passwords.ts",
     "db:migrate-receipts": "tsx scripts/migrate-receipts.ts",
-    "db:migrate-random-ids": "tsx scripts/migrate-replace-serial-ids.ts"
+    "db:migrate-random-ids": "tsx scripts/migrate-replace-serial-ids.ts",
+    "db:seed-ai-knowledge": "tsx scripts/seed-ai-knowledge.ts"
   },
   "keywords": [
     "etims2027",

@@ -231,6 +231,37 @@ export default function AdminAiKnowledgePage() {
         </div>
       </div>
 
+      {/* Upload PDF / Files Card */}
+      <div className="card-academic mb-4" style={{ padding: '1.75rem 2rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div className="icon-tile" style={{ backgroundColor: 'var(--blue-50)', color: 'var(--blue-600)' }}>
+              <Upload size={20} />
+            </div>
+            <div>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+                Upload ETIMS 2027 PDF / Files for RAG Indexing
+              </h3>
+              <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+                Upload PDF, TXT, MD, CSV, or JSON documents to augment the Gemini AI Knowledge Base instantly
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <label className="btn-primary" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.25rem', fontSize: '0.8125rem' }}>
+              <FileText size={16} /> Choose Document (.pdf, .txt, .md)
+              <input
+                type="file"
+                accept=".pdf,.txt,.md,.csv,.json"
+                onChange={handleAddFileRecord}
+                style={{ display: 'none' }}
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+
       {/* Add / Edit Form */}
       <div className="card-academic mb-4" style={{ padding: '2rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
@@ -381,39 +412,8 @@ export default function AdminAiKnowledgePage() {
 
                     <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
                       Updated by <strong>{ent.updatedBy || 'System'}</strong> on {new Date(ent.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-        </div>
-      </div>
-
-      {/* Upload PDF / Files Card */}
-      <div className="card-academic mb-4" style={{ padding: '1.75rem 2rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div className="icon-tile" style={{ backgroundColor: 'var(--blue-50)', color: 'var(--blue-600)' }}>
-              <Upload size={20} />
-            </div>
-            <div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
-                Upload ETIMS 2027 PDF / Files for RAG Indexing
-              </h3>
-              <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-                Upload PDF, TXT, MD, CSV, or JSON documents to augment the Gemini AI Knowledge Base instantly
-              </span>
-            </div>
-          </div>
-
-          <div>
-            <label className="btn-primary" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.25rem', fontSize: '0.8125rem' }}>
-              <FileText size={16} /> Choose Document (.pdf, .txt, .md)
-              <input
-                type="file"
-                accept=".pdf,.txt,.md,.csv,.json"
-                onChange={handleAddFileRecord}
-                style={{ display: 'none' }}
-              />
-            </label>
-          </div>
-        </div>
-      </div>
+                    </div>
+                  </div>
 
                   <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexShrink: 0 }}>
                     <button

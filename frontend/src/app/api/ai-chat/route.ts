@@ -22,9 +22,27 @@ export async function POST(req: Request) {
       const titleL = (k.title || '').toLowerCase();
       const contentL = (k.content || '').toLowerCase();
       const catL = (k.category || '').toLowerCase();
-      const words = qLower.split(/\s+/).filter((w: string) => w.length > 2);
-      for (const w of words) {
-        if (titleL.includes(w)) score += 3;
+
+      // Synonym expansion & boosting
+      const queryKeywords = qLower.split(/\s+/).filter((w: string) => w.length > 2);
+      if (qLower.includes('fee') || qLower.includes('cost') || qLower.includes('price') || qLower.includes('kitni')) {
+        queryKeywords.push('fee', 'faculty', 'industry', 'rs', 'rupees');
+      }
+      if (qLower.includes('date') || qLower.includes('deadline') || qLower.includes('last date')) {
+        queryKeywords.push('deadline', 'provisional', 'march', 'july');
+      }
+      if (qLower.includes('scopus') || qLower.includes('indexing') || qLower.includes('publication')) {
+        queryKeywords.push('indexing', 'publisher', 'organising', 'explore');
+      }
+      if (qLower.includes('convenor') || qLower.includes('contact') || qLower.includes('phone') || qLower.includes('email')) {
+        queryKeywords.push('atif', 'hussain', 'etims2027@nsiterp.in');
+      }
+      if (qLower.includes('t6') || qLower.includes('track 6')) {
+        queryKeywords.push('t6', 'applied science');
+      }
+
+      for (const w of queryKeywords) {
+        if (titleL.includes(w)) score += 4;
         if (contentL.includes(w)) score += 1;
         if (catL.includes(w)) score += 2;
       }
