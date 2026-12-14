@@ -155,6 +155,51 @@ function DelegateFeesContent() {
     return createQrPassPayload(activeReg.id, passTheme, 'v1');
   }, [activeReg?.paymentStatus, activeReg?.id, passTheme]);
 
+  const [isLoadingReg, setIsLoadingReg] = useState(true);
+  const [regFetchError, setRegFetchError] = useState<string | null>(null);
+
+  const fetchRegistrationStatus = async () => {
+    if (!session?.delegateId) {
+      setIsLoadingReg(false);
+      return;
+    }
+    setRegFetchError(null);
+    try {
+      const res = await api.get<{ success: boolean; registration: any }>('/payments/my');
+      const r = res?.registration;
+      if (r) {
+        setActiveReg({
+          id: r.id,
+          delegateId: r.delegate_id,
+          delegateName: profile?.fullName || session.email,
+          delegateEmail: session.email,
+          delegateMobile: session.mobile || '',
+          delegateType: profile?.delegateType || 'student',
+          institution: profile?.institution || 'NSIT Bihta',
+          categoryCode: r.category_code,
+          categoryLabel: r.category_name,
+          slab: r.is_early_bird ? 'early' : 'regular',
+          amountInr: Number(r.amount_paid) || Number(r.base_fee) || 0,
+          paymentStatus: r.payment_status,
+          paymentMethod: r.payment_mode || 'bank_transfer',
+          transactionId: r.bank_ref_no || r.phonepe_txn_id,
+          receiptNumber: r.receipt_number,
+          verificationNote: r.verification_note || '',
+          qrPayload: r.qr_payload,
+          paidAt: r.paid_at,
+          isCheckedIn: Boolean(r.is_checked_in),
+          createdAt: r.created_at,
+        } as any);
+      } else {
+        setActiveReg(undefined);
+      }
+    } catch (err: any) {
+      setRegFetchError(err?.message || 'Failed to verify payment status.');
+    } finally {
+      setIsLoadingReg(false);
+    }
+  };
+
   useEffect(() => {
     const bName = localStorage.getItem('etims_bank_name');
     const bAcc = localStorage.getItem('etims_bank_acc');
@@ -171,58 +216,26 @@ function DelegateFeesContent() {
     }
     if (bQr) setQrCodeUrl(bQr);
 
-    const fetches: Promise<any>[] = [
-      CmsService.fetchPublicSettings()
-        .then(({ settings }) => {
-          const b = settings?.bank_upi_settings;
-          if (b) {
-            setBankDetails({
-              name: b.bankName || 'State Bank of India (NSIT Bihta Conference A/C)',
-              acc: b.bankAccNo || '39820100012345',
-              ifsc: b.bankIfsc || 'SBIN0015123',
-              upi: b.upiId || 'nsit.etims2027@sbi',
-            });
-            if (b.qrCodeUrl) setQrCodeUrl(b.qrCodeUrl);
-          }
-        }),
-      CmsService.fetchFees(),
-    ];
+    CmsService.fetchPublicSettings()
+      .then(({ settings }) => {
+        const b = settings?.bank_upi_settings;
+        if (b) {
+          setBankDetails({
+            name: b.bankName || 'State Bank of India (NSIT Bihta Conference A/C)',
+            acc: b.bankAccNo || '39820100012345',
+            ifsc: b.bankIfsc || 'SBIN0015123',
+            upi: b.upiId || 'nsit.etims2027@sbi',
+          });
+          if (b.qrCodeUrl) setQrCodeUrl(b.qrCodeUrl);
+        }
+      });
+    CmsService.fetchFees();
 
-    if (session?.delegateId) {
-      fetches.push(
-        api
-          .get<{ success: boolean; registration: any }>('/payments/my')
-          .then((res) => {
-            const r = res?.registration;
-            if (r) {
-              setActiveReg({
-                id: r.id,
-                delegateId: r.delegate_id,
-                delegateName: profile?.fullName || session.email,
-                delegateEmail: session.email,
-                delegateMobile: session.mobile || '',
-                delegateType: profile?.delegateType || 'student',
-                institution: profile?.institution || 'NSIT Bihta',
-                categoryCode: r.category_code,
-                categoryLabel: r.category_name,
-                slab: r.is_early_bird ? 'early' : 'regular',
-                amountInr: Number(r.amount_paid) || Number(r.base_fee) || 0,
-                paymentStatus: r.payment_status,
-                paymentMethod: r.payment_mode || 'bank_transfer',
-                transactionId: r.bank_ref_no || r.phonepe_txn_id,
-                receiptNumber: r.receipt_number,
-                verificationNote: r.verification_note || '',
-                qrPayload: r.qr_payload,
-                paidAt: r.paid_at,
-                isCheckedIn: Boolean(r.is_checked_in),
-                createdAt: r.created_at,
-              } as any);
-            }
-          })
-      );
-    }
+    fetchRegistrationStatus();
 
-    Promise.allSettled(fetches);
+    // Auto-poll status every 15s to update without manual refresh
+    const pollInterval = setInterval(fetchRegistrationStatus, 15000);
+    return () => clearInterval(pollInterval);
   }, [session?.delegateId]);
 
   // Determine applicable fee category
@@ -317,8 +330,36 @@ function DelegateFeesContent() {
           </p>
         </div>
 
-        {/* State A: Payment Verified -> Printable Pass & QR Pass */}
-        {activeReg && activeReg.paymentStatus === 'VERIFIED' ? (
+        {/* Loading / Error / Verified / Pending / Unpaid States */}
+        {isLoadingReg ? (
+          <div className="card-academic" style={{ padding: '4rem 2rem', textAlign: 'center' }}>
+            <RefreshCw size={36} className="fa-spin" style={{ color: 'var(--burgundy)', margin: '0 auto 1rem auto', animation: 'spin 1s linear infinite' }} />
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '0.35rem' }}>
+              Loading Payment & Registration Status...
+            </h3>
+            <p style={{ fontSize: '0.875rem', color: 'var(--muted)', margin: 0 }}>
+              Please wait while we retrieve your verified conference pass and fee status.
+            </p>
+          </div>
+        ) : regFetchError ? (
+          <div className="card-academic" style={{ padding: '3rem 2rem', textAlign: 'center', border: '2px solid var(--red-300)', backgroundColor: 'var(--red-50)' }}>
+            <AlertCircle size={36} style={{ color: 'var(--red-600)', margin: '0 auto 1rem auto' }} />
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#991B1B', marginBottom: '0.35rem' }}>
+              Failed to Load Payment Status
+            </h3>
+            <p style={{ fontSize: '0.875rem', color: '#7F1D1D', maxWidth: '450px', margin: '0 auto 1.25rem auto' }}>
+              {regFetchError}
+            </p>
+            <button
+              type="button"
+              onClick={fetchRegistrationStatus}
+              className="btn-primary"
+              style={{ padding: '0.5rem 1.5rem', backgroundColor: 'var(--burgundy)', borderColor: 'var(--burgundy)' }}
+            >
+              Retry Connection
+            </button>
+          </div>
+        ) : activeReg && activeReg.paymentStatus === 'VERIFIED' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
             
             {/* Success Banner */}
