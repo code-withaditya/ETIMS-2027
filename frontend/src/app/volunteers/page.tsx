@@ -4,8 +4,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { VolunteerService, VolunteerApplication } from '@/services/volunteer.service';
-import { Users, Award, Download, Printer, ArrowRight, ShieldCheck, CheckCircle2, UserCheck, LogOut } from 'lucide-react';
+import { Users, Award, Download, Printer, ArrowRight, ShieldCheck, CheckCircle2, UserCheck, LogOut, QrCode, Search, AlertCircle } from 'lucide-react';
 import { EtimsLogo } from '@/components/EtimsLogo';
+import { api } from '@/services/apiClient';
 
 export default function VolunteerDashboardPage() {
   const router = useRouter();
@@ -200,7 +201,7 @@ export default function VolunteerDashboardPage() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
             {volunteer.assignedPermissions.map((perm, idx) => (
               <div key={idx} style={{ background: 'rgba(245, 158, 11, 0.1)', color: '#B45309', border: '1px solid rgba(190, 24, 93, 0.25)', padding: '0.4rem 1rem', borderRadius: '50px', fontSize: '0.825rem', fontWeight: 700, fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
                 ✓ {perm}
@@ -208,6 +209,119 @@ export default function VolunteerDashboardPage() {
             ))}
           </div>
         </div>
+
+        {/* Check-In & Badge Desk Duty Panel (If Authorized) */}
+        {volunteer.assignedPermissions.some(p => p.toLowerCase().includes('check-in') || p.toLowerCase().includes('badge')) && (
+          <div style={{ background: 'var(--surface)', border: '2px solid var(--accent-gold)', borderRadius: '20px', padding: '2rem', marginBottom: '2.5rem', boxShadow: '0 6px 25px rgba(245, 158, 11, 0.12)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
+              <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: 'var(--amber-50)', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <QrCode size={22} />
+              </div>
+              <div>
+                <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.35rem', fontWeight: 700, color: 'var(--burgundy)', margin: 0 }}>
+                  Duty Active: Check-In & Badge Desk
+                </h3>
+                <div style={{ fontSize: '0.8rem', color: 'var(--muted)', fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
+                  Scan attendee QR pass or enter pass/registration code below.
+                </div>
+              </div>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const inputEl = (document.getElementById('volunteer-checkin-input') as HTMLInputElement);
+                const val = inputEl?.value?.trim();
+                if (!val) return;
+                const resMsgEl = document.getElementById('checkin-result-box');
+                if (resMsgEl) resMsgEl.innerHTML = '<div style="color:var(--muted);padding:1rem;">Verifying pass...</div>';
+
+                try {
+                  const token = localStorage.getItem('etims.jwt_token') || '';
+                  const resp = await api.post<{ success: boolean; status: string; message: string; delegate?: any }>('/checkin/scan', { rawPayload: val });
+                  if (resp.success) {
+                    const st = resp.status;
+                    let badgeBg = '#10B981';
+                    let statusLabel = 'VALID & CHECKED IN';
+                    if (st === 'DUPLICATE') {
+                      badgeBg = '#F59E0B';
+                      statusLabel = 'ALREADY CHECKED IN';
+                    }
+                    if (resMsgEl) {
+                      resMsgEl.innerHTML = `
+                        <div style="background:var(--surface-alt);border:2px solid ${badgeBg};border-radius:12px;padding:1.25rem;font-family:'Plus Jakarta Sans',sans-serif;">
+                          <div style="display:flex;align-items:center;gap:0.5rem;color:${badgeBg};font-weight:800;font-size:1rem;margin-bottom:0.5rem;">
+                            ✓ ${statusLabel}
+                          </div>
+                          <div style="font-size:0.875rem;color:var(--text);line-height:1.5;">
+                            <div><strong>Participant Name:</strong> ${resp.delegate?.name || 'Registered Attendee'}</div>
+                            <div><strong>Pass ID / Reg ID:</strong> <code style="font-family:var(--font-mono);">${resp.delegate?.registrationId || val}</code></div>
+                            <div><strong>Institution:</strong> ${resp.delegate?.institution || 'NSIT Bihta'}</div>
+                            <div style="margin-top:0.5rem;font-size:0.8rem;color:var(--muted);">${resp.message}</div>
+                          </div>
+                        </div>
+                      `;
+                    }
+                  } else {
+                    if (resMsgEl) {
+                      resMsgEl.innerHTML = `
+                        <div style="background:rgba(239,68,68,0.1);border:2px solid #EF4444;border-radius:12px;padding:1.25rem;font-family:'Plus Jakarta Sans',sans-serif;color:#DC2626;">
+                          <div style="font-weight:800;font-size:1rem;margin-bottom:0.3rem;">✗ INVALID / NOT PAID</div>
+                          <div style="font-size:0.875rem;">${resp.message || 'Pass verification failed or registration fee payment pending.'}</div>
+                        </div>
+                      `;
+                    }
+                  }
+                } catch (err: any) {
+                  const errEl = document.getElementById('checkin-result-box');
+                  if (errEl) {
+                    errEl.innerHTML = `
+                      <div style="background:rgba(239,68,68,0.1);border:2px solid #EF4444;border-radius:12px;padding:1.25rem;font-family:'Plus Jakarta Sans',sans-serif;color:#DC2626;">
+                        <div style="font-weight:800;font-size:1rem;margin-bottom:0.3rem;">✗ CHECK-IN ERROR / FORBIDDEN</div>
+                        <div style="font-size:0.875rem;">${errEl && err.message ? err.message : 'Server error or permission denied (Ensure Check-In permission is assigned by Admin).'}</div>
+                      </div>
+                    `;
+                  }
+                }
+              }}
+              style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', fontFamily: '"Plus Jakarta Sans", sans-serif' }}
+            >
+              <div style={{ flex: 1, minWidth: '260px', position: 'relative' }}>
+                <input
+                  id="volunteer-checkin-input"
+                  type="text"
+                  placeholder="Scan QR or enter pass code (e.g. REG-ETIMS27-...)"
+                  className="form-control-custom"
+                  style={{ fontSize: '0.875rem', fontWeight: 600, fontFamily: 'var(--font-mono)' }}
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                style={{
+                  background: 'linear-gradient(135deg, #F59E0B, #D97706)',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  padding: '0.75rem 1.75rem',
+                  borderRadius: '50px',
+                  fontWeight: 700,
+                  fontSize: '0.875rem',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  fontFamily: '"Plus Jakarta Sans", sans-serif',
+                  boxShadow: '0 4px 15px rgba(245, 158, 11, 0.28)'
+                }}
+              >
+                <Search size={16} />
+                <span>Verify & Check-In</span>
+              </button>
+            </form>
+
+            <div id="checkin-result-box" style={{ marginTop: '1.25rem' }}></div>
+          </div>
+        )}
 
         {/* Virtual Volunteer ID Card Section */}
         <div style={{ marginBottom: '2rem', textAlign: 'center' }}>
