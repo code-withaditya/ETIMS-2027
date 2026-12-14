@@ -197,17 +197,49 @@ export default function VolunteerDashboardPage() {
                 Assigned Conference Duties & Permissions
               </h3>
               <div style={{ fontSize: '0.8rem', color: 'var(--muted)', fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
-                Authorized operational roles for ETIMS 2027 at NSIT Bihta
+                Tap any authorized duty below to launch its dedicated operational workspace
               </div>
             </div>
           </div>
 
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-            {volunteer.assignedPermissions.map((perm, idx) => (
-              <div key={idx} style={{ background: 'rgba(245, 158, 11, 0.1)', color: '#B45309', border: '1px solid rgba(190, 24, 93, 0.25)', padding: '0.4rem 1rem', borderRadius: '50px', fontSize: '0.825rem', fontWeight: 700, fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
-                ✓ {perm}
-              </div>
-            ))}
+            {volunteer.assignedPermissions.map((perm, idx) => {
+              const pLower = perm.toLowerCase();
+              let targetSection = 'checkin';
+              if (pLower.includes('helpdesk') || pLower.includes('registration')) targetSection = 'helpdesk';
+              else if (pLower.includes('hall') || pLower.includes('session')) targetSection = 'sessions';
+              else if (pLower.includes('av') || pLower.includes('it')) targetSection = 'avit';
+              else if (pLower.includes('hospitality') || pLower.includes('guest')) targetSection = 'hospitality';
+              else if (pLower.includes('photo') || pLower.includes('outreach')) targetSection = 'photos';
+
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById(`duty-section-${targetSection}`) || document.getElementById('volunteer-checkin-input');
+                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }}
+                  style={{
+                    background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(190, 24, 93, 0.1))',
+                    color: 'var(--burgundy)',
+                    border: '1px solid rgba(190, 24, 93, 0.3)',
+                    padding: '0.5rem 1.25rem',
+                    borderRadius: '50px',
+                    fontSize: '0.825rem',
+                    fontWeight: 700,
+                    fontFamily: '"Plus Jakarta Sans", sans-serif',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  <span>✓ {perm} →</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

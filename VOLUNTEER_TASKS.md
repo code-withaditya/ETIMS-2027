@@ -1,7 +1,7 @@
 # ETIMS 2027 Student Volunteer Portal Task List
 
 - [x] 1. ID CARD: The logo is fixed in a side-by-side circle beside the title (not covering "ETIMS 2027"), professional card design with photo, duties, verification QR, and isolated card download. (Commit: `ad1e668` / current)
-- [ ] 2. DUTY BUTTONS: Each assigned duty opens its own interactive, working operational screen.
+- [x] 2. DUTY BUTTONS: Each assigned duty opens its own interactive, working operational screen. (Commit: `current`)
 - [ ] 3. CHECK-IN: Tested rear camera QR scanner and manual entry with today's live check-in count.
 - [ ] 4. REGISTRATION HELPDESK: Participant search and registration status inspection (without financials/PII).
 - [ ] 5. HALL & SESSIONS: Conference schedule, hall operational status, and problem reporting.
