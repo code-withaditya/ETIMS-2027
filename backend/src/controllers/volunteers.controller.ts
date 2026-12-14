@@ -424,4 +424,52 @@ export class VolunteersController {
       res.status(500).json({ success: false, message: error.message || 'Failed to resolve query.' });
     }
   }
+
+  /**
+   * Hall & Sessions: Manage sessions, halls, timings, update status and report problems
+   */
+  static async getSessions(_req: AuthRequest, res: Response) {
+    try {
+      const result = await db.query('SELECT * FROM volunteer_sessions ORDER BY timing ASC');
+      res.json({ success: true, sessions: result.rows });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to fetch sessions.' });
+    }
+  }
+
+  static async createSession(req: AuthRequest, res: Response) {
+    try {
+      const { title, hall, timing } = req.body;
+      if (!title || !hall || !timing) {
+        return res.status(400).json({ success: false, message: 'Title, hall, and timing are required.' });
+      }
+      const id = `SES-${Date.now().toString(36).toUpperCase()}`;
+      const now = new Date().toISOString();
+      await db.query(
+        `INSERT INTO volunteer_sessions (id, title, hall, timing, status, updated_at)
+         VALUES ($1, $2, $3, $4, 'SCHEDULED', $5)`,
+        [id, String(title).trim(), String(hall).trim(), String(timing).trim(), now]
+      );
+      const created = await db.query('SELECT * FROM volunteer_sessions WHERE id = $1', [id]);
+      res.json({ success: true, session: created.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to create session.' });
+    }
+  }
+
+  static async updateSessionStatus(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { status, problemReport } = req.body;
+      const now = new Date().toISOString();
+      await db.query(
+        `UPDATE volunteer_sessions SET status = COALESCE($1, status), problem_report = COALESCE($2, problem_report), updated_at = $3 WHERE id = $4`,
+        [status || null, problemReport !== undefined ? problemReport : null, now, id]
+      );
+      const updated = await db.query('SELECT * FROM volunteer_sessions WHERE id = $1', [id]);
+      res.json({ success: true, session: updated.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to update session status.' });
+    }
+  }
 }
