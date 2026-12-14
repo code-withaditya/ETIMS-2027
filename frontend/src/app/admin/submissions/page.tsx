@@ -458,7 +458,7 @@ export default function AdminSubmissionsPage() {
                 <div>
                   <strong>Attached Manuscript:</strong> {activeModalPaper.fileName || 'manuscript.pdf'} ({Math.round((activeModalPaper.fileSize || 500000) / 1024)} KB)
                 </div>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     onClick={() => setShowPdfPreview(!showPdfPreview)}
@@ -468,6 +468,17 @@ export default function AdminSubmissionsPage() {
                     <Eye size={14} />
                     <span>{showPdfPreview ? 'Hide Inline Preview' : 'Preview PDF Inline'}</span>
                   </button>
+                  <a
+                    href={pdfUrl || undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-disabled={!pdfUrl}
+                    className="btn-secondary"
+                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem', textDecoration: 'none', opacity: pdfUrl ? 1 : 0.6 }}
+                  >
+                    <Eye size={14} />
+                    <span>Open Full PDF (New Page)</span>
+                  </a>
                   <a
                     href={pdfUrl || undefined}
                     download={`${activeModalPaper.id}-manuscript.pdf`}
@@ -492,9 +503,9 @@ export default function AdminSubmissionsPage() {
                   </div>
                   {pdfUrl ? (
                     <iframe
-                      src={pdfUrl}
+                      src={`${pdfUrl}#view=FitH`}
                       title={`Manuscript ${activeModalPaper.id}`}
-                      style={{ width: '100%', height: '480px', border: 'none', borderRadius: '6px', backgroundColor: '#FFFFFF' }}
+                      style={{ width: '100%', height: '72vh', minHeight: '560px', border: 'none', borderRadius: '6px', backgroundColor: '#FFFFFF' }}
                     />
                   ) : (
                     <div style={{ backgroundColor: '#FFFFFF', color: '#0F172A', padding: '1.5rem', borderRadius: '6px' }}>
