@@ -230,18 +230,19 @@ export class DelegatesController {
       query += ' ORDER BY u.created_at DESC';
 
       const result = await db.query(query, params);
-      const delegates = result.rows.map((row: any) => ({
-        ...mapProfileRow({
-          ...row,
-          delegate_id: row.id,
-          full_name: row.full_name || row.name,
-        }),
-        id: row.id,
-        registrationId: row.registration_id || null,
-        paymentStatus: row.payment_status || 'UNPAID',
-        amountPaid: row.amount_paid ? Number(row.amount_paid) : 0,
-        receiptNumber: row.receipt_number || '',
-      }));
+       const delegates = result.rows.map((row: any) => ({
+         ...mapProfileRow({
+           ...row,
+           delegate_id: row.id,
+           full_name: row.full_name || row.name,
+         }),
+         id: row.id,
+         participantCode: row.participant_code || '-',
+         registrationId: row.registration_id || null,
+         paymentStatus: row.payment_status || 'UNPAID',
+         amountPaid: row.amount_paid ? Number(row.amount_paid) : 0,
+         receiptNumber: row.receipt_number || '',
+       }));
 
       res.json({
         success: true,

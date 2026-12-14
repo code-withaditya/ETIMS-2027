@@ -31,10 +31,12 @@ export default function AdminDelegatesPage() {
   const filtered = profiles.filter(p => {
     const matchesType = filterType === 'all' || p.delegateType === filterType;
     const term = search.toLowerCase();
+    const pCode = (p as any).participantCode || '';
     const matchesSearch = !search ||
       p.fullName.toLowerCase().includes(term) ||
       p.email.toLowerCase().includes(term) ||
-      p.institution.toLowerCase().includes(term);
+      p.institution.toLowerCase().includes(term) ||
+      pCode.toLowerCase().includes(term);
     return matchesType && matchesSearch;
   });
 
@@ -43,8 +45,9 @@ export default function AdminDelegatesPage() {
       alert('No records to export.');
       return;
     }
-    const headers = ['DelegateID', 'FullName', 'Type', 'Email', 'Mobile', 'Institution', 'City', 'State', 'FeeCategory'];
+    const headers = ['ParticipantCode', 'DelegateID', 'FullName', 'Type', 'Email', 'Mobile', 'Institution', 'City', 'State', 'FeeCategory', 'ReceiptNo', 'PaymentStatus'];
     const rows = filtered.map(p => [
+      (p as any).participantCode || '-',
       p.delegateId,
       `"${p.fullName}"`,
       p.delegateType,
@@ -53,7 +56,9 @@ export default function AdminDelegatesPage() {
       `"${p.institution}"`,
       p.city,
       p.state,
-      p.feeCategoryCode
+      p.feeCategoryCode,
+      (p as any).receiptNumber || '-',
+      (p as any).paymentStatus || 'UNPAID'
     ]);
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
     const encodedUri = encodeURI(csvContent);
@@ -154,7 +159,12 @@ export default function AdminDelegatesPage() {
                   <tr key={p.id} style={{ borderBottom: '1px solid var(--border)', fontSize: '0.875rem' }}>
                     <td style={{ padding: '1rem 1.25rem' }}>
                       <div style={{ fontWeight: 700, color: 'var(--navy-900)' }}>{p.fullName}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>{p.delegateId}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--burgundy)', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+                        {(p as any).participantCode || '-'}
+                      </div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--muted)', fontFamily: 'var(--font-mono)' }} title="Internal Key">
+                        {p.delegateId}
+                      </div>
                     </td>
                     <td style={{ padding: '1rem', textTransform: 'capitalize' }}>
                       <span className="badge-pill" style={{ margin: 0, fontSize: '0.7rem' }}>
@@ -225,9 +235,18 @@ export default function AdminDelegatesPage() {
                 <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
                   {selectedProfile.fullName}
                 </h3>
-                <span style={{ fontSize: '0.75rem', color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>
-                  ID: {selectedProfile.delegateId}
-                </span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginBottom: '1.25rem' }}>
+                <div style={{ fontSize: '0.85rem' }}>
+                  <strong style={{ color: 'var(--muted)' }}>Participant ID:</strong>{' '}
+                  <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: 'var(--burgundy)' }}>
+                    {(selectedProfile as any).participantCode || '-'}
+                  </span>
+                </div>
+                <div style={{ fontSize: '0.78rem' }}>
+                  <strong style={{ color: 'var(--muted)' }}>Internal Key (del_...):</strong>{' '}
+                  <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text)' }}>{selectedProfile.delegateId}</span>
+                </div>
+              </div>
               </div>
               <button
                 type="button"
