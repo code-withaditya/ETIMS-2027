@@ -736,4 +736,58 @@ export class VolunteersController {
       res.status(500).json({ success: false, message: error.message || 'Failed to update team alert status.' });
     }
   }
+
+  /**
+   * Ask Admin: Volunteer sends query, admin replies and closes it
+   */
+  static async getVolunteerQueries(req: AuthRequest, res: Response) {
+    try {
+      const volId = req.user?.userId;
+      const isStaff = ['SUPER_ADMIN', 'ADMIN', 'STAFF'].includes(req.user?.role || '');
+      const queryStr = isStaff ? 'SELECT * FROM volunteer_queries ORDER BY created_at DESC' : 'SELECT * FROM volunteer_queries WHERE volunteer_id = $1 ORDER BY created_at DESC';
+      const params = isStaff ? [] : [volId];
+      const result = await db.query(queryStr, params);
+      res.json({ success: true, queries: result.rows });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to fetch volunteer queries.' });
+    }
+  }
+
+  static async createVolunteerQuery(req: AuthRequest, res: Response) {
+    try {
+      const { queryText } = req.body;
+      if (!queryText) {
+        return res.status(400).json({ success: false, message: 'Query text is required.' });
+      }
+      const id = `QRI-${Date.now().toString(36).toUpperCase()}`;
+      const volId = req.user?.userId || 'vol_unknown';
+      const volName = req.user?.name || 'Volunteer';
+      const now = new Date().toISOString();
+      await db.query(
+        `INSERT INTO volunteer_queries (id, volunteer_id, volunteer_name, query_text, status, created_at)
+         VALUES ($1, $2, $3, $4, 'OPEN', $5)`,
+        [id, volId, volName, String(queryText).trim(), now]
+      );
+      const created = await db.query('SELECT * FROM volunteer_queries WHERE id = $1', [id]);
+      res.json({ success: true, query: created.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to submit query to admin.' });
+    }
+  }
+
+  static async replyVolunteerQuery(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { adminReply, status } = req.body;
+      const now = new Date().toISOString();
+      await db.query(
+        `UPDATE volunteer_queries SET admin_reply = COALESCE($1, admin_reply), status = COALESCE($2, status), replied_at = $3 WHERE id = $4`,
+        [adminReply || null, status || 'CLOSED', now, id]
+      );
+      const updated = await db.query('SELECT * FROM volunteer_queries WHERE id = $1', [id]);
+      res.json({ success: true, query: updated.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to reply to volunteer query.' });
+    }
+  }
 }
