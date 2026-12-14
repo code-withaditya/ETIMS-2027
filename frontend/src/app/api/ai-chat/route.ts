@@ -7,43 +7,83 @@ export async function POST(req: Request) {
 
     if (!apiKey) {
       return NextResponse.json({
-        text: "Gemini API key is not configured on the server (process.env.GEMINI_API_KEY). Please configure your environment variables.",
+        text: "Gemini API key is not configured on the server. Please configure GEMINI_API_KEY.",
         sourceLabel: "Server Configuration Notice"
       }, { status: 200 });
     }
 
-    const knowledgeContext = Array.isArray(activeKnowledge)
-      ? activeKnowledge.map((k: any) => `[${k.category}] ${k.title}:\n${k.content}`).join('\n\n')
-      : '';
+    const defaultModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+    const fallbackModel = 'gemini-3.8-flash';
 
-    const systemPrompt = `You are the official AI Assistant for ETIMS 2027 (1st National Conference on Emerging Technologies, Innovation and Multidisciplinary Studies), scheduled for 23–24 July 2027 (tentative/provisional) in physical mode at Netaji Subhas Institute of Technology (NSIT), Amhara, Bihta, Patna – 801106, Bihar, India (Est. 2007; affiliated with BEU, SBTE, AKU; approved by AICTE & DST Bihar).
-Leadership: Chief Patron Mr. M. M. Singh, Patron Mrs. Nitu Singh, Co-Patron Dr. Jyotirmayee Dalei, Convenor Dr. Atif Hussain (etims2027@nsiterp.in, +91 83402 58426).
-8 Technical Tracks: T1 Computer Science & AI, T2 Civil Engineering & Infrastructure, T3 Electrical Engineering, T4 Mechanical & Manufacturing Engineering, T5 Electronics & Communication Engineering, T6 Applied Science, T7 Management, T8 Humanities & Library Science.
-Registration Fees (INR - Early Bird till 20 June 2027 / Regular till 10 July 2027): Faculty ₹2,500 / ₹3,000; Industry ₹3,500 / ₹4,000; Research Scholars/PG ₹1,500 / ₹2,000; UG Students ₹800 / ₹1,000; Non-Presenting Co-Author/Attendee ₹500 / ₹500. Publication charges (if any) notified separately after confirmation. Indexing arrangements are under exploration with no guarantee.
-Awards: Best Paper, Best Student Paper, Best Poster.
-
-Active CMS Knowledge Base & Uploaded Records:
-${knowledgeContext}
-
-Instructions:
-1. Provide accurate, helpful, professional, and well-structured answers grounded strictly in ETIMS 2027 facts.
-2. If information is provisional, tentative, or unconfirmed, explicitly state so.
-3. If specific details are not found in the knowledge base, state so clearly and direct the user to Convenor Dr. Atif Hussain at etims2027@nsiterp.in or +91 83402 58426.
-4. Keep formatting clean with markdown headings/bullet points where helpful.`;
-
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          { role: 'user', parts: [{ text: `${systemPrompt}\n\nUser Question: ${query}` }] }
-        ]
-      })
+    const activeList = Array.isArray(activeKnowledge) ? activeKnowledge.filter((k: any) => k.isActive !== false) : [];
+    const qLower = (query || '').toLowerCase();
+    const scored = activeList.map((k: any) => {
+      let score = 0;
+      const titleL = (k.title || '').toLowerCase();
+      const contentL = (k.content || '').toLowerCase();
+      const catL = (k.category || '').toLowerCase();
+      const words = qLower.split(/\s+/).filter((w: string) => w.length > 2);
+      for (const w of words) {
+        if (titleL.includes(w)) score += 3;
+        if (contentL.includes(w)) score += 1;
+        if (catL.includes(w)) score += 2;
+      }
+      return { k, score };
     });
+
+    scored.sort((a, b) => b.score - a.score);
+    const topRelevant = scored.filter(s => s.score > 0).slice(0, 4).map(s => s.k);
+    if (topRelevant.length === 0 && activeList.length > 0) {
+      const notAnnounced = activeList.find((k: any) => (k.title || '').toLowerCase().includes('not announced')) || activeList[0];
+      if (notAnnounced) topRelevant.push(notAnnounced);
+    }
+
+    const knowledgeContext = topRelevant.map((k: any) => `[${k.category}] ${k.title}:\n${k.content}`).join('\n\n');
+
+    const systemPrompt = `You are the ETIMS 2027 AI Assistant for the 1st National Conference at NSIT Bihta, Patna. Answer ONLY from the provided context. If the answer is not in the context, say it has not been announced yet and give etims2027@nsiterp.in and +91 83402 58426. Never invent dates, fees, speakers, indexing or publisher names. Dates are tentative. Reply in the user's language (English or Hindi). Keep answers to 3-5 short sentences, plain text with no markdown symbols, so they sound natural when spoken.`;
+
+    const makeGeminiRequest = async (modelToUse: string) => {
+      return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelToUse}:generateContent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: systemPrompt }]
+          },
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: `Context:\n${knowledgeContext}\n\nQuestion: ${query}`
+                }
+              ]
+            }
+          ]
+        })
+      });
+    };
+
+    let response = await makeGeminiRequest(defaultModel);
+
+    if (!response.ok && (response.status === 404 || response.status === 400)) {
+      const errPeek = await response.text();
+      console.warn(`Model ${defaultModel} returned ${response.status}, retrying with fallback model ${fallbackModel}. Details:`, errPeek);
+      response = await makeGeminiRequest(fallbackModel);
+    }
 
     if (!response.ok) {
       const errText = await response.text();
-      console.error('Gemini API error:', errText);
+      console.error(`Gemini API error (Status ${response.status}):`, errText);
+      if (response.status === 429) {
+        return NextResponse.json({
+          text: "Please try again in a minute as the AI service is currently rate limited.",
+          sourceLabel: "Rate Limit Notice"
+        }, { status: 200 });
+      }
       return NextResponse.json({
         text: "I encountered an error communicating with Google Gemini AI. Please try again or contact Convenor Dr. Atif Hussain at etims2027@nsiterp.in.",
         sourceLabel: "AI Gateway Error"
@@ -55,7 +95,6 @@ Instructions:
 
     let sourceUrl = '/admin/ai-knowledge';
     let sourceLabel = 'ETIMS 2027 Knowledge Base';
-    const qLower = query.toLowerCase();
     if (qLower.includes('track')) { sourceUrl = '/tracks'; sourceLabel = 'Technical Tracks Overview'; }
     else if (qLower.includes('fee') || qLower.includes('cost') || qLower.includes('registration')) { sourceUrl = '/fees'; sourceLabel = 'Delegate Fee Schedule'; }
     else if (qLower.includes('date') || qLower.includes('deadline')) { sourceUrl = '/important-dates'; sourceLabel = 'Important Conference Dates'; }
@@ -72,7 +111,7 @@ Instructions:
       sourceLabel
     });
   } catch (err: any) {
-    console.error('AI chat route exception:', err);
+    console.error('AI chat route exception:', err?.message || err);
     return NextResponse.json({
       text: "An unexpected error occurred while processing your request. Please contact Convenor Dr. Atif Hussain at etims2027@nsiterp.in.",
       sourceLabel: "System Support"

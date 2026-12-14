@@ -27,6 +27,7 @@ export const ChatWidget: React.FC = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const [aiEnabled, setAiEnabled] = useState(true);
+  const [isSpeaking, setIsSpeaking] = useState(false);
 
   useEffect(() => {
     setAiEnabled(AiService.isAiEnabled());
@@ -34,6 +35,16 @@ export const ChatWidget: React.FC = () => {
       setAiEnabled(AiService.isAiEnabled());
     }, 1000);
     return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    const checkSpeech = () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        setIsSpeaking(window.speechSynthesis.speaking);
+      }
+    };
+    const timer = setInterval(checkSpeech, 300);
+    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -572,29 +583,30 @@ export const ChatWidget: React.FC = () => {
             >
               {isListening ? <MicOff size={16} /> : <Mic size={16} />}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                  window.speechSynthesis.cancel();
-                }
-                setIsListening(false);
-                setIsTyping(false);
-              }}
-              title="Stop Speech & Reset"
-              style={{
-                padding: '0.4rem 0.72rem',
-                backgroundColor: 'var(--red-50)',
-                color: 'var(--red-600)',
-                border: '1px solid rgba(220, 38, 38, 0.25)',
-                borderRadius: 'var(--radius-pill)',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              Stop
-            </button>
+            {isSpeaking && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                  }
+                  setIsSpeaking(false);
+                }}
+                title="Stop Speech Output"
+                style={{
+                  padding: '0.4rem 0.72rem',
+                  backgroundColor: 'var(--red-50)',
+                  color: 'var(--red-600)',
+                  border: '1px solid rgba(220, 38, 38, 0.25)',
+                  borderRadius: 'var(--radius-pill)',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Stop
+              </button>
+            )}
             <button
               type="submit"
               disabled={!inputText.trim() || isTyping}
