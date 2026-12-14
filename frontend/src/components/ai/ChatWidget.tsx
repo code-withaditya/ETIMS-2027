@@ -495,76 +495,120 @@ export const ChatWidget: React.FC = () => {
             />
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 if (typeof window === 'undefined') return;
-                const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-                if (!SpeechRecognition) {
-                  alert('Speech recognition is not supported in this browser. Please try Chrome or Edge.');
-                  return;
-                }
-                const recognition = new SpeechRecognition();
-                recognition.lang = speechLang === 'hi' ? 'hi-IN' : 'en-IN';
-                recognition.interimResults = true;
-                recognition.maxAlternatives = 1;
 
+                // 1. Stop any ongoing speech output immediately
+                if ('speechSynthesis' in window) {
+                  window.speechSynthesis.cancel();
+                  setIsSpeaking(false);
+                }
+
+                // 2. If already listening, stop recognition
                 if (isListening) {
                   setIsListening(false);
                   return;
                 }
 
-                setIsListening(true);
-                setInputText(speechLang === 'hi' ? 'सुन रहा हूँ... बोलिए...' : 'Listening... Speak now...');
+                const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+                if (!SpeechRecognition) {
+                  setInputText('Voice input works in Chrome or Edge. Please type your question.');
+                  return;
+                }
 
-                let finalTranscript = '';
-                let silenceTimer: NodeJS.Timeout | null = null;
-
-                recognition.onresult = (event: any) => {
-                  let interim = '';
-                  for (let i = event.resultIndex; i < event.results.length; ++i) {
-                    if (event.results[i].isFinal) {
-                      finalTranscript += event.results[i][0].transcript;
-                    } else {
-                      interim += event.results[i][0].transcript;
-                    }
-                  }
-
-                  const currentOutput = finalTranscript || interim;
-                  if (currentOutput) {
-                    setInputText(currentOutput);
-                  }
-
-                  if (silenceTimer) clearTimeout(silenceTimer);
-                  silenceTimer = setTimeout(() => {
-                    recognition.stop();
-                  }, 1100);
-                };
-
-                recognition.onerror = () => {
-                  setIsListening(false);
-                  setInputText('');
-                };
-
-                recognition.onend = () => {
-                  setIsListening(false);
-                  const cleaned = finalTranscript.trim();
-                  if (cleaned) {
-                    const noiseWords = ['yeah', 'uh', 'um', 'what', 'with', 'hm', 'ah'];
-                    if (cleaned.split(/\s+/).length === 1 && noiseWords.includes(cleaned.toLowerCase())) {
-                      setInputText('');
-                      return;
-                    }
-                    setInputText(cleaned);
-                    handleSend(cleaned);
-                  } else {
-                    setInputText('');
-                  }
-                };
-
+                // 3. Request microphone permissions explicitly via MediaDevices API
                 try {
+                  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    // Stop tracks immediately as permission is verified
+                    stream.getTracks().forEach((t) => t.stop());
+                    console.debug('[Voice Input] Microphone permission granted successfully.');
+                  }
+                } catch (permissionErr: any) {
+                  console.error('[Voice Input] Microphone permission denied or blocked:', permissionErr);
+                  setInputText('Microphone is blocked. Click the lock icon in the address bar and allow the microphone.');
+                  return;
+                }
+
+                // 4. Initialize SpeechRecognition lazily
+                try {
+                  const recognition = new SpeechRecognition();
+                  recognition.lang = speechLang === 'hi' ? 'hi-IN' : 'en-IN';
+                  recognition.interimResults = true;
+                  recognition.maxAlternatives = 1;
+                  recognition.continuous = false;
+
+                  setIsListening(true);
+                  setInputText(speechLang === 'hi' ? 'सुन रहा हूँ... बोलिए...' : 'Listening... Speak now...');
+
+                  let finalTranscript = '';
+                  let silenceTimer: NodeJS.Timeout | null = null;
+
+                  recognition.onstart = () => {
+                    console.debug('[Voice Input] Speech recognition started.');
+                  };
+
+                  recognition.onresult = (event: any) => {
+                    let interim = '';
+                    for (let i = event.resultIndex; i < event.results.length; ++i) {
+                      if (event.results[i].isFinal) {
+                        finalTranscript += event.results[i][0].transcript;
+                      } else {
+                        interim += event.results[i][0].transcript;
+                      }
+                    }
+
+                    const currentOutput = finalTranscript || interim;
+                    if (currentOutput) {
+                      setInputText(currentOutput);
+                    }
+
+                    if (silenceTimer) clearTimeout(silenceTimer);
+                    silenceTimer = setTimeout(() => {
+                      try {
+                        recognition.stop();
+                      } catch {
+                        // ignore
+                      }
+                    }, 1200);
+                  };
+
+                  recognition.onerror = (event: any) => {
+                    console.error('[Voice Input] Speech recognition error event:', event?.error);
+                    setIsListening(false);
+                    if (event?.error === 'not-allowed') {
+                      setInputText('Microphone is blocked. Click the lock icon in the address bar and allow the microphone.');
+                    } else if (event?.error === 'no-speech') {
+                      setInputText('');
+                    } else if (event?.error === 'network') {
+                      setInputText('Network error during speech recognition. Please check connection.');
+                    } else {
+                      setInputText('');
+                    }
+                  };
+
+                  recognition.onend = () => {
+                    console.debug('[Voice Input] Speech recognition ended.');
+                    setIsListening(false);
+                    const cleaned = finalTranscript.trim();
+                    if (cleaned) {
+                      const noiseWords = ['yeah', 'uh', 'um', 'what', 'with', 'hm', 'ah'];
+                      if (cleaned.split(/\s+/).length === 1 && noiseWords.includes(cleaned.toLowerCase())) {
+                        setInputText('');
+                        return;
+                      }
+                      setInputText(cleaned);
+                      handleSend(cleaned);
+                    } else if (inputText.startsWith('Listening') || inputText.startsWith('सुन रहा हूँ')) {
+                      setInputText('');
+                    }
+                  };
+
                   recognition.start();
-                } catch {
+                } catch (initErr: any) {
+                  console.error('[Voice Input] Failed to start recognition:', initErr);
                   setIsListening(false);
-                  setInputText('');
+                  setInputText('Voice input failed to start in this browser. Please type your question.');
                 }
               }}
               title={isListening ? 'Listening... Click to stop' : 'Voice input (Speak your query in EN or HI)'}
@@ -579,6 +623,7 @@ export const ChatWidget: React.FC = () => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
+                animation: isListening ? 'pulse 1.5s infinite' : 'none',
               }}
             >
               {isListening ? <MicOff size={16} /> : <Mic size={16} />}
