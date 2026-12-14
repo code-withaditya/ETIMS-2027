@@ -10,6 +10,7 @@ export default function AdminVolunteersPage() {
   const [selectedVol, setSelectedVol] = useState<VolunteerApplication | null>(null);
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
   const [resettingVolId, setResettingVolId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const handleResetVolunteerPassword = async (vol: VolunteerApplication) => {
     if (!confirm(`Generate a new random password and email it to ${vol.email}?`)) return;
@@ -53,7 +54,7 @@ export default function AdminVolunteersPage() {
 
     VolunteerService.fetchAll()
       .then((list) => setVolunteers(list))
-      .catch(() => {});
+      .catch((err: any) => setLoadError(err?.message || 'Failed to load volunteers from database.'));
 
     VolunteerService.fetchControls()
       .then((remote) => {
@@ -127,6 +128,11 @@ export default function AdminVolunteersPage() {
 
   return (
     <div style={{ maxWidth: '1000px' }}>
+      {loadError && (
+        <div style={{ backgroundColor: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem', marginBottom: '1rem', fontWeight: 600 }}>
+          {loadError}
+        </div>
+      )}
       <div style={{ marginBottom: '2rem' }}>
         <span className="badge-pill badge-amber" style={{ marginBottom: '0.5rem' }}>NSIT Student Corps</span>
         <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>

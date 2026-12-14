@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { pool as db } from '../db/databasePg';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { sendMail } from '../services/mail.service';
+import { signToken } from '../utils/jwt';
 
 function mapVolunteerRow(r: any) {
   let perms: string[] = ['Registration & Helpdesk', 'Check-In & Badge Desk'];
@@ -339,9 +340,35 @@ export class VolunteersController {
         });
       }
 
-      res.json({ success: true, volunteer: mapVolunteerRow(vol) });
+      const token = signToken({
+        userId: vol.id,
+        email: vol.email,
+        role: 'VOLUNTEER',
+        name: vol.full_name,
+      });
+
+      res.json({ success: true, token, volunteer: mapVolunteerRow(vol) });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message || 'Volunteer login failed.' });
+    }
+  }
+
+  /**
+   * Logged-in Volunteer: Get own latest status and assigned permissions from PostgreSQL
+   */
+  static async getMyProfile(req: AuthRequest, res: Response) {
+    try {
+      const volId = req.user?.userId;
+      if (!volId) {
+        return res.status(401).json({ success: false, message: 'Unauthorized' });
+      }
+      const result = await db.query('SELECT * FROM volunteers WHERE id = $1', [volId]);
+      if (result.rows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Volunteer profile not found.' });
+      }
+      res.json({ success: true, volunteer: mapVolunteerRow(result.rows[0]) });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to load volunteer profile.' });
     }
   }
 

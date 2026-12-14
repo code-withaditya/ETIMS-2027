@@ -178,10 +178,14 @@ export const VolunteerService = {
 
   async loginRemote(email: string, pass: string): Promise<VolunteerApplication | null> {
     try {
-      const res = await api.post<{ success: boolean; volunteer?: VolunteerApplication }>('/volunteers/login', {
+      const res = await api.post<{ success: boolean; token?: string; volunteer?: VolunteerApplication }>('/volunteers/login', {
         email,
         password: pass,
       });
+      if (res.token && typeof window !== 'undefined') {
+        localStorage.setItem('etims.volunteer_jwt_token', res.token);
+        sessionStorage.setItem('etims.volunteer_jwt_token', res.token);
+      }
       return res.volunteer || null;
     } catch {
       return null;

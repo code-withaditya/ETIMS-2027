@@ -46,8 +46,8 @@ export function requireStaff(req: AuthRequest, res: Response, next: NextFunction
     return res.status(401).json({ success: false, message: 'Staff authentication required.' });
   }
 
-  if (req.user.role === 'DELEGATE') {
-    return res.status(403).json({ success: false, message: 'Access denied. Delegates cannot access Staff Admin resources.' });
+  if (req.user.role === 'DELEGATE' || req.user.role === 'VOLUNTEER') {
+    return res.status(403).json({ success: false, message: 'Access denied. Staff Admin privileges required.' });
   }
 
   next();

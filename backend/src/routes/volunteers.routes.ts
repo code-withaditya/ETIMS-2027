@@ -4,9 +4,11 @@ import { requireAuth, requireStaff } from '../middleware/auth.middleware';
 
 const router = Router();
 
+router.get('/', requireAuth, requireStaff, VolunteersController.listAll);
 router.get('/approved', VolunteersController.listPublicApproved);
 router.post('/register', VolunteersController.register);
 router.post('/login', VolunteersController.login);
+router.get('/me', requireAuth, VolunteersController.getMyProfile);
 
 import multer from 'multer';
 const uploadPhotoMulter = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });

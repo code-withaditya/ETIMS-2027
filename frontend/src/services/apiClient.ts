@@ -23,6 +23,7 @@ class ApiClient {
     if (typeof window === 'undefined') return null;
 
     const isAdminRoute = window.location.pathname.startsWith('/admin');
+    const isVolunteerRoute = window.location.pathname.startsWith('/volunteers');
     const orderedKeys = isAdminRoute
       ? [
           'etims.admin_jwt_token',
@@ -31,6 +32,13 @@ class ApiClient {
           'etims.jwt_token',
           STORE_KEYS.DELEGATE_SESSION,
           'etims.delegate_session',
+        ]
+      : isVolunteerRoute
+      ? [
+          'etims.volunteer_jwt_token',
+          'etims.admin_jwt_token',
+          STORE_KEYS.ADMIN_SESSION,
+          'etims.admin_session',
         ]
       : [
           'etims.jwt_token',
@@ -44,7 +52,7 @@ class ApiClient {
     for (const key of orderedKeys) {
       const raw = sessionStorage.getItem(key) ?? localStorage.getItem(key);
       if (!raw) continue;
-      if (key === 'etims.jwt_token' || key === 'etims.admin_jwt_token') {
+      if (key === 'etims.jwt_token' || key === 'etims.admin_jwt_token' || key === 'etims.volunteer_jwt_token') {
         return raw;
       }
       try {

@@ -23,6 +23,15 @@ export default function VolunteerDashboardPage() {
       const stored = localStorage.getItem('etims2027_current_volunteer');
       if (stored) {
         setVolunteer(JSON.parse(stored));
+        api
+          .get<{ success: boolean; volunteer?: VolunteerApplication }>('/volunteers/me')
+          .then((res) => {
+            if (res?.success && res.volunteer) {
+              setVolunteer(res.volunteer);
+              localStorage.setItem('etims2027_current_volunteer', JSON.stringify(res.volunteer));
+            }
+          })
+          .catch(() => {});
       } else {
         router.push('/admin/login?role=VOLUNTEER');
       }
@@ -51,10 +60,10 @@ export default function VolunteerDashboardPage() {
     return () => clearInterval(interval);
   }, [volunteer]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    const found = VolunteerService.login(loginEmail, loginPass);
+    const found = (await VolunteerService.loginRemote(loginEmail, loginPass)) || VolunteerService.login(loginEmail, loginPass);
     if (found) {
       setVolunteer(found);
       localStorage.setItem('etims2027_current_volunteer', JSON.stringify(found));
@@ -66,6 +75,8 @@ export default function VolunteerDashboardPage() {
   const handleLogout = () => {
     setVolunteer(null);
     localStorage.removeItem('etims2027_current_volunteer');
+    localStorage.removeItem('etims.volunteer_jwt_token');
+    sessionStorage.removeItem('etims.volunteer_jwt_token');
     localStorage.removeItem('etims.jwt_token');
     localStorage.removeItem('etims_delegate_session');
     localStorage.removeItem('etims.admin_jwt_token');

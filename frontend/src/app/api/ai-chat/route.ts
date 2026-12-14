@@ -12,8 +12,8 @@ export async function POST(req: Request) {
       }, { status: 200 });
     }
 
-    const defaultModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-    const fallbackModel = 'gemini-3.8-flash';
+    const defaultModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    const fallbackModel = 'gemini-2.0-flash';
 
     const activeList = Array.isArray(activeKnowledge) ? activeKnowledge.filter((k: any) => k.isActive !== false) : [];
     const qLower = (query || '').toLowerCase();
@@ -102,9 +102,18 @@ export async function POST(req: Request) {
           sourceLabel: "Rate Limit Notice"
         }, { status: 200 });
       }
+      if (topRelevant.length > 0) {
+        const best = topRelevant[0];
+        const combined = topRelevant.slice(0, 2).map((k: any) => `${k.title}: ${k.content}`).join('\n\n');
+        return NextResponse.json({
+          text: combined,
+          sourceUrl: '/admin/ai-knowledge',
+          sourceLabel: best.title || 'ETIMS 2027 Knowledge Base'
+        }, { status: 200 });
+      }
       return NextResponse.json({
-        text: "I encountered an error communicating with Google Gemini AI. Please try again or contact Convenor Dr. Atif Hussain at etims2027@nsiterp.in.",
-        sourceLabel: "AI Gateway Error"
+        text: "This information has not been announced yet. Please contact Convenor Dr. Atif Hussain at etims2027@nsiterp.in or +91 83402 58426.",
+        sourceLabel: "ETIMS 2027 Helpdesk"
       }, { status: 200 });
     }
 

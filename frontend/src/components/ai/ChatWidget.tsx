@@ -374,7 +374,7 @@ export const ChatWidget: React.FC = () => {
                     background: msg.sender === 'user'
                       ? 'linear-gradient(135deg, #F472B6, #BE185D)'
                       : 'var(--surface)',
-                    color: msg.sender === 'user' ? '#FFFFFF' : 'var(--text)',
+                    color: msg.sender === 'user' ? '#FFFFFF' : 'var(--text, #1F1A1C)',
                     boxShadow: 'var(--shadow-sm)',
                     border: msg.sender === 'user' ? 'none' : '1px solid var(--border)',
                     whiteSpace: 'pre-line',
@@ -486,7 +486,8 @@ export const ChatWidget: React.FC = () => {
                 padding: '0.5rem 0.85rem',
                 fontSize: '0.875rem',
                 fontFamily: 'var(--font-sans)',
-                color: 'var(--text)',
+                color: 'var(--text, #1F1A1C)',
+                WebkitTextFillColor: 'var(--text, #1F1A1C)',
                 border: isListening ? '2px solid var(--brand-rose)' : '1px solid var(--border-strong)',
                 borderRadius: 'var(--radius-pill)',
                 outline: 'none',
