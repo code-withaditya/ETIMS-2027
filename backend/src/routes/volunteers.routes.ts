@@ -8,7 +8,12 @@ router.get('/approved', VolunteersController.listPublicApproved);
 router.post('/register', VolunteersController.register);
 router.post('/login', VolunteersController.login);
 
-router.get('/hospitality', requireAuth, VolunteersController.getHospitalityGuests);
+import multer from 'multer';
+const uploadPhotoMulter = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+
+router.get('/photos', requireAuth, VolunteersController.getPhotos);
+router.post('/photos', requireAuth, uploadPhotoMulter.single('photo'), VolunteersController.uploadPhoto);
+router.patch('/photos/:id/status', requireAuth, requireStaff, VolunteersController.updatePhotoStatus);
 router.post('/hospitality', requireAuth, requireStaff, VolunteersController.createHospitalityGuest);
 router.patch('/hospitality/:id/receive', requireAuth, VolunteersController.markGuestReceived);
 router.post('/avit', requireAuth, VolunteersController.createAvItRequest);

@@ -567,4 +567,67 @@ export class VolunteersController {
       res.status(500).json({ success: false, message: error.message || 'Failed to mark guest received.' });
     }
   }
+
+  /**
+   * Photography & Outreach: Upload photo to Vercel Blob with caption and session tag (pending admin approval)
+   */
+  static async getPhotos(_req: AuthRequest, res: Response) {
+    try {
+      const result = await db.query('SELECT * FROM volunteer_photos ORDER BY created_at DESC');
+      res.json({ success: true, photos: result.rows });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to fetch photos.' });
+    }
+  }
+
+  static async uploadPhoto(req: AuthRequest, res: Response) {
+    try {
+      const { title, sessionTag } = req.body;
+      const file = req.file;
+      if (!file || !title || !sessionTag) {
+        return res.status(400).json({ success: false, message: 'Photo file, title, and session tag are required.' });
+      }
+
+      // Type and size limits (Max 5MB image)
+      if (file.size > 5 * 1024 * 1024) {
+        return res.status(400).json({ success: false, message: 'Image size exceeds 5MB limit.' });
+      }
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+        return res.status(400).json({ success: false, message: 'Only JPEG, PNG, or WEBP image formats are accepted.' });
+      }
+
+      const { uploadFile } = await import('../services/storage.service');
+      const blob = await uploadFile(file.buffer, file.originalname, file.mimetype);
+
+      const id = `PHO-${Date.now().toString(36).toUpperCase()}`;
+      const volName = req.user?.name || 'Volunteer Photographer';
+      const now = new Date().toISOString();
+
+      await db.query(
+        `INSERT INTO volunteer_photos (id, title, session_tag, photo_url, status, uploaded_by, created_at)
+         VALUES ($1, $2, $3, $4, 'PENDING_APPROVAL', $5, $6)`,
+        [id, String(title).trim(), String(sessionTag).trim(), blob.url, volName, now]
+      );
+
+      const created = await db.query('SELECT * FROM volunteer_photos WHERE id = $1', [id]);
+      res.json({ success: true, photo: created.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to upload photo.' });
+    }
+  }
+
+  static async updatePhotoStatus(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+      await db.query(
+        `UPDATE volunteer_photos SET status = $1 WHERE id = $2`,
+        [status || 'APPROVED', id]
+      );
+      const updated = await db.query('SELECT * FROM volunteer_photos WHERE id = $1', [id]);
+      res.json({ success: true, photo: updated.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to update photo moderation status.' });
+    }
+  }
 }
