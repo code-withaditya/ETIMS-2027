@@ -399,18 +399,18 @@ export default function VolunteerDashboardPage() {
             }}
           >
             {/* Top Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.2)', paddingBottom: '1rem', marginBottom: '1.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#FFFFFF', border: '1.5px solid var(--gold-bright)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <EtimsLogo variant="icon" width={26} height={26} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.2)', paddingBottom: '1rem', marginBottom: '1.5rem', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+                <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: '#FFFFFF', border: '2px solid var(--gold-bright)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.15)' }}>
+                  <EtimsLogo variant="icon" width={34} height={34} />
                 </div>
-                <div>
-                  <div style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '1rem', fontWeight: 800, color: '#FFFFFF' }}>ETIMS 2027</div>
-                  <div style={{ fontSize: '0.6rem', color: '#FCD34D', fontWeight: 700, fontFamily: '"Plus Jakarta Sans", sans-serif', letterSpacing: '0.05em' }}>NSIT BIHTA, PATNA</div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '1.15rem', fontWeight: 800, color: '#FFFFFF', whiteSpace: 'nowrap' }}>ETIMS 2027</div>
+                  <div style={{ fontSize: '0.625rem', color: '#FCD34D', fontWeight: 700, fontFamily: '"Plus Jakarta Sans", sans-serif', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>NSIT BIHTA, PATNA</div>
                 </div>
               </div>
 
-              <div style={{ backgroundColor: 'var(--brand-rose)', color: '#FFFFFF', padding: '0.2rem 0.75rem', borderRadius: '50px', fontSize: '0.6875rem', fontWeight: 800, fontFamily: '"Plus Jakarta Sans", sans-serif', textTransform: 'uppercase' }}>
+              <div style={{ backgroundColor: 'var(--brand-rose)', color: '#FFFFFF', padding: '0.25rem 0.85rem', borderRadius: '50px', fontSize: '0.6875rem', fontWeight: 800, fontFamily: '"Plus Jakarta Sans", sans-serif', textTransform: 'uppercase', flexShrink: 0, whiteSpace: 'nowrap' }}>
                 STUDENT CORPS
               </div>
             </div>
