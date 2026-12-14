@@ -218,6 +218,8 @@ export class PapersController {
       let fileUrl: string | null = null;
       let fileNameStored: string | null = null;
       let fileSizeStored: number | null = null;
+      let fileBufferToStore: Buffer | null = null;
+      let fileMimeToStore = 'application/pdf';
 
       if (uploadedFile) {
         const validation = validateUploadedFile(
@@ -227,75 +229,15 @@ export class PapersController {
         if (!validation.valid) {
           return res.status(400).json({ success: false, message: validation.error });
         }
-        const blob = await uploadFile(uploadedFile.buffer, uploadedFile.originalname, uploadedFile.mimetype);
-        fileUrl = blob.url;
+        fileUrl = `db://paper_files/${paperId}`;
         fileNameStored = uploadedFile.originalname;
         fileSizeStored = uploadedFile.size;
-      } else if (blobUrl && blobPathname) {
-        const cleanPathname = String(blobPathname).replace(/^\/+/, '');
-        const expectedPrefix = `etims2027/manuscripts/${delegateId}/`;
-        if (!cleanPathname.startsWith(expectedPrefix)) {
-          return res.status(403).json({
-            success: false,
-            message: 'Forbidden: Uploaded file does not belong to your participant account.',
-          });
-        }
-
-        let parsedUrlPathname = '';
-        try {
-          parsedUrlPathname = new URL(String(blobUrl)).pathname.replace(/^\/+/, '');
-        } catch {
-          return res.status(400).json({ success: false, message: 'Invalid blob URL provided.' });
-        }
-
-        if (parsedUrlPathname !== cleanPathname) {
-          return res.status(403).json({
-            success: false,
-            message: 'Blob URL and pathname ownership mismatch.',
-          });
-        }
-
-        const meta = await getBlobMetadata(String(blobUrl));
-        if (!meta || meta.size <= 0 || meta.size > MAX_PAPER_BYTES) {
-          await deleteBlob(String(blobUrl)).catch(() => {});
-          return res.status(400).json({
-            success: false,
-            message: 'Uploaded manuscript exceeds the 10 MB size limit or is empty.',
-          });
-        }
-
-        const lowerName = (fileName || cleanPathname).toLowerCase();
-        const isPdf = lowerName.endsWith('.pdf');
-        const isDocx = lowerName.endsWith('.docx');
-        if (!isPdf && !isDocx) {
-          await deleteBlob(String(blobUrl)).catch(() => {});
-          return res.status(400).json({
-            success: false,
-            message: 'Invalid file extension. Only PDF (.pdf) or DOCX (.docx) are accepted.',
-          });
-        }
-
-        const privateBlob = await getPrivateBlobStream(String(blobUrl));
-        if (!privateBlob?.stream) {
-          return res.status(400).json({
-            success: false,
-            message: 'Could not read uploaded manuscript for security validation.',
-          });
-        }
-
-        const headerBytes = await readMagicHeaderFromStream(privateBlob.stream);
-        const validMagic = isPdf ? isPdfBuffer(headerBytes) : isDocxBuffer(headerBytes);
-        if (!validMagic) {
-          await deleteBlob(String(blobUrl)).catch(() => {});
-          return res.status(400).json({
-            success: false,
-            message: 'File signature verification failed. Please upload a valid PDF or DOCX document.',
-          });
-        }
-
-        fileUrl = String(blobUrl);
-        fileNameStored = fileName ? String(fileName) : cleanPathname.split('/').pop() || 'manuscript';
-        fileSizeStored = meta.size;
+        fileBufferToStore = uploadedFile.buffer;
+        fileMimeToStore =
+          uploadedFile.mimetype ||
+          (uploadedFile.originalname.toLowerCase().endsWith('.docx')
+            ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            : 'application/pdf');
       } else if (fileName) {
         fileNameStored = fileName;
         fileSizeStored = fileSize ? Number(fileSize) : null;
@@ -326,6 +268,20 @@ export class PapersController {
           now,
         ]
       );
+
+      if (fileBufferToStore) {
+        await db.query(
+          `INSERT INTO paper_files (paper_id, file_name, content_type, file_size, file_data, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (paper_id) DO UPDATE SET
+             file_name = EXCLUDED.file_name,
+             content_type = EXCLUDED.content_type,
+             file_size = EXCLUDED.file_size,
+             file_data = EXCLUDED.file_data,
+             created_at = EXCLUDED.created_at`,
+          [paperId, fileNameStored || 'manuscript.pdf', fileMimeToStore, fileSizeStored || fileBufferToStore.length, fileBufferToStore, now]
+        );
+      }
 
       const userRes = await db.query('SELECT name, email, mobile FROM users WHERE id = $1', [delegateId]);
       const user = userRes.rows[0];
@@ -692,7 +648,24 @@ export class PapersController {
         return res.status(403).json({ success: false, message: 'Access denied.' });
       }
 
-      // Serve from private Vercel Blob (streamed only after owner/admin auth check) or legacy local path
+      const disposition = req.query.inline === '1' ? 'inline' : 'attachment';
+
+      // 1. Serve directly from Neon PostgreSQL paper_files table
+      const dbFileRes = await db.query(
+        'SELECT file_name, content_type, file_data FROM paper_files WHERE paper_id = $1',
+        [id]
+      );
+      if (dbFileRes.rows.length > 0 && dbFileRes.rows[0].file_data) {
+        const dbFile = dbFileRes.rows[0];
+        const downloadName = (dbFile.file_name || paper.file_name || `${id}-manuscript.pdf`).replace(/"/g, '');
+        res.setHeader('Content-Type', dbFile.content_type || 'application/pdf');
+        res.setHeader('Content-Disposition', `${disposition}; filename="${downloadName}"`);
+        res.setHeader('Content-Length', String(dbFile.file_data.length));
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.send(dbFile.file_data);
+      }
+
+      // 2. Fallback: legacy private Vercel Blob or local disk
       if (String(paper.file_path).startsWith('http')) {
         const privateBlob = await getPrivateBlobStream(paper.file_path);
         if (!privateBlob?.stream) {
@@ -700,7 +673,7 @@ export class PapersController {
         }
         const downloadName = paper.file_name || `${id}-manuscript.pdf`;
         res.setHeader('Content-Type', privateBlob.blob.contentType || 'application/octet-stream');
-        res.setHeader('Content-Disposition', `attachment; filename="${downloadName.replace(/"/g, '')}"`);
+        res.setHeader('Content-Disposition', `${disposition}; filename="${downloadName.replace(/"/g, '')}"`);
         res.setHeader('Cache-Control', 'private, no-store');
         Readable.fromWeb(privateBlob.stream as any).pipe(res);
         return;

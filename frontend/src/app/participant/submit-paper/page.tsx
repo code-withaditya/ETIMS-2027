@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { put } from '@vercel/blob/client';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DelegateGate } from '@/components/delegate/DelegateGate';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
@@ -162,68 +161,16 @@ function PaperSubmissionWizard() {
       let backendPaperId: string | undefined;
       if (selectedFileObj) {
         const lower = selectedFileObj.name.toLowerCase();
-        const resolvedMime =
-          selectedFileObj.type ||
-          (lower.endsWith('.docx')
-            ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-            : 'application/pdf');
-
-        // 1. Try direct browser -> private Vercel Blob upload (supports full 10 MB on Vercel)
-        let directBlob: { url: string; pathname: string } | null = null;
-        try {
-          const tokenRes = await api.post<{
-            success: boolean;
-            clientToken: string;
-            pathname: string;
-            contentType: string;
-          }>('/papers/upload-token', {
-            filename: selectedFileObj.name,
-            contentType: resolvedMime,
-            size: selectedFileObj.size,
-          });
-
-          if (tokenRes?.clientToken && tokenRes?.pathname) {
-            const uploadedBlob = await put(tokenRes.pathname, selectedFileObj, {
-              access: 'private',
-              token: tokenRes.clientToken,
-              contentType: tokenRes.contentType || resolvedMime,
-            });
-            directBlob = {
-              url: uploadedBlob.url,
-              pathname: uploadedBlob.pathname || tokenRes.pathname,
-            };
-          }
-        } catch (tokenErr: any) {
-          // If file > 4 MB and direct cloud upload failed, surface error cleanly rather than hitting 4.5 MB limit
-          if (selectedFileObj.size > 4 * 1024 * 1024) {
-            throw tokenErr;
-          }
-        }
-
-        if (directBlob) {
-          const res = await api.post<{ success: boolean; paper?: { id?: string } }>('/papers', {
-            trackId: selectedTrack,
-            title: title.trim(),
-            abstract: abstractText.trim(),
-            keywords: keywords.join(', '),
-            coAuthors,
-            fileName: selectedFileObj.name,
-            fileSize: selectedFileObj.size,
-            blobUrl: directBlob.url,
-            blobPathname: directBlob.pathname,
-          });
-          if (res?.paper?.id) backendPaperId = res.paper.id;
-        } else {
-          const formData = new FormData();
-          formData.append('trackId', selectedTrack);
-          formData.append('title', title.trim());
-          formData.append('abstract', abstractText.trim());
-          formData.append('keywords', keywords.join(', '));
-          formData.append('coAuthors', JSON.stringify(coAuthors));
-          formData.append('manuscript', selectedFileObj);
-          const res = await api.post<{ success: boolean; paper?: { id?: string } }>('/papers', formData);
-          if (res?.paper?.id) backendPaperId = res.paper.id;
-        }
+        // Upload manuscript directly to backend -> stored in Neon PostgreSQL
+        const formData = new FormData();
+        formData.append('trackId', selectedTrack);
+        formData.append('title', title.trim());
+        formData.append('abstract', abstractText.trim());
+        formData.append('keywords', keywords.join(', '));
+        formData.append('coAuthors', JSON.stringify(coAuthors));
+        formData.append('manuscript', selectedFileObj);
+        const res = await api.post<{ success: boolean; paper?: { id?: string } }>('/papers', formData);
+        if (res?.paper?.id) backendPaperId = res.paper.id;
       } else {
         const res = await api.post<{ success: boolean; paper?: { id?: string } }>('/papers', {
           trackId: selectedTrack,

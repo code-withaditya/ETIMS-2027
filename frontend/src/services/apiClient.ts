@@ -102,10 +102,15 @@ class ApiClient {
       headers['Authorization'] = `Bearer ${token}`;
     }
 
-    const response = await fetch(url, {
-      ...options,
-      headers,
-    });
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        ...options,
+        headers,
+      });
+    } catch (networkErr: any) {
+      throw new Error(`Cannot reach backend API (${url}): ${networkErr?.message || 'Failed to fetch'}`);
+    }
 
     const text = await response.text();
     let data: any;

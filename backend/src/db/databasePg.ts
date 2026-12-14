@@ -134,6 +134,15 @@ export async function initDatabase(): Promise<void> {
               author_order INTEGER NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS paper_files (
+              paper_id TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
+              file_name TEXT NOT NULL,
+              content_type TEXT NOT NULL,
+              file_size INTEGER NOT NULL,
+              file_data BYTEA NOT NULL,
+              created_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS registrations (
               id TEXT PRIMARY KEY,
               delegate_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -55,7 +55,10 @@ export default function AdminSubmissionsPage() {
         if (cancelled) return;
         const header = String.fromCharCode(...Array.from(new Uint8Array(bytes.slice(0, 5))));
         if (header !== '%PDF-') {
-          setPdfError('Stored file is damaged - ask the author to re-upload');
+          // Non-PDF (e.g. DOCX): still allow download, explain inline preview is PDF-only
+          url = URL.createObjectURL(new Blob([bytes]));
+          setPdfUrl(url);
+          setPdfError('Inline preview is available for PDF files. Use "Download Manuscript" to open DOCX.');
           return;
         }
         url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
@@ -398,7 +401,7 @@ export default function AdminSubmissionsPage() {
                           setActiveModalPaper(paper);
                           setNewStatus(paper.status);
                           setStatusNote(paper.statusNote || '');
-                          setShowPdfPreview(false);
+                          setShowPdfPreview(true);
                         }}
                         className="btn-primary"
                         style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem' }}
