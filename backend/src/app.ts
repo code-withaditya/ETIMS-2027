@@ -107,13 +107,17 @@ app.get('/api/health', async (_req, res) => {
 });
 
 // Ensure PostgreSQL schema & migrations are initialized once per cold start
-app.use('/api', async (_req, _res, next) => {
+app.use('/api', async (_req, res, next) => {
   try {
     await initDatabase();
-  } catch (err) {
+    next();
+  } catch (err: any) {
     console.error('[DB Init Middleware Error]', err);
+    res.status(503).json({
+      success: false,
+      message: 'Database initialization failed. Service temporarily unavailable.',
+    });
   }
-  next();
 });
 
 // Mount Routes

@@ -34,7 +34,6 @@ export async function initDatabase(): Promise<void> {
       const currentVer = verRes.rows[0]?.value_json ? JSON.parse(verRes.rows[0].value_json)?.version : 0;
       if (currentVer >= 2) {
         console.log('[DB] Schema version 2 is up to date. Skipping full table initialization.');
-        client.release();
         return;
       }
 
