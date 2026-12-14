@@ -630,4 +630,61 @@ export class VolunteersController {
       res.status(500).json({ success: false, message: error.message || 'Failed to update photo moderation status.' });
     }
   }
+
+  /**
+   * Volunteer Notices: Admin creates, edits, deletes notices for all or one duty, with urgent flag
+   */
+  static async getVolunteerNotices(_req: AuthRequest, res: Response) {
+    try {
+      const result = await db.query('SELECT * FROM volunteer_notices ORDER BY created_at DESC');
+      res.json({ success: true, notices: result.rows });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to fetch volunteer notices.' });
+    }
+  }
+
+  static async createVolunteerNotice(req: AuthRequest, res: Response) {
+    try {
+      const { title, message, targetDuty, isUrgent } = req.body;
+      if (!title || !message) {
+        return res.status(400).json({ success: false, message: 'Notice title and message are required.' });
+      }
+      const id = `VNOT-${Date.now().toString(36).toUpperCase()}`;
+      const now = new Date().toISOString();
+      await db.query(
+        `INSERT INTO volunteer_notices (id, title, message, target_duty, is_urgent, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [id, String(title).trim(), String(message).trim(), targetDuty || 'ALL', isUrgent ? 1 : 0, now]
+      );
+      const created = await db.query('SELECT * FROM volunteer_notices WHERE id = $1', [id]);
+      res.json({ success: true, notice: created.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to create volunteer notice.' });
+    }
+  }
+
+  static async updateVolunteerNotice(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { title, message, targetDuty, isUrgent } = req.body;
+      await db.query(
+        `UPDATE volunteer_notices SET title = COALESCE($1, title), message = COALESCE($2, message), target_duty = COALESCE($3, target_duty), is_urgent = COALESCE($4, is_urgent) WHERE id = $5`,
+        [title || null, message || null, targetDuty || null, isUrgent !== undefined ? (isUrgent ? 1 : 0) : null, id]
+      );
+      const updated = await db.query('SELECT * FROM volunteer_notices WHERE id = $1', [id]);
+      res.json({ success: true, notice: updated.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to update volunteer notice.' });
+    }
+  }
+
+  static async deleteVolunteerNotice(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      await db.query('DELETE FROM volunteer_notices WHERE id = $1', [id]);
+      res.json({ success: true, message: 'Volunteer notice deleted successfully.' });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to delete volunteer notice.' });
+    }
+  }
 }
