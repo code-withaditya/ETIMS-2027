@@ -19,25 +19,17 @@ export default function VolunteerDashboardPage() {
   const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    (window as any).updateSession = async (id: string, status: string, problem: string | null) => {
-      try {
-        await api.patch(`/volunteers/sessions/${id}/status`, { status, problemReport: problem });
-        alert('Session status updated successfully!');
-      } catch (err: any) {
-        alert(err?.message || 'Failed to update session.');
+    try {
+      const stored = localStorage.getItem('etims2027_current_volunteer');
+      if (stored) {
+        setVolunteer(JSON.parse(stored));
+      } else {
+        router.push('/admin/login?role=VOLUNTEER');
       }
-    };
-    (window as any).markGuestReceived = async (id: string) => {
-      try {
-        await api.patch(`/volunteers/hospitality/${id}/receive`, {});
-        alert('Guest marked as Received successfully!');
-        const refreshBtn = document.getElementById('hospitality-refresh-btn');
-        if (refreshBtn) refreshBtn.click();
-      } catch (err: any) {
-        alert(err?.message || 'Failed to mark guest received.');
-      }
-    };
-  }, []);
+    } catch {
+      router.push('/admin/login?role=VOLUNTEER');
+    }
+  }, [router]);
 
   // Fetch check-in stats & today's count if checkin duty is active
   useEffect(() => {
@@ -81,6 +73,7 @@ export default function VolunteerDashboardPage() {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new StorageEvent('storage', { key: 'etims_auth_signout', newValue: String(Date.now()) }));
     }
+    router.push('/admin/login?role=VOLUNTEER');
   };
 
   const handlePrint = () => {
