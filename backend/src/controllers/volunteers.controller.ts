@@ -520,4 +520,51 @@ export class VolunteersController {
       res.status(500).json({ success: false, message: error.message || 'Failed to update AV/IT request status.' });
     }
   }
+
+  /**
+   * Hospitality: Admin adds guests and arrival times, volunteers mark received
+   */
+  static async getHospitalityGuests(_req: AuthRequest, res: Response) {
+    try {
+      const result = await db.query('SELECT * FROM volunteer_hospitality ORDER BY arrival_time ASC');
+      res.json({ success: true, guests: result.rows });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to fetch hospitality guests.' });
+    }
+  }
+
+  static async createHospitalityGuest(req: AuthRequest, res: Response) {
+    try {
+      const { guestName, affiliation, arrivalTime } = req.body;
+      if (!guestName || !arrivalTime) {
+        return res.status(400).json({ success: false, message: 'Guest name and arrival time are required.' });
+      }
+      const id = `GST-${Date.now().toString(36).toUpperCase()}`;
+      const now = new Date().toISOString();
+      await db.query(
+        `INSERT INTO volunteer_hospitality (id, guest_name, affiliation, arrival_time, is_received, created_at)
+         VALUES ($1, $2, $3, $4, 0, $5)`,
+        [id, String(guestName).trim(), String(affiliation || 'VIP Guest').trim(), String(arrivalTime).trim(), now]
+      );
+      const created = await db.query('SELECT * FROM volunteer_hospitality WHERE id = $1', [id]);
+      res.json({ success: true, guest: created.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to create guest record.' });
+    }
+  }
+
+  static async markGuestReceived(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const volName = req.user?.name || 'Volunteer';
+      await db.query(
+        `UPDATE volunteer_hospitality SET is_received = 1, received_by = $1 WHERE id = $2`,
+        [volName, id]
+      );
+      const updated = await db.query('SELECT * FROM volunteer_hospitality WHERE id = $1', [id]);
+      res.json({ success: true, guest: updated.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to mark guest received.' });
+    }
+  }
 }

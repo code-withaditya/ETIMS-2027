@@ -27,14 +27,14 @@ export default function VolunteerDashboardPage() {
         alert(err?.message || 'Failed to update session.');
       }
     };
-    (window as any).updateAvIt = async (id: string, status: string) => {
+    (window as any).markGuestReceived = async (id: string) => {
       try {
-        await api.patch(`/volunteers/avit/${id}/status`, { status });
-        alert(`AV/IT ticket status updated to ${status}!`);
-        const refreshBtn = document.getElementById('avit-refresh-btn');
+        await api.patch(`/volunteers/hospitality/${id}/receive`, {});
+        alert('Guest marked as Received successfully!');
+        const refreshBtn = document.getElementById('hospitality-refresh-btn');
         if (refreshBtn) refreshBtn.click();
       } catch (err: any) {
-        alert(err?.message || 'Failed to update AV/IT ticket.');
+        alert(err?.message || 'Failed to mark guest received.');
       }
     };
   }, []);
@@ -556,18 +556,45 @@ export default function VolunteerDashboardPage() {
             {activeScreen === 'hospitality' && (
               <div>
                 <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
-                  Track keynote speakers, VIP guests, and committee dignitaries arrival times. Mark them as received upon entry.
+                  View scheduled guest arrivals and mark VIP delegates or keynote speakers as Received upon arrival.
                 </p>
-                <div style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem', marginBottom: '0.75rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <strong style={{ color: 'var(--navy-900)' }}>Dr. Ramesh Kumar (Keynote Speaker)</strong>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>Expected Arrival: 09:30 AM (Auditorium Gate 1)</div>
-                    </div>
-                    <button type="button" onClick={() => alert('Guest marked as Received!')} className="btn-secondary" style={{ fontSize: '0.75rem', background: '#10B981', color: '#FFF', border: 'none' }}>
-                      Mark Received ✓
-                    </button>
-                  </div>
+                <div style={{ marginBottom: '1rem' }}>
+                  <button
+                    id="hospitality-refresh-btn"
+                    type="button"
+                    onClick={async () => {
+                      const container = document.getElementById('hospitality-list-container');
+                      if (container) container.innerHTML = '<div style="color:var(--muted);padding:1rem;">Loading guest arrivals...</div>';
+                      try {
+                        const res = await api.get<{ success: boolean; guests: any[] }>('/volunteers/hospitality');
+                        if (res?.success && Array.isArray(res.guests) && container) {
+                          container.innerHTML = res.guests.length === 0 ? '<div style="color:var(--muted);">No guest arrivals scheduled yet.</div>' : res.guests.map(g => `
+                            <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:1.25rem;margin-bottom:1rem;">
+                              <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;">
+                                <div>
+                                  <h4 style="color:var(--navy-900);font-weight:700;margin:0 0 0.3rem 0;">${g.guest_name}</h4>
+                                  <div style="font-size:0.8rem;color:var(--muted);">Affiliation: <strong>${g.affiliation}</strong> | Arrival Time: ${g.arrival_time}</div>
+                                  <div style="font-size:0.78rem;color:${g.is_received ? '#10B981' : '#D97706'};margin-top:0.3rem;">Status: <strong>${g.is_received ? `Received by ${g.received_by}` : 'Pending Arrival'}</strong></div>
+                                </div>
+                                <div>
+                                  ${!g.is_received ? `<button type="button" onclick="window.markGuestReceived('${g.id}')" class="btn-primary" style="padding:0.4rem 1rem;font-size:0.8rem;background:#10B981;border-color:#10B981;">Mark Received ✓</button>` : '<span style="color:#10B981;font-weight:800;font-size:0.85rem;">✓ Received</span>'}
+                                </div>
+                              </div>
+                            </div>
+                          `).join('');
+                        }
+                      } catch {
+                        if (container) container.innerHTML = '<div style="color:#DC2626;">Failed to load guest list.</div>';
+                      }
+                    }}
+                    className="btn-secondary"
+                    style={{ fontSize: '0.8125rem' }}
+                  >
+                    Refresh Guest Arrivals
+                  </button>
+                </div>
+                <div id="hospitality-list-container">
+                  <div style={{ color: 'var(--muted)', padding: '1rem' }}>Click "Refresh Guest Arrivals" to view scheduled VIPs.</div>
                 </div>
               </div>
             )}

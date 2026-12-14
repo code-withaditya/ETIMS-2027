@@ -8,7 +8,9 @@ router.get('/approved', VolunteersController.listPublicApproved);
 router.post('/register', VolunteersController.register);
 router.post('/login', VolunteersController.login);
 
-router.get('/avit', requireAuth, VolunteersController.getAvItRequests);
+router.get('/hospitality', requireAuth, VolunteersController.getHospitalityGuests);
+router.post('/hospitality', requireAuth, requireStaff, VolunteersController.createHospitalityGuest);
+router.patch('/hospitality/:id/receive', requireAuth, VolunteersController.markGuestReceived);
 router.post('/avit', requireAuth, VolunteersController.createAvItRequest);
 router.patch('/avit/:id/status', requireAuth, VolunteersController.updateAvItStatus);
 router.post('/sessions', requireAuth, requireStaff, VolunteersController.createSession);
