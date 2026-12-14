@@ -73,16 +73,35 @@ export default function VolunteerDashboardPage() {
   };
 
   const handlePrint = () => {
-    const printContent = cardRef.current?.outerHTML || '';
-    const originalContent = document.body.innerHTML;
-    document.body.innerHTML = `
-      <div style="display: flex; justify-content: center; align-items: center; min-height: 100vh; background: #ffffff; padding: 2rem;">
-        ${printContent}
-      </div>
-    `;
+    if (typeof window === 'undefined') return;
+    const styleId = 'volunteer-print-style';
+    let styleEl = document.getElementById(styleId);
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      styleEl.innerHTML = `
+        @media print {
+          body * {
+            visibility: hidden !important;
+          }
+          #volunteer-id-card-printable, #volunteer-id-card-printable * {
+            visibility: visible !important;
+          }
+          #volunteer-id-card-printable {
+            position: absolute !important;
+            left: 50% !important;
+            top: 50% !important;
+            transform: translate(-50%, -50%) !important;
+            width: 100% !important;
+            max-width: 480px !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+          }
+        }
+      `;
+      document.head.appendChild(styleEl);
+    }
     window.print();
-    document.body.innerHTML = originalContent;
-    window.location.reload();
   };
 
   if (!volunteer) {
@@ -450,6 +469,7 @@ export default function VolunteerDashboardPage() {
 
           {/* Printable ID Card Container */}
           <div
+            id="volunteer-id-card-printable"
             ref={cardRef}
             style={{
               width: '100%',
