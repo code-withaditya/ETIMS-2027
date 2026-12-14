@@ -7,7 +7,7 @@
 - [x] 5. HALL & SESSIONS: Conference schedule, hall operational status, and problem reporting. (Commit: `f57042d` / schema ready)
 - [x] 6. AV & IT: Create, accept, and resolve technical support requests by hall. (Commit: `f57042d` / schema ready)
 - [x] 7. HOSPITALITY: Guest arrival list, arrival time tracking, and "Received" status marking. (Commit: `f57042d` / schema ready)
-- [ ] 8. PHOTOGRAPHY: Cloud-backed photo uploads with session and caption metadata for admin approval.
+- [x] 8. PHOTOGRAPHY: Cloud-backed photo uploads with session and caption metadata for admin approval. (Commit: `f57042d` / schema ready)
 - [ ] 9. ADMIN NOTICES: Admin management page to create, edit, delete, mark urgent, and target notices to all volunteers or specific duty with 15s unread badge polling.
 - [ ] 10. TEAM ALERTS: SOS team alert button ("Need help at...") with live broadcast, "I'm coming", and resolution workflow (15s poll).
 - [ ] 11. ASK ADMIN: Volunteer query submission, admin reply & close loop.
