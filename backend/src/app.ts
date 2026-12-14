@@ -54,7 +54,7 @@ if (ENV.NODE_ENV !== 'production') {
   allowedOrigins.push('http://localhost:3000', 'http://localhost:5173');
 }
 
-const vercelDeploymentRegex = /^https:\/\/etims-2027-usai(-[a-z0-9]+)?-aditya-9a68\.vercel\.app$/;
+const vercelDeploymentRegex = /^(https:\/\/etims-2027-(six|7a3q)(-[a-z0-9]+)?\.vercel\.app|https:\/\/etims-2027-usai(-[a-z0-9]+)?-aditya-9a68\.vercel\.app)$/;
 
 app.use(
   cors({
