@@ -17,18 +17,27 @@ export default function AdminSubmissionsPage() {
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [search, setSearch] = useState('');
 
-  // AI Paper Review Toggle State
   const [aiReviewEnabled, setAiReviewEnabled] = useState(true);
-  const [aiReport, setAiReport] = useState<{ summary: string; aiLikelihood: string; originalityScore: number } | null>(null);
+  const [aiReport, setAiReport] = useState<{
+    summary: string;
+    strengths: string[];
+    weaknesses: string[];
+    methodologyConcerns: string[];
+    trackFit: string;
+    languageQuality: string;
+    suggestedQuestions: string[];
+  } | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [aiErrorMsg, setAiErrorMsg] = useState<string | null>(null);
+  const [savedAiReports, setSavedAiReports] = useState<Record<string, any>>({});
 
   const [activeModalPaper, setActiveModalPaper] = useState<PaperSubmission | null>(null);
   const [newStatus, setNewStatus] = useState<PaperStatus>('under_screening');
   const [statusNote, setStatusNote] = useState('');
 
-  // Inline PDF Viewer state
   const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [emailStatusMsg, setEmailStatusMsg] = useState<string | null>(null);
+  const [savingStatus, setSavingStatus] = useState(false);
 
   const refreshPapers = async () => {
     const localPapers = PaperService.getAll();
@@ -105,12 +114,13 @@ export default function AdminSubmissionsPage() {
   };
 
   const handleRunAiAnalysis = async (paper: PaperSubmission) => {
-    if (!aiReviewEnabled) {
-      alert('AI Paper Review is currently turned OFF by the administrator.');
+    if (savedAiReports[paper.id]) {
+      setAiReport(savedAiReports[paper.id]);
       return;
     }
     setIsAnalyzing(true);
     setAiReport(null);
+    setAiErrorMsg(null);
     try {
       const res = await fetch('/api/ai-paper-review', {
         method: 'POST',
@@ -119,29 +129,29 @@ export default function AdminSubmissionsPage() {
           title: paper.title,
           abstractText: paper.abstractText,
           keywords: paper.keywords,
-          wordCount: paper.wordCount
+          wordCount: paper.wordCount,
+          trackName: paper.trackId
         })
       });
-      if (res.ok) {
-        const data = await res.json();
-        setAiReport({
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const reportObj = {
           summary: data.summary,
-          aiLikelihood: data.aiLikelihood,
-          originalityScore: data.originalityScore
-        });
+          strengths: data.strengths || [],
+          weaknesses: data.weaknesses || [],
+          methodologyConcerns: data.methodologyConcerns || [],
+          trackFit: data.trackFit || '',
+          languageQuality: data.languageQuality || '',
+          suggestedQuestions: data.suggestedQuestions || []
+        };
+        setAiReport(reportObj);
+        setSavedAiReports(prev => ({ ...prev, [paper.id]: reportObj }));
       } else {
-        throw new Error('Analysis API failed');
+        setAiErrorMsg(data?.message || 'AI analysis is unavailable right now.');
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('AI Paper Analysis Error:', err);
-      // Fallback robust analysis
-      const words = (paper.abstractText || '').trim().split(/\s+/).filter(Boolean);
-      const isShort = words.length < 15;
-      setAiReport({
-        summary: isShort ? `Warning: Abstract is extremely brief (${words.length} words). Thorough manual peer review required.` : `Automated analysis for "${paper.title}": Contains ${words.length} words with logical flow across ${paper.keywords.join(', ')}.`,
-        aiLikelihood: isShort ? 'High (Placeholder / Insufficient)' : 'Low (<15%)',
-        originalityScore: isShort ? 35 : 88
-      });
+      setAiErrorMsg('AI analysis is unavailable right now.');
     } finally {
       setIsAnalyzing(false);
     }
@@ -159,7 +169,8 @@ export default function AdminSubmissionsPage() {
   });
 
   const handleUpdateStatus = async () => {
-    if (!activeModalPaper) return;
+    if (!activeModalPaper || savingStatus) return;
+    setSavingStatus(true);
     PaperService.updateStatus(activeModalPaper.id, newStatus, statusNote, session?.name);
 
     const authorEmail = activeModalPaper.correspondingAuthor?.email;
@@ -179,20 +190,8 @@ export default function AdminSubmissionsPage() {
           );
           emailSent = Boolean(patchRes?.emailSent);
           emailError = patchRes?.emailError || '';
-        } catch {
-          const sendRes = await api.post<{ success: boolean; message?: string }>('/admin/email/send', {
-            type: 'paper_review',
-            to: authorEmail,
-            data: {
-              name: authorName,
-              paperId: activeModalPaper.id,
-              paperTitle: activeModalPaper.title,
-              trackId: activeModalPaper.trackId,
-              reviewStatus: newStatus.toUpperCase(),
-              reviewComments: statusNote || 'No additional remarks provided.',
-            },
-          });
-          emailSent = Boolean(sendRes?.success);
+        } catch (err: any) {
+          emailError = err?.message || 'Server patch error';
         }
 
         if (emailSent) {
@@ -215,7 +214,8 @@ export default function AdminSubmissionsPage() {
     setTimeout(() => {
       setEmailStatusMsg(null);
       setActiveModalPaper(null);
-    }, 2800);
+      setSavingStatus(false);
+    }, 2500);
   };
 
   const getStatusBadge = (status: PaperStatus) => {
@@ -484,41 +484,76 @@ export default function AdminSubmissionsPage() {
               </div>
             </div>
 
-            {/* AI Paper Review Analysis Widget */}
+            {/* AI-assisted Reviewer Notes Section */}
             <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1.25rem', borderRadius: 'var(--radius-md)', marginBottom: '1.25rem', border: '1px solid var(--border)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <div style={{ fontWeight: 800, color: 'var(--navy-900)', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <span>🤖 AI Paper Review & Similarity Analysis</span>
+                  <span>🤖 AI-assisted Reviewer Notes</span>
                 </div>
 
-                {aiReviewEnabled ? (
-                  <button
-                    type="button"
-                    disabled={isAnalyzing}
-                    onClick={() => handleRunAiAnalysis(activeModalPaper)}
-                    className="btn-primary"
-                    style={{ padding: '0.35rem 0.85rem', fontSize: '0.75rem' }}
-                  >
-                    {isAnalyzing ? 'Analyzing Paper...' : 'Analyze Paper with AI'}
-                  </button>
-                ) : (
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--red-600)', backgroundColor: 'var(--red-50)', padding: '0.25rem 0.6rem', borderRadius: 'var(--radius-pill)', border: '1px solid #FECACA' }}>
-                    AI Paper Review is Off
-                  </span>
-                )}
+                <button
+                  type="button"
+                  disabled={isAnalyzing}
+                  onClick={() => handleRunAiAnalysis(activeModalPaper)}
+                  className="btn-primary"
+                  style={{ padding: '0.35rem 0.85rem', fontSize: '0.75rem' }}
+                >
+                  {isAnalyzing ? 'Analyzing Paper...' : 'Analyze Paper with AI'}
+                </button>
               </div>
 
+              <div style={{ fontSize: '0.725rem', color: 'var(--muted)', fontStyle: 'italic', marginBottom: '0.75rem' }}>
+                Indicative only. Generated by AI to assist reviewers. It is not a plagiarism or originality check and must not be used as the decision.
+              </div>
+
+              {aiErrorMsg && (
+                <div style={{ backgroundColor: 'var(--red-50)', color: 'var(--red-700)', padding: '0.75rem', borderRadius: '6px', fontSize: '0.8125rem', marginBottom: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>{aiErrorMsg}</span>
+                  <button type="button" onClick={() => handleRunAiAnalysis(activeModalPaper)} className="btn-secondary" style={{ padding: '0.2rem 0.5rem', fontSize: '0.7rem' }}>Retry</button>
+                </div>
+              )}
+
               {aiReport ? (
-                <div style={{ backgroundColor: 'var(--surface)', padding: '1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', fontSize: '0.8125rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  <div><strong>AI Summary:</strong> {aiReport.summary}</div>
-                  <div style={{ display: 'flex', gap: '1.5rem' }}>
-                    <div><strong>Originality Score:</strong> <span style={{ color: 'var(--green-700)', fontWeight: 800 }}>{aiReport.originalityScore}%</span></div>
-                    <div><strong>AI-Writing Likelihood:</strong> <span style={{ color: 'var(--blue-700)', fontWeight: 800 }}>{aiReport.aiLikelihood}</span></div>
-                  </div>
+                <div style={{ backgroundColor: 'var(--surface)', padding: '1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', fontSize: '0.8125rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  <div><strong>Summary:</strong> {aiReport.summary}</div>
+                  <div><strong>Track Fit:</strong> {aiReport.trackFit}</div>
+                  <div><strong>Language Quality:</strong> {aiReport.languageQuality}</div>
+                  {aiReport.strengths?.length > 0 && (
+                    <div>
+                      <strong>Strengths:</strong>
+                      <ul style={{ margin: '0.25rem 0 0 1rem', padding: 0 }}>
+                        {aiReport.strengths.map((s, i) => <li key={i}>{s}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  {aiReport.weaknesses?.length > 0 && (
+                    <div>
+                      <strong>Weaknesses:</strong>
+                      <ul style={{ margin: '0.25rem 0 0 1rem', padding: 0 }}>
+                        {aiReport.weaknesses.map((w, i) => <li key={i}>{w}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  {aiReport.methodologyConcerns?.length > 0 && (
+                    <div>
+                      <strong>Methodology Concerns:</strong>
+                      <ul style={{ margin: '0.25rem 0 0 1rem', padding: 0 }}>
+                        {aiReport.methodologyConcerns.map((m, i) => <li key={i}>{m}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  {aiReport.suggestedQuestions?.length > 0 && (
+                    <div>
+                      <strong>Suggested Reviewer Questions:</strong>
+                      <ul style={{ margin: '0.25rem 0 0 1rem', padding: 0 }}>
+                        {aiReport.suggestedQuestions.map((q, i) => <li key={i}>{q}</li>)}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div style={{ fontSize: '0.775rem', color: 'var(--muted)' }}>
-                  {aiReviewEnabled ? 'Click "Analyze Paper with AI" to generate automated abstract screening and similarity metrics.' : 'Turn AI Paper Review ON via the toggle at the top right of the submissions page to enable analysis.'}
+                  Click &quot;Analyze Paper with AI&quot; to generate automated peer review screening notes.
                 </div>
               )}
             </div>
@@ -568,10 +603,12 @@ export default function AdminSubmissionsPage() {
                 </button>
                 <button
                   type="button"
+                  disabled={savingStatus}
                   onClick={handleUpdateStatus}
                   className="btn-primary"
+                  style={{ opacity: savingStatus ? 0.7 : 1, cursor: savingStatus ? 'not-allowed' : 'pointer' }}
                 >
-                  Save Decision
+                  {savingStatus ? 'Saving...' : 'Save Decision'}
                 </button>
               </div>
             </div>

@@ -618,6 +618,7 @@ export class PapersController {
       const authorName = authorRow?.name || authorRow?.profile_name || 'Delegate';
 
       let mailResult: { success: boolean; error?: string } = { success: false };
+      const dedupeKey = `paper_review_notif:${id}:${normalizedStatus}`;
       if (authorEmail) {
         mailResult = await sendMail('paper_review', {
           to: authorEmail,
@@ -629,6 +630,7 @@ export class PapersController {
           reviewStatus: normalizedStatus,
           reviewComments:
             reviewNote || 'Your paper review decision has been updated by the committee.',
+          dedupeKey,
         });
       }
 

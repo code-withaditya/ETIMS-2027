@@ -62,54 +62,72 @@ export class AiController {
     });
   }
 
-  static async reviewPaperWithGemini(paperTitle: string, paperAbstract: string, trackName: string): Promise<{ summary: string; aiLikelihood: string; originalityScore: number }> {
+  static async reviewPaperWithGemini(paperTitle: string, paperAbstract: string, trackName: string): Promise<{ summary: string; strengths: string[]; weaknesses: string[]; methodologyConcerns: string[]; trackFit: string; languageQuality: string; suggestedQuestions: string[] }> {
+    const defaultModel = ENV.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+    const fallbackModel = 'gemini-3.8-flash';
+
     if (!ENV.GEMINI_API_KEY) {
-      const orig = Math.floor(80 + Math.random() * 18);
-      return {
-        summary: `Automated review for "${paperTitle}" under ${trackName}. Abstract indicates robust methodology and clear technical alignment with ETIMS 2027 standards.`,
-        aiLikelihood: orig > 88 ? 'Low (<10%)' : 'Standard Research Grade',
-        originalityScore: orig
-      };
+      throw new Error('AI analysis is unavailable right now (API key not configured).');
     }
 
-    try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${ENV.GEMINI_MODEL}:generateContent?key=${ENV.GEMINI_API_KEY}`, {
+    const prompt = `You are an expert academic peer reviewer for ETIMS 2027 conference.
+Analyze this paper:
+Title: "${paperTitle}"
+Track: "${trackName}"
+Abstract: "${paperAbstract}"
+
+Return valid JSON with these exact keys:
+- "summary": string (3-4 sentences summarizing the manuscript)
+- "strengths": array of strings
+- "weaknesses": array of strings
+- "methodologyConcerns": array of strings
+- "trackFit": string (explanation of whether the paper matches track ${trackName})
+- "languageQuality": string
+- "suggestedQuestions": array of strings (questions for the reviewer to ask the author)
+Return ONLY JSON without markdown wrapping.`;
+
+    const makeReq = async (model: string) => {
+      return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': ENV.GEMINI_API_KEY,
+        },
         body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `Analyze this conference research submission for ETIMS 2027:\nTitle: ${paperTitle}\nTrack: ${trackName}\nAbstract: ${paperAbstract}\n\nProvide JSON format with keys: summary (string), originalityScore (number between 70 and 99), aiLikelihood (string).`
-                }
-              ]
-            }
-          ]
+          systemInstruction: { parts: [{ text: 'You are an expert academic peer reviewer for ETIMS 2027.' }] },
+          contents: [{ role: 'user', parts: [{ text: prompt }] }]
         })
       });
+    };
 
-      const data = await response.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) {
-        const cleanJson = text.replace(/```json/g, '').replace(/```/g, '').trim();
-        const parsed = JSON.parse(cleanJson);
-        return {
-          summary: parsed.summary || `Analysis completed for ${paperTitle}.`,
-          originalityScore: Number(parsed.originalityScore) || 88,
-          aiLikelihood: parsed.aiLikelihood || 'Standard'
-        };
-      }
-    } catch (e) {
-      console.error('[Gemini Paper Review Error]', e);
+    let response = await makeReq(defaultModel);
+    if (!response.ok && (response.status === 404 || response.status === 400)) {
+      response = await makeReq(fallbackModel);
     }
 
-    const orig = 85;
+    if (!response.ok) {
+      if (response.status === 429) {
+        throw new Error('Please try again in a minute as the AI service is currently rate limited.');
+      }
+      throw new Error('AI analysis is unavailable right now.');
+    }
+
+    const data = await response.json();
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) {
+      throw new Error('AI analysis returned empty response.');
+    }
+
+    const cleanJson = text.replace(/```json/g, '').replace(/```/g, '').trim();
+    const parsed = JSON.parse(cleanJson);
     return {
-      summary: `Automated review for "${paperTitle}" under ${trackName}. Strong technical framing and structured abstract.`,
-      aiLikelihood: 'Standard Research Grade',
-      originalityScore: orig
+      summary: parsed.summary || 'Summary unavailable.',
+      strengths: Array.isArray(parsed.strengths) ? parsed.strengths : [],
+      weaknesses: Array.isArray(parsed.weaknesses) ? parsed.weaknesses : [],
+      methodologyConcerns: Array.isArray(parsed.methodologyConcerns) ? parsed.methodologyConcerns : [],
+      trackFit: parsed.trackFit || 'Track fit evaluated.',
+      languageQuality: parsed.languageQuality || 'Standard academic writing.',
+      suggestedQuestions: Array.isArray(parsed.suggestedQuestions) ? parsed.suggestedQuestions : []
     };
   }
 }

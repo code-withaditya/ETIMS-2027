@@ -159,76 +159,141 @@ function PaperStatusContent() {
   const renderTimeline = (status: string) => {
     const activeIdx = getStageProgressIndex(status);
     return (
-      <div style={{ margin: '1.5rem 0 1.25rem 0' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.5rem', alignItems: 'start' }}>
-          {TIMELINE_STAGES.map((stage, idx) => {
-            const isDone = idx < activeIdx;
-            const isCurrent = idx === activeIdx;
-            const isRejectedDecision = status === 'rejected' && idx === 3;
-            const circleBg = isRejectedDecision
-              ? '#DC2626'
-              : isDone
-                ? '#15803D'
-                : isCurrent
-                  ? '#7A1F3D'
-                  : 'var(--surface-alt)';
-            const circleColor = isDone || isCurrent || isRejectedDecision ? '#FFFFFF' : 'var(--muted)';
-            const borderColor = isRejectedDecision
-              ? '#DC2626'
-              : isDone
-                ? '#15803D'
-                : isCurrent
-                  ? '#BE185D'
-                  : 'var(--border-strong)';
+      <div style={{ margin: '1.75rem 0 1.5rem 0', width: '100%' }}>
+        {/* Desktop Horizontal Timeline */}
+        <div className="d-none d-md-block" style={{ position: 'relative' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.5rem', alignItems: 'start' }}>
+            {TIMELINE_STAGES.map((stage, idx) => {
+              const isDone = idx < activeIdx;
+              const isCurrent = idx === activeIdx;
+              const isRejectedDecision = status === 'rejected' && idx === 3;
+              const circleBg = isRejectedDecision
+                ? '#DC2626'
+                : isDone
+                  ? '#15803D'
+                  : isCurrent
+                    ? '#7A1F3D'
+                    : 'var(--surface-alt)';
+              const circleColor = isDone || isCurrent || isRejectedDecision ? '#FFFFFF' : 'var(--muted)';
+              const borderColor = isRejectedDecision
+                ? '#DC2626'
+                : isDone
+                  ? '#15803D'
+                  : isCurrent
+                    ? '#BE185D'
+                    : 'var(--border-strong)';
 
-            return (
-              <div key={stage.key} style={{ textAlign: 'center', position: 'relative' }}>
-                {idx > 0 && (
+              return (
+                <div key={stage.key} style={{ textAlign: 'center', position: 'relative' }}>
+                  {idx > 0 && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: '14px',
+                        right: '50%',
+                        width: '100%',
+                        height: '3px',
+                        backgroundColor: idx <= activeIdx ? '#15803D' : 'var(--border)',
+                        zIndex: 0,
+                      }}
+                    />
+                  )}
                   <div
                     style={{
-                      position: 'absolute',
-                      top: '14px',
-                      right: '50%',
-                      width: '100%',
-                      height: '3px',
-                      backgroundColor: idx <= activeIdx ? '#15803D' : 'var(--border)',
-                      zIndex: 0,
+                      width: '30px',
+                      height: '30px',
+                      borderRadius: '50%',
+                      margin: '0 auto 0.4rem auto',
+                      backgroundColor: circleBg,
+                      color: circleColor,
+                      border: `2px solid ${borderColor}`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      position: 'relative',
+                      zIndex: 1,
+                      fontSize: '0.75rem',
+                      fontWeight: 800,
                     }}
-                  />
-                )}
-                <div
-                  style={{
-                    width: '30px',
-                    height: '30px',
-                    borderRadius: '50%',
-                    margin: '0 auto 0.4rem auto',
-                    backgroundColor: circleBg,
-                    color: circleColor,
-                    border: `2px solid ${borderColor}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    position: 'relative',
-                    zIndex: 1,
-                    fontSize: '0.75rem',
-                    fontWeight: 800,
-                  }}
-                >
-                  {isDone ? <CheckCircle2 size={15} /> : isCurrent ? <Clock size={14} /> : idx + 1}
+                  >
+                    {isDone ? <CheckCircle2 size={15} /> : isCurrent ? <Clock size={14} /> : idx + 1}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: isCurrent || isDone ? 700 : 500,
+                      color: isCurrent ? 'var(--burgundy)' : isDone ? 'var(--navy-900)' : 'var(--muted)',
+                      lineHeight: 1.25,
+                    }}
+                  >
+                    {stage.label}
+                  </div>
                 </div>
-                <div
-                  style={{
-                    fontSize: '0.72rem',
-                    fontWeight: isCurrent || isDone ? 700 : 500,
-                    color: isCurrent ? 'var(--burgundy)' : isDone ? 'var(--navy-900)' : 'var(--muted)',
-                    lineHeight: 1.25,
-                  }}
-                >
-                  {stage.label}
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Mobile Vertical Timeline */}
+        <div className="d-block d-md-none" style={{ position: 'relative', paddingLeft: '1.5rem' }}>
+          <div style={{ position: 'absolute', left: '7px', top: '10px', bottom: '10px', width: '2px', backgroundColor: 'var(--border)' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            {TIMELINE_STAGES.map((stage, idx) => {
+              const isDone = idx < activeIdx;
+              const isCurrent = idx === activeIdx;
+              const isRejectedDecision = status === 'rejected' && idx === 3;
+              const circleBg = isRejectedDecision
+                ? '#DC2626'
+                : isDone
+                  ? '#15803D'
+                  : isCurrent
+                    ? '#7A1F3D'
+                    : 'var(--surface-alt)';
+              const circleColor = isDone || isCurrent || isRejectedDecision ? '#FFFFFF' : 'var(--muted)';
+              const borderColor = isRejectedDecision
+                ? '#DC2626'
+                : isDone
+                  ? '#15803D'
+                  : isCurrent
+                    ? '#BE185D'
+                    : 'var(--border-strong)';
+
+              return (
+                <div key={stage.key} style={{ display: 'flex', alignItems: 'center', gap: '1rem', position: 'relative' }}>
+                  <div
+                    style={{
+                      width: '26px',
+                      height: '26px',
+                      borderRadius: '50%',
+                      backgroundColor: circleBg,
+                      color: circleColor,
+                      border: `2px solid ${borderColor}`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      zIndex: 1,
+                      fontSize: '0.7rem',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {isDone ? <CheckCircle2 size={13} /> : isCurrent ? <Clock size={12} /> : idx + 1}
+                  </div>
+                  <div>
+                    <div
+                      style={{
+                        fontSize: '0.85rem',
+                        fontWeight: isCurrent || isDone ? 700 : 500,
+                        color: isCurrent ? 'var(--burgundy)' : isDone ? 'var(--navy-900)' : 'var(--muted)',
+                      }}
+                    >
+                      {stage.label}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
     );
@@ -400,10 +465,23 @@ function PaperStatusContent() {
               {renderTimeline(searchedPaper.status)}
 
               {searchedPaper.statusNote && (
-                <div style={{ backgroundColor: 'var(--blue-50)', border: '1px solid var(--blue-100)', padding: '1rem', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', color: 'var(--navy-900)' }}>
-                  <strong>Committee Note:</strong> {searchedPaper.statusNote}
+                <div style={{ backgroundColor: 'var(--blue-50)', border: '1px solid var(--blue-100)', padding: '1rem', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', color: 'var(--navy-900)', display: 'flex', alignItems: 'flex-start', gap: '0.75rem', marginTop: '1rem' }}>
+                  <AlertCircle size={20} style={{ color: 'var(--blue-600)', flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <strong>Committee Note:</strong> {searchedPaper.statusNote}
+                  </div>
                 </div>
               )}
+
+              <div style={{ marginTop: '1.25rem', padding: '0.85rem 1rem', backgroundColor: 'var(--surface-alt)', borderRadius: 'var(--radius-sm)', fontSize: '0.825rem', color: 'var(--navy-900)' }}>
+                <strong>Next step:</strong> {
+                  searchedPaper.status === 'accepted' ? 'Please prepare your camera-ready manuscript and complete your conference registration.' :
+                  searchedPaper.status === 'rejected' ? 'Review decision has been communicated. Contact convenor for any queries.' :
+                  searchedPaper.status === 'peer_review' ? 'Your manuscript is undergoing rigorous independent peer review by technical committee experts.' :
+                  searchedPaper.status === 'under_screening' ? 'Preliminary screening for alignment, abstract word count, and scope is in progress.' :
+                  'Your submission is queued in the review pipeline.'
+                }
+              </div>
             </div>
           )}
         </div>

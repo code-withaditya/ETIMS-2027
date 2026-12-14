@@ -72,13 +72,13 @@ export default function AdminDashboardOverviewPage() {
   const totalTracks = BROCHURE_DATA.tracks.length; // 8
   
   // Calculate verified / paid fee sum
-  const verifiedRegistrations = registrations.filter(r => r.paymentStatus === 'paid' || r.paymentStatus === 'VERIFIED');
-  const pendingRegistrations = registrations.filter(r => r.paymentStatus !== 'paid' && r.paymentStatus !== 'VERIFIED');
-  const totalFeeReceived = verifiedRegistrations.reduce((sum, r) => sum + (Number(r.amountInr) || 0), 0);
+  const verifiedRegistrations = Array.isArray(registrations) ? registrations.filter(r => r && (r.paymentStatus === 'paid' || r.paymentStatus === 'VERIFIED')) : [];
+  const pendingRegistrations = Array.isArray(registrations) ? registrations.filter(r => r && (r.paymentStatus !== 'paid' && r.paymentStatus !== 'VERIFIED')) : [];
+  const totalFeeReceived = verifiedRegistrations.reduce((sum, r) => sum + (Number(r?.amountInr) || 0), 0);
   
-  const checkedInCount = registrations.filter(r => r.isCheckedIn).length;
-  const screeningPapersCount = papers.filter(p => p.status === 'under_screening' || p.status === 'submitted' || p.status === 'peer_review').length;
-  const acceptedPapersCount = papers.filter(p => p.status === 'accepted').length;
+  const checkedInCount = Array.isArray(registrations) ? registrations.filter(r => r?.isCheckedIn).length : 0;
+  const screeningPapersCount = Array.isArray(papers) ? papers.filter(p => p && (p.status === 'under_screening' || p.status === 'submitted' || p.status === 'peer_review')).length : 0;
+  const acceptedPapersCount = Array.isArray(papers) ? papers.filter(p => p && p.status === 'accepted').length : 0;
 
   return (
     <div>

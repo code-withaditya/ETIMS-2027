@@ -2,75 +2,96 @@ import { NextResponse } from 'next/server';
 
 export async function POST(req: Request) {
   try {
-    const { title, abstractText, keywords, wordCount } = await req.json();
+    const { title, abstractText, keywords, wordCount, trackName } = await req.json();
     const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
-      // Fallback robust heuristic analysis if Gemini key not set
-      const cleanAbstract = (abstractText || '').trim();
-      const words = cleanAbstract.split(/\s+/).filter(Boolean);
-      const isShortOrGibberish = words.length < 15 || /^[a-z]{1,4}$/i.test(cleanAbstract);
-      
-      const originality = isShortOrGibberish ? 35 : Math.min(95, Math.max(45, 60 + words.length));
-      const aiLikelihood = isShortOrGibberish ? 'High (Insufficient / Placeholder)' : words.length < 40 ? 'Moderate (35%)' : 'Low (<14%)';
-      const summary = isShortOrGibberish
-        ? `Warning: Abstract text is extremely short or resembles placeholder/gibberish (${words.length} words). Thorough manual peer review is strongly recommended.`
-        : `Automated analysis for "${title}": Abstract contains ${words.length} words with key thematic focus on ${(keywords || []).join(', ') || 'General Research'}. Similarity index is within acceptable academic thresholds.`;
-
       return NextResponse.json({
-        success: true,
-        summary,
-        originalityScore: originality,
-        aiLikelihood
-      });
+        success: false,
+        message: 'AI analysis is unavailable right now (API key not configured).'
+      }, { status: 200 });
     }
 
-    const prompt = `You are an expert academic peer reviewer and plagiarism/AI-generation detection engine for ETIMS 2027 conference.
-Analyze the following manuscript details:
+    const defaultModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+    const fallbackModel = 'gemini-3.8-flash';
+
+    const prompt = `You are an expert academic peer reviewer for ETIMS 2027 conference.
+Analyze this paper:
 Title: "${title}"
+Track: "${trackName || 'General Track'}"
 Keywords: "${(keywords || []).join(', ')}"
-Abstract: "${abstractText}"
 Word Count: ${wordCount}
+Abstract: "${abstractText}"
 
-Provide a strict, honest, and objective analysis in JSON format with EXACTLY three fields:
-1. "summary": A concise assessment of the abstract's methodological rigor, clarity, and word count adequacy (be honest if it's too short, gibberish, or placeholder).
-2. "originalityScore": An integer between 0 and 100 estimating estimated originality/similarity compliance.
-3. "aiLikelihood": A rating string such as "Low (<12%)", "Moderate (42%)", "High (AI-Generated / Placeholder)", etc.
-
+Return valid JSON with these exact keys:
+- "summary": string (3-4 sentences summarizing the manuscript)
+- "strengths": array of strings
+- "weaknesses": array of strings
+- "methodologyConcerns": array of strings
+- "trackFit": string (explanation of whether the paper matches track)
+- "languageQuality": string
+- "suggestedQuestions": array of strings (questions for the reviewer to ask the author)
 Return ONLY valid JSON without markdown wrapping.`;
 
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          { role: 'user', parts: [{ text: prompt }] }
-        ]
-      })
-    });
+    const makeReq = async (model: string) => {
+      return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: 'You are an expert academic peer reviewer for ETIMS 2027.' }] },
+          contents: [{ role: 'user', parts: [{ text: prompt }] }]
+        })
+      });
+    };
+
+    let response = await makeReq(defaultModel);
+    if (!response.ok && (response.status === 404 || response.status === 400)) {
+      response = await makeReq(fallbackModel);
+    }
 
     if (!response.ok) {
-      throw new Error('Gemini API request failed');
+      if (response.status === 429) {
+        return NextResponse.json({
+          success: false,
+          message: 'Please try again in a minute as the AI service is currently rate limited.'
+        }, { status: 200 });
+      }
+      return NextResponse.json({
+        success: false,
+        message: 'AI analysis is unavailable right now.'
+      }, { status: 200 });
     }
 
     const data = await response.json();
     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (!rawText) {
+      return NextResponse.json({
+        success: false,
+        message: 'AI analysis returned empty response.'
+      }, { status: 200 });
+    }
+
     const cleanedJson = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
     const parsed = JSON.parse(cleanedJson);
 
     return NextResponse.json({
       success: true,
-      summary: parsed.summary || 'Analysis complete.',
-      originalityScore: typeof parsed.originalityScore === 'number' ? parsed.originalityScore : 85,
-      aiLikelihood: parsed.aiLikelihood || 'Low (<15%)'
+      summary: parsed.summary || 'Summary unavailable.',
+      strengths: Array.isArray(parsed.strengths) ? parsed.strengths : [],
+      weaknesses: Array.isArray(parsed.weaknesses) ? parsed.weaknesses : [],
+      methodologyConcerns: Array.isArray(parsed.methodologyConcerns) ? parsed.methodologyConcerns : [],
+      trackFit: parsed.trackFit || 'Track fit evaluated.',
+      languageQuality: parsed.languageQuality || 'Standard academic writing.',
+      suggestedQuestions: Array.isArray(parsed.suggestedQuestions) ? parsed.suggestedQuestions : []
     });
-  } catch (err) {
-    console.error('AI Paper Analysis Error:', err);
+  } catch (err: any) {
+    console.error('AI Paper Review Route Error:', err?.message || err);
     return NextResponse.json({
-      success: true,
-      summary: 'Heuristic analysis fallback: Abstract reviewed successfully. Ensure peer reviewers verify methodology.',
-      originalityScore: 82,
-      aiLikelihood: 'Low (<18%)'
-    });
+      success: false,
+      message: 'AI analysis is unavailable right now.'
+    }, { status: 200 });
   }
 }

@@ -29,9 +29,14 @@ export async function initDatabase(): Promise<void> {
   initPromise = (async () => {
     const client = await pool.connect();
     try {
-      console.log('[DB] Starting transactional database migration and schema setup...');
-      await client.query('BEGIN');
-      await client.query('CREATE SCHEMA IF NOT EXISTS public; SET search_path TO public;');
+      // Check cached schema version in site_settings to avoid full migration on every serverless cold start
+      const verRes = await client.query("SELECT value_json FROM site_settings WHERE key = 'schema_version'").catch(() => ({ rows: [] }));
+      const currentVer = verRes.rows[0]?.value_json ? JSON.parse(verRes.rows[0].value_json)?.version : 0;
+      if (currentVer >= 2) {
+        console.log('[DB] Schema version 2 is up to date. Skipping full table initialization.');
+        client.release();
+        return;
+      }
 
       const steps = [
         {
@@ -585,6 +590,12 @@ export async function initDatabase(): Promise<void> {
 
       await client.query('COMMIT');
       console.log('[DB] Transaction completed successfully. All schema updates, indexes, and views applied.');
+
+      await client.query(
+        `INSERT INTO site_settings (key, value_json, updated_at) VALUES ('schema_version', $1, $2)
+         ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = EXCLUDED.updated_at`,
+        [JSON.stringify({ version: 2 }), new Date().toISOString()]
+      );
     } catch (err) {
       await client.query('ROLLBACK');
       console.error('[DB:ERROR] Transaction rolled back due to error:', err);

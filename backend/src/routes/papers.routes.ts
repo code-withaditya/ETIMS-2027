@@ -14,6 +14,7 @@ router.post('/', requireAuth, uploadManuscript.single('manuscript'), PapersContr
 router.get('/my', requireAuth, PapersController.getMyPapers);
 router.get('/:id', requireAuth, PapersController.getPaper);
 router.get('/:id/download', requireAuth, PapersController.downloadFile);
+router.get('/:id/file', requireAuth, PapersController.downloadFile);
 
 // Staff Admin routes
 router.get('/', requireAuth, requireStaff, PapersController.listPapers);
