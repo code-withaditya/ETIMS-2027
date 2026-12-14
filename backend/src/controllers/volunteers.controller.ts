@@ -687,4 +687,53 @@ export class VolunteersController {
       res.status(500).json({ success: false, message: error.message || 'Failed to delete volunteer notice.' });
     }
   }
+
+  /**
+   * Team SOS Alerts: Volunteers broadcast help alerts with location, others accept ("I'm coming") or solve
+   */
+  static async getSosAlerts(_req: AuthRequest, res: Response) {
+    try {
+      const result = await db.query('SELECT * FROM volunteer_sos ORDER BY created_at DESC');
+      res.json({ success: true, alerts: result.rows });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to fetch team alerts.' });
+    }
+  }
+
+  static async createSosAlert(req: AuthRequest, res: Response) {
+    try {
+      const { location, message } = req.body;
+      if (!location || !message) {
+        return res.status(400).json({ success: false, message: 'Location and message are required.' });
+      }
+      const id = `SOS-${Date.now().toString(36).toUpperCase()}`;
+      const volName = req.user?.name || 'Volunteer';
+      const now = new Date().toISOString();
+      await db.query(
+        `INSERT INTO volunteer_sos (id, location, message, raised_by, status, created_at)
+         VALUES ($1, $2, $3, $4, 'ACTIVE', $5)`,
+        [id, String(location).trim(), String(message).trim(), volName, now]
+      );
+      const created = await db.query('SELECT * FROM volunteer_sos WHERE id = $1', [id]);
+      res.json({ success: true, alert: created.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to create SOS alert.' });
+    }
+  }
+
+  static async updateSosStatus(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+      const volName = req.user?.name || 'Volunteer';
+      await db.query(
+        `UPDATE volunteer_sos SET status = $1, accepted_by = COALESCE($2, accepted_by) WHERE id = $3`,
+        [status === 'SOLVED' ? 'SOLVED' : 'ACCEPTED', status === 'SOLVED' ? null : volName, id]
+      );
+      const updated = await db.query('SELECT * FROM volunteer_sos WHERE id = $1', [id]);
+      res.json({ success: true, alert: updated.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to update team alert status.' });
+    }
+  }
 }
