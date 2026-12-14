@@ -59,12 +59,11 @@ export class PapersController {
       const rawName = String(filename || '').trim();
       const lower = rawName.toLowerCase();
       const isPdf = lower.endsWith('.pdf');
-      const isDocx = lower.endsWith('.docx');
 
-      if (!rawName || (!isPdf && !isDocx)) {
+      if (!rawName || !isPdf) {
         return res.status(400).json({
           success: false,
-          message: 'Invalid file format. Only PDF (.pdf) or DOCX (.docx) files are accepted.',
+          message: 'Invalid file format. Only PDF (.pdf) files are accepted.',
         });
       }
 
@@ -76,16 +75,13 @@ export class PapersController {
         });
       }
 
-      const expectedMime = isPdf ? 'application/pdf' : DOCX_MIME;
-      const cleanType = String(contentType || expectedMime);
-      const allowedContentTypes = isPdf
-        ? ['application/pdf']
-        : [DOCX_MIME, 'application/octet-stream'];
+      const cleanType = String(contentType || 'application/pdf');
+      const allowedContentTypes = ['application/pdf'];
 
       if (!allowedContentTypes.includes(cleanType)) {
         return res.status(400).json({
           success: false,
-          message: `Invalid MIME type for ${isPdf ? 'PDF' : 'DOCX'} file.`,
+          message: 'Invalid MIME type for PDF file.',
         });
       }
 

@@ -27,15 +27,11 @@ export function validateUploadedFile(
 
   const name = (file.originalname || '').toLowerCase();
   const isPdf = name.endsWith('.pdf') && file.mimetype === 'application/pdf' && isPdfBuffer(file.buffer);
-  const isDocx =
-    name.endsWith('.docx') &&
-    (file.mimetype === DOCX_MIME || file.mimetype === 'application/octet-stream') &&
-    isDocxBuffer(file.buffer);
 
-  if (!isPdf && !isDocx) {
+  if (!isPdf) {
     return {
       valid: false,
-      error: 'Invalid file format. Only PDF (.pdf) or DOCX (.docx) research papers are accepted per conference guidelines.',
+      error: 'Invalid file format. Only PDF (.pdf) research papers are accepted per conference guidelines.',
     };
   }
 

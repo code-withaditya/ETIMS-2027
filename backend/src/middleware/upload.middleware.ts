@@ -15,16 +15,11 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
 const fileFilter = (_req: Request, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
   const name = (file.originalname || '').toLowerCase();
   const isPdf = name.endsWith('.pdf') && file.mimetype === 'application/pdf';
-  const isDocx =
-    name.endsWith('.docx') &&
-    (file.mimetype === DOCX_MIME || file.mimetype === 'application/octet-stream');
 
-  // Magic-bytes validation runs on req.file.buffer inside papers.controller.ts (validateUploadedFile),
-  // because Multer does not populate file.buffer until after fileFilter returns true.
-  if (isPdf || isDocx) {
+  if (isPdf) {
     cb(null, true);
   } else {
-    cb(new Error('Invalid file format. Only PDF (.pdf) or DOCX (.docx) research papers are accepted.'));
+    cb(new Error('Invalid file format. Only PDF (.pdf) research papers are accepted.'));
   }
 };
 
