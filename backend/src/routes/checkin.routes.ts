@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { CheckinController } from '../controllers/checkin.controller';
-import { requireAuth, requireRole } from '../middleware/auth.middleware';
+import { requireAuth, requireStaff, requireApprovedVolunteer } from '../middleware/auth.middleware';
 
 const router = Router();
 
-// Staff & Volunteer Gate Scanner endpoints
-router.post('/scan', requireAuth, requireRole('SUPER_ADMIN', 'ADMIN', 'STAFF', 'VOLUNTEER'), CheckinController.scanCheckin);
-router.post('/undo', requireAuth, requireRole('SUPER_ADMIN', 'ADMIN', 'STAFF', 'VOLUNTEER'), CheckinController.undoCheckin);
-router.get('/stats', requireAuth, requireRole('SUPER_ADMIN', 'ADMIN', 'STAFF', 'VOLUNTEER'), CheckinController.getStats);
+// Staff & Authorized Volunteer Gate Scanner endpoints (undo restricted to Staff only)
+router.post('/scan', requireAuth, requireApprovedVolunteer(['check-in', 'checkin', 'badge', 'registration']), CheckinController.scanCheckin);
+router.post('/undo', requireAuth, requireStaff, CheckinController.undoCheckin);
+router.get('/stats', requireAuth, requireApprovedVolunteer(['check-in', 'checkin', 'badge', 'registration']), CheckinController.getStats);
 
 export default router;

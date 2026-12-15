@@ -157,3 +157,59 @@
    - **Email Deduplicate & Cold Start Fix**: Added a server-side `dedupeKey` (`paper_review_notif:${id}:${normalizedStatus}`) and disabled the Save button while saving in `AdminSubmissionsPage` to ensure exactly one notification email is dispatched per review decision save. Optimized database cold starts in `databasePg.ts` by caching a `schema_version` in `site_settings` so serverless instances skip redundant full table initialization checks on every normal API request.
    - **Status Page Redesign**: Redesigned `frontend/src/app/papers/status/page.tsx` with a centered container (`max-width: 1100px`), responsive horizontal/vertical timeline steps, clickable submission cards, committee note callouts, and clean spacing with zero edge-touching.
    - **Verification**: Backend and frontend production builds pass clean (`npm run build`, `next build`). Committed and pushed to `origin main`.
+
+---
+
+## PHASE 0: DIAGNOSIS (Volunteer Dashboard, Admin Connection & Security Audit)
+
+### 1. Security Headers & Camera Access
+- **Permissions-Policy (`camera=()`) — BROKEN:**
+  - `frontend/next.config.js` (line 27) and `backend/src/app.ts` (line 34) set `Permissions-Policy: camera=(), microphone=(self), geolocation=(), ...`.
+  - Blocking `camera=()` at the HTTP header level causes `Html5Qrcode` / `getUserMedia` to fail with `"Could not access rear camera. Please ensure camera permissions are granted"`. Needs `camera=(self)`.
+
+### 2. Feature-by-Feature Status
+- **Volunteer Registration (`/volunteers/register`, `POST /api/volunteers/register`) — WORKS (with localStorage initial state):**
+  - Backend checks `volunteer_controls` (`isOpen`, `maxLimit`) in `site_settings` and persists to PostgreSQL `volunteers` with bcrypt-hashed password.
+  - Frontend `register/page.tsx` still initializes state from `VolunteerService.getControls()` and `VolunteerService.getAll().length` (`localStorage`) before `fetchControls()` resolves.
+- **Admin Approval / Rejection / Duty Assignment / Password Reset (`/admin/volunteers`, `volunteers.controller.ts`) — HALF-BUILT:**
+  - `GET /api/volunteers`, `PATCH /api/volunteers/:id/approve`, `PATCH /api/volunteers/:id/reject`, `POST /api/volunteers/:id/reset-password` work against PostgreSQL with `audit_logs` and `sendMail`.
+  - **Missing in `/admin/volunteers`:** No near-real-time polling/SSE; no `suspended` status; no team/shift assignment; no live SOS board, Ask Admin inbox, photo moderation, hospitality guest management, AV/IT/Sessions/Help Desk controls, volunteer notice CRUD UI, or attendance report.
+- **Volunteer Login & `/api/volunteers/me` (`/volunteers`, `POST /api/volunteers/login`) — WORKS (with localStorage dependency):**
+  - `POST /api/volunteers/login` issues JWT (`role: 'VOLUNTEER'`) and `GET /api/volunteers/me` returns live PostgreSQL volunteer data.
+  - `volunteers/page.tsx` still reads/writes `localStorage` (`etims2027_current_volunteer`) and falls back to `VolunteerService.login()` (`localStorage`). `GET /api/volunteers/me` only uses `requireAuth` without verifying `VOLUNTEER` role.
+- **QR Scanner & Participant Check-In (`/volunteers` Check-In screen, `/admin/scan`, `POST /api/checkin/scan`) — BROKEN:**
+  - Blocked by `Permissions-Policy: camera=()`.
+  - `volunteers/page.tsx` (line 748) calls `html5QrCode.start({ facingMode: "environment" }, ...)` with no fallback chain (`{exact:"environment"}` → `{ideal:"environment"}` → `getCameras()`), no specific error handling (`NotAllowedError`, `NotFoundError`, `NotReadableError`, insecure context), no image-file upload fallback, no torch toggle, no front/rear camera switch, and uses `alert()`.
+  - `volunteers/page.tsx` (line 660) reads `localStorage.getItem('etims.jwt_token')` (participant token key) instead of `etims.volunteer_jwt_token` / `apiClient`.
+  - `checkin.controller.ts` does not verify that a `VOLUNTEER` is `approved` and has check-in/registration duty assigned.
+- **Duty Portal Screens (`/volunteers/page.tsx`) — HALF-BUILT / BROKEN:**
+  - **Photography & Outreach (`activeScreen === 'photos'`):** **BROKEN (FAKE)** — line 616 triggers `alert('Photo successfully uploaded for admin moderation!')` without calling `POST /api/volunteers/photos`.
+  - **Registration & Helpdesk (`activeScreen === 'helpdesk'`):** **BROKEN for Volunteers** — line 410 calls `GET /api/delegates` (blocked with `403` for `VOLUNTEER` by `requireStaff`); `VolunteersController.helpdeskSearch` exists in the controller but is not mounted in `volunteers.routes.ts`.
+  - **Sessions (`sessions`), AV/IT (`avit`), Hospitality (`hospitality`):** **HALF-BUILT** — backend routes exist, but frontend uses `alert()` (AV/IT) and manual `document.getElementById(...)` DOM manipulation (Hospitality) instead of React state, and lacks loading/error/empty/idempotency states.
+  - **Notices, My Day (shifts + attendance Check-In/Out), Ask Admin (queries), Team SOS, Lost & Found, Emergency Contacts, Venue Guide, Extras:** **MISSING in UI / HALF-BUILT** — backend methods (`getVolunteerNotices`, `getSosAlerts`, `getVolunteerQueries`, `getExtras`, etc.) exist in `volunteers.controller.ts`, **but none of them are rendered or wired in `frontend/src/app/volunteers/page.tsx`**.
+- **Volunteer Endpoint Authorization (`backend/src/routes/volunteers.routes.ts`) — SECURITY GAP:**
+  - `extras`, `queries`, `sos`, `photos`, `hospitality/:id/receive`, `avit`, `sessions/:id/status`, `helpdesk/queries` only use `requireAuth` (allowing any logged-in `DELEGATE` token to call volunteer endpoints), with no `VOLUNTEER`/staff role check, no approved status check, no duty check, and no rate limiting.
+- **Admin Staff Roles & Settings (`/admin/staff`, `/admin/settings`) — HALF-BUILT:**
+  - `/admin/staff/page.tsx` reads/writes `CustomAdminAccount` and `etims_super_admin_email` in `localStorage` (`AuthService.getCustomAdmins()`), without server-side 6-role enforcement.
+  - `/admin/settings/page.tsx` lacks Super Admin switches for duty portal ON/OFF, SOS ON/OFF, and photo upload ON/OFF.
+- **Visible "Delegate" Wording:** Still appears in some volunteer/check-in UI strings and controller messages (needs renaming to "Participant").
+
+### 3. Browser Storage (`localStorage`/`sessionStorage`) Still Used for Data (Non-Token)
+1. `frontend/src/app/volunteers/page.tsx`: `etims2027_current_volunteer` (volunteer profile/duties), `etims.jwt_token` (line 660), `VolunteerService.login()` fallback.
+2. `frontend/src/app/volunteers/register/page.tsx`: `VolunteerService.getControls()`, `VolunteerService.getAll().length`.
+3. `frontend/src/app/admin/volunteers/page.tsx`: `VolunteerService.getAll()`, `VolunteerService.getControls()`, `VolunteerService.fetchAll().catch(() => VolunteerService.getAll())`.
+4. `frontend/src/services/volunteer.service.ts`: `etims2027_volunteers_db`, `etims2027_volunteer_controls`.
+5. `frontend/src/app/admin/staff/page.tsx`: `AuthService.getCustomAdmins()`, `etims_super_admin_email`.
+6. `frontend/src/app/admin/scan/page.tsx`: `CheckinService.getStats()` fallback.
+
+---
+
+## PHASE 1: VOLUNTEER DUTY WORKSPACES, CAMERA & RBAC FIXES *(Done)*
+- **Camera & Permissions-Policy:** Changed `Permissions-Policy` from `camera=()` to `camera=(self)` in `frontend/next.config.js` and `backend/src/app.ts`.
+- **QR Scanner (`frontend/src/components/volunteers/QrScannerWidget.tsx`):** Added camera fallback chain (`exact: environment` -> `ideal: environment` -> `getCameras()`), specific error messages (`NotAllowedError`, `NotFoundError`, `NotReadableError`, insecure context), Upload QR Photo fallback, Manual Code form, Switch Camera, Torch toggle, and clean unmount stop.
+- **All 6 Duty Workspaces (`frontend/src/app/volunteers/page.tsx`):** Replaced `alert()`, `innerHTML` / `window.*` hacks, and `localStorage` data reads with React state, loading/empty/error states, in-page toasts, and PostgreSQL APIs (`checkin`, `helpdesk`, `sessions`, `avit`, `hospitality`, `photos`).
+- **Backend Routes, RBAC & Photo Storage (`backend/src/middleware/auth.middleware.ts`, `volunteers.routes.ts`, `checkin.routes.ts`, `volunteers.controller.ts`):**
+  - Added `requireApprovedVolunteer(dutyKeywords?)` to enforce approved volunteer status + duty scoping on `/api/volunteers/*` and `/api/checkin/scan` & `/stats` (keeping `/checkin/undo` staff-only).
+  - Mounted missing `GET /helpdesk/search`, `GET /sessions`, `GET /avit`, `GET /hospitality`, `GET /photos` routes.
+  - Replaced Vercel Blob in `uploadPhoto` with validated JPEG/PNG/WEBP magic-byte check + PostgreSQL storage.
+- **Verification:** `backend` (`npx tsc` exit `0`), `frontend` (`next build` `81/81` pages exit `0`), and live API test (`scratch/test_6_workspaces.js` -> all 6 workspaces `200 OK`, `/checkin/undo` as volunteer `403`) passed.

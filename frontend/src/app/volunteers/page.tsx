@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation';
 import { VolunteerService, VolunteerApplication } from '@/services/volunteer.service';
 import { Users, Award, Download, Printer, ArrowRight, ShieldCheck, CheckCircle2, UserCheck, LogOut, QrCode, Search, Camera, X } from 'lucide-react';
 import { EtimsLogo } from '@/components/EtimsLogo';
+import { QrScannerWidget } from '@/components/volunteers/QrScannerWidget';
 import { api } from '@/services/apiClient';
-import { Html5Qrcode } from 'html5-qrcode';
 
 export default function VolunteerDashboardPage() {
   const router = useRouter();
@@ -16,57 +16,182 @@ export default function VolunteerDashboardPage() {
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPass, setLoginPass] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [checkedInCount, setCheckedInCount] = useState<number | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
+  // Helpdesk state
+  const [helpdeskQuery, setHelpdeskQuery] = useState('');
+  const [helpdeskParticipants, setHelpdeskParticipants] = useState<any[]>([]);
+  const [helpdeskTickets, setHelpdeskTickets] = useState<any[]>([]);
+  const [helpdeskLoading, setHelpdeskLoading] = useState(false);
+  const [helpdeskError, setHelpdeskError] = useState<string | null>(null);
+  const [ticketParticipantName, setTicketParticipantName] = useState('');
+  const [ticketQueryText, setTicketQueryText] = useState('');
+  const [ticketSubmitting, setTicketSubmitting] = useState(false);
+
+  // Sessions state
+  const [sessionsList, setSessionsList] = useState<any[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const [updatingSessionId, setUpdatingSessionId] = useState<string | null>(null);
+  const [problemSessionId, setProblemSessionId] = useState<string | null>(null);
+  const [problemText, setProblemText] = useState('');
+
+  // AV/IT state
+  const [avitList, setAvitList] = useState<any[]>([]);
+  const [avitHall, setAvitHall] = useState('Hall A');
+  const [avitDesc, setAvitDesc] = useState('');
+  const [avitSubmitting, setAvitSubmitting] = useState(false);
+  const [avitLoading, setAvitLoading] = useState(false);
+  const [avitError, setAvitError] = useState<string | null>(null);
+  const [updatingAvitId, setUpdatingAvitId] = useState<string | null>(null);
+
+  // Hospitality state
+  const [guestsList, setGuestsList] = useState<any[]>([]);
+  const [guestsLoading, setGuestsLoading] = useState(false);
+  const [guestsError, setGuestsError] = useState<string | null>(null);
+  const [receivingGuestId, setReceivingGuestId] = useState<string | null>(null);
+
+  // Photos state
+  const [photosList, setPhotosList] = useState<any[]>([]);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoTitle, setPhotoTitle] = useState('');
+  const [photoSessionTag, setPhotoSessionTag] = useState('General Session');
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photosLoading, setPhotosLoading] = useState(false);
+  const [photosError, setPhotosError] = useState<string | null>(null);
+
+  const showToast = (kind: 'success' | 'error', text: string) => {
+    setToast({ kind, text });
+    setTimeout(() => setToast((prev) => (prev?.text === text ? null : prev)), 4500);
+  };
+
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem('etims2027_current_volunteer');
-      if (stored) {
-        setVolunteer(JSON.parse(stored));
-        api
-          .get<{ success: boolean; volunteer?: VolunteerApplication }>('/volunteers/me')
-          .then((res) => {
-            if (res?.success && res.volunteer) {
-              setVolunteer(res.volunteer);
-              localStorage.setItem('etims2027_current_volunteer', JSON.stringify(res.volunteer));
-            }
-          })
-          .catch(() => {});
-      } else {
-        router.push('/admin/login?role=VOLUNTEER');
-      }
-    } catch {
+    const token =
+      typeof window !== 'undefined'
+        ? sessionStorage.getItem('etims.volunteer_jwt_token') || localStorage.getItem('etims.volunteer_jwt_token')
+        : null;
+    if (!token) {
       router.push('/admin/login?role=VOLUNTEER');
+      return;
     }
+    api
+      .get<{ success: boolean; volunteer?: VolunteerApplication }>('/volunteers/me')
+      .then((res) => {
+        if (res?.success && res.volunteer) {
+          setVolunteer(res.volunteer);
+        } else {
+          router.push('/admin/login?role=VOLUNTEER');
+        }
+      })
+      .catch(() => {
+        router.push('/admin/login?role=VOLUNTEER');
+      });
   }, [router]);
 
-  // Fetch check-in stats & today's count if checkin duty is active
-  useEffect(() => {
-    const fetchCheckinStats = async () => {
-      try {
-        const res = await api.get<{ success: boolean; stats: { checkedInCount: number } }>('/checkin/stats');
-        if (res?.success && res.stats) {
-          const countBadge = document.getElementById('checkin-todays-count');
-          if (countBadge) {
-            countBadge.innerText = `Today's Checked-In: ${res.stats.checkedInCount || 0}`;
-          }
-        }
-      } catch {
-        // ignore
+  const fetchCheckinStats = async () => {
+    try {
+      const res = await api.get<{ success: boolean; stats: { checkedInCount: number } }>('/checkin/stats');
+      if (res?.success && res.stats) {
+        setCheckedInCount(res.stats.checkedInCount || 0);
       }
-    };
+    } catch {
+      // ignore if volunteer does not hold check-in duty
+    }
+  };
+
+  useEffect(() => {
+    if (!volunteer) return;
     fetchCheckinStats();
     const interval = setInterval(fetchCheckinStats, 15000);
     return () => clearInterval(interval);
   }, [volunteer]);
 
+  const loadHelpdesk = async (q = helpdeskQuery) => {
+    setHelpdeskLoading(true);
+    setHelpdeskError(null);
+    try {
+      const [searchRes, ticketsRes] = await Promise.all([
+        api.get<{ success: boolean; participants: any[] }>(`/volunteers/helpdesk/search?q=${encodeURIComponent(q.trim())}`),
+        api.get<{ success: boolean; queries: any[] }>('/volunteers/helpdesk/queries'),
+      ]);
+      setHelpdeskParticipants(searchRes.participants || []);
+      setHelpdeskTickets(ticketsRes.queries || []);
+    } catch (err: any) {
+      setHelpdeskError(err?.message || 'Failed to load helpdesk records.');
+    } finally {
+      setHelpdeskLoading(false);
+    }
+  };
+
+  const loadSessions = async () => {
+    setSessionsLoading(true);
+    setSessionsError(null);
+    try {
+      const res = await api.get<{ success: boolean; sessions: any[] }>('/volunteers/sessions');
+      setSessionsList(res.sessions || []);
+    } catch (err: any) {
+      setSessionsError(err?.message || 'Failed to load sessions.');
+    } finally {
+      setSessionsLoading(false);
+    }
+  };
+
+  const loadAvit = async () => {
+    setAvitLoading(true);
+    setAvitError(null);
+    try {
+      const res = await api.get<{ success: boolean; requests: any[] }>('/volunteers/avit');
+      setAvitList(res.requests || []);
+    } catch (err: any) {
+      setAvitError(err?.message || 'Failed to load AV/IT requests.');
+    } finally {
+      setAvitLoading(false);
+    }
+  };
+
+  const loadHospitality = async () => {
+    setGuestsLoading(true);
+    setGuestsError(null);
+    try {
+      const res = await api.get<{ success: boolean; guests: any[] }>('/volunteers/hospitality');
+      setGuestsList(res.guests || []);
+    } catch (err: any) {
+      setGuestsError(err?.message || 'Failed to load guest arrivals.');
+    } finally {
+      setGuestsLoading(false);
+    }
+  };
+
+  const loadPhotos = async () => {
+    setPhotosLoading(true);
+    setPhotosError(null);
+    try {
+      const res = await api.get<{ success: boolean; photos: any[] }>('/volunteers/photos');
+      setPhotosList(res.photos || []);
+    } catch (err: any) {
+      setPhotosError(err?.message || 'Failed to load uploaded photos.');
+    } finally {
+      setPhotosLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!volunteer || !activeScreen) return;
+    if (activeScreen === 'helpdesk') loadHelpdesk('');
+    else if (activeScreen === 'sessions') loadSessions();
+    else if (activeScreen === 'avit') loadAvit();
+    else if (activeScreen === 'hospitality') loadHospitality();
+    else if (activeScreen === 'photos') loadPhotos();
+  }, [activeScreen, volunteer]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    const found = (await VolunteerService.loginRemote(loginEmail, loginPass)) || VolunteerService.login(loginEmail, loginPass);
+    const found = await VolunteerService.loginRemote(loginEmail, loginPass);
     if (found) {
       setVolunteer(found);
-      localStorage.setItem('etims2027_current_volunteer', JSON.stringify(found));
     } else {
       setErrorMsg('Invalid Volunteer Email ID or Password, or application is pending Super Admin approval.');
     }
@@ -326,114 +451,125 @@ export default function VolunteerDashboardPage() {
             </div>
 
             {/* Render appropriate screen content based on activeScreen */}
+            {toast && (
+              <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', borderRadius: '10px', fontWeight: 600, fontSize: '0.85rem', backgroundColor: toast.kind === 'success' ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)', color: toast.kind === 'success' ? '#047857' : '#DC2626', border: toast.kind === 'success' ? '1px solid #A7F3D0' : '1px solid #FECACA' }}>
+                {toast.text}
+              </div>
+            )}
+
             {activeScreen === 'checkin' && (
               <div>
-                <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
-                  Scan attendee QR passes or verify registration codes for event entry. Strictly authorized by admin permission.
+                <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
+                  Scan participant QR passes or verify registration codes for event entry. Strictly authorized by admin permission.
                 </p>
-                {/* Check-in Form */}
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const inputEl = (document.getElementById('sep-checkin-input') as HTMLInputElement);
-                    const val = inputEl?.value?.trim();
-                    if (!val) return;
-                    const resBox = document.getElementById('sep-checkin-result');
-                    if (resBox) resBox.innerHTML = '<div style="color:var(--muted);padding:1rem;">Verifying pass...</div>';
-                    try {
-                      const resp = await api.post<{ success: boolean; status: string; message: string; delegate?: any }>('/checkin/scan', { rawPayload: val });
-                      if (resp.success) {
-                        const st = resp.status;
-                        let badgeBg = '#10B981';
-                        let statusLabel = 'VALID & CHECKED IN';
-                        if (st === 'DUPLICATE') { badgeBg = '#F59E0B'; statusLabel = 'ALREADY CHECKED IN'; }
-                        if (resBox) {
-                          resBox.innerHTML = `
-                            <div style="background:var(--surface-alt);border:2px solid ${badgeBg};border-radius:12px;padding:1.25rem;">
-                              <div style="color:${badgeBg};font-weight:800;font-size:1rem;margin-bottom:0.5rem;">✓ ${statusLabel}</div>
-                              <div style="font-size:0.875rem;color:var(--text);line-height:1.5;">
-                                <div><strong>Participant Name:</strong> ${resp.delegate?.name || 'Registered Attendee'}</div>
-                                <div><strong>Pass ID:</strong> <code style="font-family:var(--font-mono);">${resp.delegate?.registrationId || val}</code></div>
-                                <div><strong>Institution:</strong> ${resp.delegate?.institution || 'NSIT Bihta'}</div>
-                                <div style="margin-top:0.5rem;font-size:0.8rem;color:var(--muted);">${resp.message}</div>
-                              </div>
-                            </div>
-                          `;
-                        }
-                      } else {
-                        if (resBox) {
-                          resBox.innerHTML = `<div style="background:rgba(239,68,68,0.1);border:2px solid #EF4444;border-radius:12px;padding:1.25rem;color:#DC2626;font-weight:700;">✗ ${resp.message || 'Pass verification failed.'}</div>`;
-                        }
-                      }
-                    } catch (err: any) {
-                      if (resBox) resBox.innerHTML = `<div style="background:rgba(239,68,68,0.1);border:2px solid #EF4444;border-radius:12px;padding:1.25rem;color:#DC2626;">Error: ${err?.message || 'Access denied or server error.'}</div>`;
-                    }
-                  }}
-                  style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}
-                >
-                  <input
-                    id="sep-checkin-input"
-                    type="text"
-                    placeholder="Scan QR or enter pass code (e.g. REG-ETIMS27-...)"
-                    className="form-control-custom"
-                    style={{ flex: 1, minWidth: '260px', fontWeight: 600, fontFamily: 'var(--font-mono)' }}
-                    required
-                  />
-                  <button type="submit" className="btn-primary" style={{ padding: '0.75rem 1.75rem', backgroundColor: 'var(--burgundy)', borderColor: 'var(--burgundy)' }}>
-                    Verify & Check-In
-                  </button>
-                </form>
-                <div id="sep-checkin-result"></div>
+                <QrScannerWidget idPrefix="duty-screen-qr" onCheckedIn={fetchCheckinStats} />
               </div>
             )}
 
             {activeScreen === 'helpdesk' && (
               <div>
                 <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
-                  Search registered participants by name, email, or ID to assist with conference queries and check badge status.
+                  Search registered participants (safe status only: no email/phone/UTR) and log helpdesk queries.
                 </p>
-                <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.5rem' }}>
+                <form
+                  onSubmit={(e) => { e.preventDefault(); loadHelpdesk(helpdeskQuery); }}
+                  style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}
+                >
                   <input
-                    id="helpdesk-search-q"
                     type="text"
-                    placeholder="Search by participant name or email..."
+                    value={helpdeskQuery}
+                    onChange={(e) => setHelpdeskQuery(e.target.value)}
+                    placeholder="Search by participant name, registration ID, or institution..."
                     className="form-control-custom"
-                    style={{ flex: 1 }}
+                    style={{ flex: 1, minWidth: '220px' }}
                   />
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const q = (document.getElementById('helpdesk-search-q') as HTMLInputElement)?.value?.trim();
-                      const box = document.getElementById('helpdesk-results');
-                      if (box) box.innerHTML = '<div style="color:var(--muted);padding:1rem;">Searching records...</div>';
-                      try {
-                        const res = await api.get<{ success: boolean; delegates: any[] }>(q ? `/delegates?search=${encodeURIComponent(q)}` : '/delegates');
-                        if (res?.success && Array.isArray(res.delegates) && box) {
-                          box.innerHTML = res.delegates.length === 0 ? '<div style="color:var(--muted);">No participants found.</div>' : res.delegates.map(d => `
-                            <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:1rem;margin-bottom:0.75rem;display:flex;justify-content:space-between;align-items:center;">
-                              <div>
-                                <div style="font-weight:700;color:var(--navy-900);">${d.fullName}</div>
-                                <div style="font-size:0.78rem;color:var(--muted);">Institution: ${d.institution} | Type: ${d.delegateType}</div>
-                              </div>
-                              <div style="text-align:right;">
-                                <span class="badge-pill ${d.paymentStatus === 'VERIFIED' ? 'badge-green' : 'badge-amber'}" style="margin:0;font-size:0.7rem;">
-                                  ${d.paymentStatus || 'PENDING'}
-                                </span>
-                              </div>
-                            </div>
-                          `).join('');
-                        }
-                      } catch {
-                        if (box) box.innerHTML = '<div style="color:#DC2626;">Failed to load participants. Ensure staff/volunteer permissions.</div>';
-                      }
-                    }}
-                    className="btn-primary"
-                    style={{ backgroundColor: 'var(--burgundy)', borderColor: 'var(--burgundy)' }}
-                  >
-                    Search Records
+                  <button type="submit" disabled={helpdeskLoading} className="btn-primary" style={{ backgroundColor: 'var(--burgundy)', borderColor: 'var(--burgundy)' }}>
+                    {helpdeskLoading ? 'Searching…' : 'Search Records'}
                   </button>
+                </form>
+
+                {helpdeskError && <div style={{ color: '#DC2626', fontSize: '0.85rem', marginBottom: '1rem' }}>{helpdeskError}</div>}
+
+                <div style={{ marginBottom: '1.75rem' }}>
+                  {helpdeskLoading ? (
+                    <div style={{ color: 'var(--muted)', padding: '0.75rem 0' }}>Loading participant records...</div>
+                  ) : helpdeskParticipants.length === 0 ? (
+                    <div style={{ color: 'var(--muted)', padding: '0.75rem 0' }}>No matching participant records found.</div>
+                  ) : (
+                    helpdeskParticipants.map((d) => (
+                      <div key={d.registrationId} style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '10px', padding: '1rem', marginBottom: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                        <div>
+                          <div style={{ fontWeight: 700, color: 'var(--navy-900)' }}>{d.name}</div>
+                          <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>{d.institution} • {d.category} • Reg: {d.registrationId}</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                          <span className={`badge-pill ${d.paymentStatus === 'VERIFIED' ? 'badge-green' : 'badge-amber'}`} style={{ margin: 0, fontSize: '0.7rem' }}>
+                            {d.paymentStatus === 'VERIFIED' ? 'PAID & VERIFIED' : d.paymentStatus}
+                          </span>
+                          <span className={`badge-pill ${d.isCheckedIn ? 'badge-green' : 'badge-blue'}`} style={{ margin: 0, fontSize: '0.7rem' }}>
+                            {d.isCheckedIn ? 'CHECKED IN' : 'NOT CHECKED IN'}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
-                <div id="helpdesk-results"></div>
+
+                {/* Helpdesk Query Ticket Form */}
+                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--navy-900)', marginBottom: '0.75rem' }}>Log Participant Helpdesk Query</h4>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!ticketParticipantName.trim() || !ticketQueryText.trim() || ticketSubmitting) return;
+                    setTicketSubmitting(true);
+                    try {
+                      await api.post('/volunteers/helpdesk/queries', {
+                        participantName: ticketParticipantName.trim(),
+                        queryText: ticketQueryText.trim(),
+                      });
+                      setTicketParticipantName('');
+                      setTicketQueryText('');
+                      showToast('success', 'Helpdesk query logged.');
+                      await loadHelpdesk(helpdeskQuery);
+                    } catch (err: any) {
+                      showToast('error', err?.message || 'Failed to log helpdesk query.');
+                    } finally {
+                      setTicketSubmitting(false);
+                    }
+                  }}
+                  style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}
+                >
+                  <input type="text" value={ticketParticipantName} onChange={(e) => setTicketParticipantName(e.target.value)} placeholder="Participant name" className="form-control-custom" style={{ width: '200px' }} required />
+                  <input type="text" value={ticketQueryText} onChange={(e) => setTicketQueryText(e.target.value)} placeholder="Query / assistance needed..." className="form-control-custom" style={{ flex: 1, minWidth: '200px' }} required />
+                  <button type="submit" disabled={ticketSubmitting} className="btn-secondary">{ticketSubmitting ? 'Saving…' : 'Log Query'}</button>
+                </form>
+
+                {helpdeskTickets.map((t) => (
+                  <div key={t.id} style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '10px', padding: '0.85rem 1rem', marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>{t.participant_name} — {t.query_text}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Status: {t.status}</div>
+                    </div>
+                    {t.status !== 'RESOLVED' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await api.patch(`/volunteers/helpdesk/queries/${t.id}/resolve`, {});
+                            showToast('success', 'Query marked resolved.');
+                            await loadHelpdesk(helpdeskQuery);
+                          } catch (err: any) {
+                            showToast('error', err?.message || 'Failed to resolve query.');
+                          }
+                        }}
+                        className="btn-secondary"
+                        style={{ padding: '0.3rem 0.75rem', fontSize: '0.75rem' }}
+                      >
+                        Resolve
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
 
@@ -442,44 +578,85 @@ export default function VolunteerDashboardPage() {
                 <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
                   Manage session hall statuses and report operational or seating problems immediately to the committee.
                 </p>
-                <div style={{ marginBottom: '1.5rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const container = document.getElementById('sessions-list-container');
-                      if (container) container.innerHTML = '<div style="color:var(--muted);padding:1rem;">Loading sessions...</div>';
-                      try {
-                        const res = await api.get<{ success: boolean; sessions: any[] }>('/volunteers/sessions');
-                        if (res?.success && Array.isArray(res.sessions) && container) {
-                          container.innerHTML = res.sessions.length === 0 ? '<div style="color:var(--muted);">No conference sessions scheduled yet.</div>' : res.sessions.map(s => `
-                            <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:1.25rem;margin-bottom:1rem;">
-                              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;">
-                                <div>
-                                  <h4 style="color:var(--navy-900);font-weight:700;margin:0 0 0.3rem 0;">${s.title}</h4>
-                                  <div style="font-size:0.8rem;color:var(--muted);">Hall: <strong>${s.hall}</strong> | Timing: ${s.timing}</div>
-                                  <div style="font-size:0.78rem;color:var(--burgundy);margin-top:0.3rem;">Status: <strong>${s.status}</strong> ${s.problem_report ? `| Issue: <span style="color:#DC2626;">${s.problem_report}</span>` : ''}</div>
-                                </div>
-                                <div style="display:flex;gap:0.5rem;">
-                                  <button type="button" onclick="window.updateSession('${s.id}', 'RUNNING', null)" class="btn-primary" style="padding:0.3rem 0.75rem;font-size:0.75rem;background:#10B981;border-color:#10B981;">Set Running</button>
-                                  <button type="button" onclick="window.reportSessionProblem('${s.id}')" class="btn-secondary" style="padding:0.3rem 0.75rem;font-size:0.75rem;color:#DC2626;border-color:#FECACA;">Report Problem</button>
-                                </div>
-                              </div>
-                            </div>
-                          `).join('');
-                        }
-                      } catch {
-                        if (container) container.innerHTML = '<div style="color:#DC2626;">Failed to load sessions.</div>';
-                      }
-                    }}
-                    className="btn-secondary"
-                    style={{ fontSize: '0.8125rem' }}
-                  >
-                    Refresh Sessions Schedule
+                <div style={{ marginBottom: '1.25rem' }}>
+                  <button type="button" onClick={loadSessions} disabled={sessionsLoading} className="btn-secondary" style={{ fontSize: '0.8125rem' }}>
+                    {sessionsLoading ? 'Loading…' : 'Refresh Sessions Schedule'}
                   </button>
                 </div>
-                <div id="sessions-list-container">
-                  <div style={{ color: 'var(--muted)', padding: '1rem' }}>Click "Refresh Sessions Schedule" to view assigned halls and timings.</div>
-                </div>
+                {sessionsError && <div style={{ color: '#DC2626', fontSize: '0.85rem', marginBottom: '1rem' }}>{sessionsError}</div>}
+                {sessionsLoading ? (
+                  <div style={{ color: 'var(--muted)' }}>Loading sessions...</div>
+                ) : sessionsList.length === 0 ? (
+                  <div style={{ color: 'var(--muted)' }}>No conference sessions scheduled yet.</div>
+                ) : (
+                  sessionsList.map((s) => (
+                    <div key={s.id} style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem', marginBottom: '1rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
+                        <div>
+                          <h4 style={{ color: 'var(--navy-900)', fontWeight: 700, margin: '0 0 0.3rem 0' }}>{s.title}</h4>
+                          <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>Hall: <strong>{s.hall}</strong> | Timing: {s.timing}</div>
+                          <div style={{ fontSize: '0.78rem', color: 'var(--burgundy)', marginTop: '0.3rem' }}>
+                            Status: <strong>{s.status}</strong> {s.problem_report ? <span style={{ color: '#DC2626' }}>| Issue: {s.problem_report}</span> : null}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            disabled={updatingSessionId === s.id}
+                            onClick={async () => {
+                              setUpdatingSessionId(s.id);
+                              try {
+                                await api.patch(`/volunteers/sessions/${s.id}/status`, { status: 'RUNNING', problemReport: null });
+                                showToast('success', 'Session status set to RUNNING.');
+                                await loadSessions();
+                              } catch (err: any) {
+                                showToast('error', err?.message || 'Failed to update session.');
+                              } finally {
+                                setUpdatingSessionId(null);
+                              }
+                            }}
+                            className="btn-primary"
+                            style={{ padding: '0.35rem 0.85rem', fontSize: '0.75rem', background: '#10B981', borderColor: '#10B981' }}
+                          >
+                            Set Running
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { setProblemSessionId(problemSessionId === s.id ? null : s.id); setProblemText(s.problem_report || ''); }}
+                            className="btn-secondary"
+                            style={{ padding: '0.35rem 0.85rem', fontSize: '0.75rem', color: '#DC2626', borderColor: '#FECACA' }}
+                          >
+                            Report Problem
+                          </button>
+                        </div>
+                      </div>
+                      {problemSessionId === s.id && (
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            if (!problemText.trim()) return;
+                            setUpdatingSessionId(s.id);
+                            try {
+                              await api.patch(`/volunteers/sessions/${s.id}/status`, { status: 'ISSUE_REPORTED', problemReport: problemText.trim() });
+                              setProblemSessionId(null);
+                              setProblemText('');
+                              showToast('success', 'Session problem reported to committee.');
+                              await loadSessions();
+                            } catch (err: any) {
+                              showToast('error', err?.message || 'Failed to report problem.');
+                            } finally {
+                              setUpdatingSessionId(null);
+                            }
+                          }}
+                          style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}
+                        >
+                          <input type="text" value={problemText} onChange={(e) => setProblemText(e.target.value)} placeholder="Describe hall/seating issue..." className="form-control-custom" style={{ flex: 1 }} required />
+                          <button type="submit" disabled={updatingSessionId === s.id} className="btn-primary" style={{ fontSize: '0.75rem', backgroundColor: '#DC2626', borderColor: '#DC2626' }}>Submit Issue</button>
+                        </form>
+                      )}
+                    </div>
+                  ))
+                )}
               </div>
             )}
 
@@ -491,132 +668,225 @@ export default function VolunteerDashboardPage() {
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
-                    const hall = (document.getElementById('avit-hall') as HTMLInputElement)?.value;
-                    const desc = (document.getElementById('avit-desc') as HTMLInputElement)?.value;
-                    if (!hall || !desc) return;
+                    if (!avitDesc.trim() || avitSubmitting) return;
+                    setAvitSubmitting(true);
                     try {
-                      await api.post('/volunteers/avit', { hall, issueDesc: desc });
-                      alert('AV/IT support request submitted successfully!');
-                      (document.getElementById('avit-desc') as HTMLInputElement).value = '';
-                      const refreshBtn = document.getElementById('avit-refresh-btn');
-                      if (refreshBtn) refreshBtn.click();
+                      await api.post('/volunteers/avit', { hall: avitHall, issueDesc: avitDesc.trim() });
+                      setAvitDesc('');
+                      showToast('success', 'AV/IT support request submitted.');
+                      await loadAvit();
                     } catch (err: any) {
-                      alert(err?.message || 'Failed to submit AV/IT request.');
+                      showToast('error', err?.message || 'Failed to submit AV/IT request.');
+                    } finally {
+                      setAvitSubmitting(false);
                     }
                   }}
                   style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem', marginBottom: '1.5rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}
                 >
-                  <select id="avit-hall" className="form-control-custom" style={{ width: '160px' }}>
+                  <select value={avitHall} onChange={(e) => setAvitHall(e.target.value)} className="form-control-custom" style={{ width: '160px' }}>
                     <option value="Hall A">Hall A (CS/AI)</option>
                     <option value="Hall B">Hall B (Civil/Mech)</option>
                     <option value="Hall C">Hall C (Auditorium)</option>
                     <option value="Hall D">Hall D (Seminar Hall)</option>
                   </select>
-                  <input id="avit-desc" type="text" placeholder="Describe AV/IT issue (e.g. Projector bulb or microphone failure)..." className="form-control-custom" style={{ flex: 1, minWidth: '220px' }} required />
-                  <button type="submit" className="btn-primary" style={{ backgroundColor: 'var(--burgundy)', borderColor: 'var(--burgundy)' }}>Create Request</button>
+                  <input type="text" value={avitDesc} onChange={(e) => setAvitDesc(e.target.value)} placeholder="Describe AV/IT issue (e.g. Projector or mic issue)..." className="form-control-custom" style={{ flex: 1, minWidth: '220px' }} required />
+                  <button type="submit" disabled={avitSubmitting} className="btn-primary" style={{ backgroundColor: 'var(--burgundy)', borderColor: 'var(--burgundy)' }}>
+                    {avitSubmitting ? 'Submitting…' : 'Create Request'}
+                  </button>
                 </form>
 
                 <div style={{ marginBottom: '1rem' }}>
-                  <button
-                    id="avit-refresh-btn"
-                    type="button"
-                    onClick={async () => {
-                      const container = document.getElementById('avit-list-container');
-                      if (container) container.innerHTML = '<div style="color:var(--muted);padding:1rem;">Loading AV/IT requests...</div>';
-                      try {
-                        const res = await api.get<{ success: boolean; requests: any[] }>('/volunteers/avit');
-                        if (res?.success && Array.isArray(res.requests) && container) {
-                          container.innerHTML = res.requests.length === 0 ? '<div style="color:var(--muted);">No pending AV/IT requests.</div>' : res.requests.map(r => `
-                            <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:1.25rem;margin-bottom:1rem;">
-                              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;">
-                                <div>
-                                  <h4 style="color:var(--navy-900);font-weight:700;margin:0 0 0.3rem 0;">${r.hall} — ${r.issue_desc}</h4>
-                                  <div style="font-size:0.78rem;color:var(--muted);">Status: <strong style="color:${r.status === 'RESOLVED' ? '#10B981' : r.status === 'IN_PROGRESS' ? '#F59E0B' : '#EF4444'}">${r.status}</strong> ${r.assigned_volunteer ? `| Handled by: ${r.assigned_volunteer}` : ''}</div>
-                                </div>
-                                <div style="display:flex;gap:0.5rem;">
-                                  ${r.status === 'PENDING' ? `<button type="button" onclick="window.updateAvIt('${r.id}', 'IN_PROGRESS')" class="btn-secondary" style="padding:0.3rem 0.75rem;font-size:0.75rem;">Accept Request</button>` : ''}
-                                  ${r.status !== 'RESOLVED' ? `<button type="button" onclick="window.updateAvIt('${r.id}', 'RESOLVED')" class="btn-primary" style="padding:0.3rem 0.75rem;font-size:0.75rem;background:#10B981;border-color:#10B981;">Mark Resolved</button>` : '<span style="color:#10B981;font-weight:700;font-size:0.8rem;">✓ Resolved</span>'}
-                                </div>
-                              </div>
-                            </div>
-                          `).join('');
-                        }
-                      } catch {
-                        if (container) container.innerHTML = '<div style="color:#DC2626;">Failed to load AV/IT requests.</div>';
-                      }
-                    }}
-                    className="btn-secondary"
-                    style={{ fontSize: '0.8125rem' }}
-                  >
-                    Refresh AV/IT Tickets
+                  <button type="button" onClick={loadAvit} disabled={avitLoading} className="btn-secondary" style={{ fontSize: '0.8125rem' }}>
+                    {avitLoading ? 'Loading…' : 'Refresh AV/IT Tickets'}
                   </button>
                 </div>
-                <div id="avit-list-container">
-                  <div style={{ color: 'var(--muted)', padding: '1rem' }}>Click "Refresh AV/IT Tickets" to load active technical requests.</div>
-                </div>
+                {avitError && <div style={{ color: '#DC2626', fontSize: '0.85rem', marginBottom: '1rem' }}>{avitError}</div>}
+                {avitLoading ? (
+                  <div style={{ color: 'var(--muted)' }}>Loading AV/IT requests...</div>
+                ) : avitList.length === 0 ? (
+                  <div style={{ color: 'var(--muted)' }}>No pending AV/IT requests.</div>
+                ) : (
+                  avitList.map((r) => (
+                    <div key={r.id} style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem', marginBottom: '1rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
+                        <div>
+                          <h4 style={{ color: 'var(--navy-900)', fontWeight: 700, margin: '0 0 0.3rem 0' }}>{r.hall} — {r.issue_desc}</h4>
+                          <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                            Status: <strong style={{ color: r.status === 'RESOLVED' ? '#10B981' : r.status === 'IN_PROGRESS' ? '#F59E0B' : '#EF4444' }}>{r.status}</strong>
+                            {r.assigned_volunteer ? ` | Handled by: ${r.assigned_volunteer}` : ''}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '0.5rem' }}>
+                          {r.status === 'PENDING' && (
+                            <button
+                              type="button"
+                              disabled={updatingAvitId === r.id}
+                              onClick={async () => {
+                                setUpdatingAvitId(r.id);
+                                try {
+                                  await api.patch(`/volunteers/avit/${r.id}/status`, { status: 'IN_PROGRESS' });
+                                  await loadAvit();
+                                } catch (err: any) {
+                                  showToast('error', err?.message || 'Failed to accept request.');
+                                } finally {
+                                  setUpdatingAvitId(null);
+                                }
+                              }}
+                              className="btn-secondary"
+                              style={{ padding: '0.3rem 0.75rem', fontSize: '0.75rem' }}
+                            >
+                              Accept Request
+                            </button>
+                          )}
+                          {r.status !== 'RESOLVED' ? (
+                            <button
+                              type="button"
+                              disabled={updatingAvitId === r.id}
+                              onClick={async () => {
+                                setUpdatingAvitId(r.id);
+                                try {
+                                  await api.patch(`/volunteers/avit/${r.id}/status`, { status: 'RESOLVED' });
+                                  showToast('success', 'AV/IT ticket resolved.');
+                                  await loadAvit();
+                                } catch (err: any) {
+                                  showToast('error', err?.message || 'Failed to resolve request.');
+                                } finally {
+                                  setUpdatingAvitId(null);
+                                }
+                              }}
+                              className="btn-primary"
+                              style={{ padding: '0.3rem 0.75rem', fontSize: '0.75rem', background: '#10B981', borderColor: '#10B981' }}
+                            >
+                              Mark Resolved
+                            </button>
+                          ) : (
+                            <span style={{ color: '#10B981', fontWeight: 700, fontSize: '0.8rem' }}>✓ Resolved</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             )}
 
             {activeScreen === 'hospitality' && (
               <div>
                 <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
-                  View scheduled guest arrivals and mark VIP delegates or keynote speakers as Received upon arrival.
+                  View scheduled guest arrivals and mark VIP participants or keynote speakers as Received upon arrival.
                 </p>
                 <div style={{ marginBottom: '1rem' }}>
-                  <button
-                    id="hospitality-refresh-btn"
-                    type="button"
-                    onClick={async () => {
-                      const container = document.getElementById('hospitality-list-container');
-                      if (container) container.innerHTML = '<div style="color:var(--muted);padding:1rem;">Loading guest arrivals...</div>';
-                      try {
-                        const res = await api.get<{ success: boolean; guests: any[] }>('/volunteers/hospitality');
-                        if (res?.success && Array.isArray(res.guests) && container) {
-                          container.innerHTML = res.guests.length === 0 ? '<div style="color:var(--muted);">No guest arrivals scheduled yet.</div>' : res.guests.map(g => `
-                            <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:1.25rem;margin-bottom:1rem;">
-                              <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;">
-                                <div>
-                                  <h4 style="color:var(--navy-900);font-weight:700;margin:0 0 0.3rem 0;">${g.guest_name}</h4>
-                                  <div style="font-size:0.8rem;color:var(--muted);">Affiliation: <strong>${g.affiliation}</strong> | Arrival Time: ${g.arrival_time}</div>
-                                  <div style="font-size:0.78rem;color:${g.is_received ? '#10B981' : '#D97706'};margin-top:0.3rem;">Status: <strong>${g.is_received ? `Received by ${g.received_by}` : 'Pending Arrival'}</strong></div>
-                                </div>
-                                <div>
-                                  ${!g.is_received ? `<button type="button" onclick="window.markGuestReceived('${g.id}')" class="btn-primary" style="padding:0.4rem 1rem;font-size:0.8rem;background:#10B981;border-color:#10B981;">Mark Received ✓</button>` : '<span style="color:#10B981;font-weight:800;font-size:0.85rem;">✓ Received</span>'}
-                                </div>
-                              </div>
-                            </div>
-                          `).join('');
-                        }
-                      } catch {
-                        if (container) container.innerHTML = '<div style="color:#DC2626;">Failed to load guest list.</div>';
-                      }
-                    }}
-                    className="btn-secondary"
-                    style={{ fontSize: '0.8125rem' }}
-                  >
-                    Refresh Guest Arrivals
+                  <button type="button" onClick={loadHospitality} disabled={guestsLoading} className="btn-secondary" style={{ fontSize: '0.8125rem' }}>
+                    {guestsLoading ? 'Loading…' : 'Refresh Guest Arrivals'}
                   </button>
                 </div>
-                <div id="hospitality-list-container">
-                  <div style={{ color: 'var(--muted)', padding: '1rem' }}>Click "Refresh Guest Arrivals" to view scheduled VIPs.</div>
-                </div>
+                {guestsError && <div style={{ color: '#DC2626', fontSize: '0.85rem', marginBottom: '1rem' }}>{guestsError}</div>}
+                {guestsLoading ? (
+                  <div style={{ color: 'var(--muted)' }}>Loading guest arrivals...</div>
+                ) : guestsList.length === 0 ? (
+                  <div style={{ color: 'var(--muted)' }}>No guest arrivals scheduled yet.</div>
+                ) : (
+                  guestsList.map((g) => (
+                    <div key={g.id} style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem', marginBottom: '1rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                        <div>
+                          <h4 style={{ color: 'var(--navy-900)', fontWeight: 700, margin: '0 0 0.3rem 0' }}>{g.guest_name}</h4>
+                          <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>Affiliation: <strong>{g.affiliation}</strong> | Arrival Time: {g.arrival_time}</div>
+                          <div style={{ fontSize: '0.78rem', color: g.is_received ? '#10B981' : '#D97706', marginTop: '0.3rem' }}>
+                            Status: <strong>{g.is_received ? `Received by ${g.received_by}` : 'Pending Arrival'}</strong>
+                          </div>
+                        </div>
+                        <div>
+                          {!g.is_received ? (
+                            <button
+                              type="button"
+                              disabled={receivingGuestId === g.id}
+                              onClick={async () => {
+                                setReceivingGuestId(g.id);
+                                try {
+                                  await api.patch(`/volunteers/hospitality/${g.id}/receive`, {});
+                                  showToast('success', `Marked ${g.guest_name} as Received.`);
+                                  await loadHospitality();
+                                } catch (err: any) {
+                                  showToast('error', err?.message || 'Failed to mark guest received.');
+                                } finally {
+                                  setReceivingGuestId(null);
+                                }
+                              }}
+                              className="btn-primary"
+                              style={{ padding: '0.4rem 1rem', fontSize: '0.8rem', background: '#10B981', borderColor: '#10B981' }}
+                            >
+                              {receivingGuestId === g.id ? 'Updating…' : 'Mark Received ✓'}
+                            </button>
+                          ) : (
+                            <span style={{ color: '#10B981', fontWeight: 800, fontSize: '0.85rem' }}>✓ Received</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             )}
 
             {activeScreen === 'photos' && (
               <div>
                 <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
-                  Upload conference session highlights and candid campus photography. Submitted photos go to admin review before public showcase.
+                  Upload conference session highlights and campus photography (JPEG/PNG/WEBP, max 5 MB). Submitted photos go to admin moderation.
                 </p>
-                <div style={{ border: '2px dashed var(--border)', borderRadius: '12px', padding: '2rem', textAlign: 'center', backgroundColor: 'var(--surface-alt)' }}>
-                  <input type="file" id="vol-photo-file" accept="image/*" style={{ marginBottom: '1rem' }} />
-                  <div style={{ marginBottom: '1rem' }}>
-                    <input id="vol-photo-caption" type="text" placeholder="Session title & caption..." className="form-control-custom" style={{ maxWidth: '400px', margin: '0 auto' }} />
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!photoFile || !photoTitle.trim() || photoUploading) return;
+                    setPhotoUploading(true);
+                    setPhotosError(null);
+                    try {
+                      const fd = new FormData();
+                      fd.append('photo', photoFile);
+                      fd.append('title', photoTitle.trim());
+                      fd.append('sessionTag', photoSessionTag.trim() || 'General Session');
+                      await api.post('/volunteers/photos', fd);
+                      setPhotoFile(null);
+                      setPhotoTitle('');
+                      showToast('success', 'Photo uploaded for admin moderation.');
+                      await loadPhotos();
+                    } catch (err: any) {
+                      setPhotosError(err?.message || 'Failed to upload photo.');
+                      showToast('error', err?.message || 'Failed to upload photo.');
+                    } finally {
+                      setPhotoUploading(false);
+                    }
+                  }}
+                  style={{ border: '2px dashed var(--border)', borderRadius: '12px', padding: '1.75rem', textAlign: 'center', backgroundColor: 'var(--surface-alt)', marginBottom: '1.5rem' }}
+                >
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhotoFile(e.target.files?.[0] || null)} style={{ marginBottom: '1rem' }} required />
+                  <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                    <input type="text" value={photoTitle} onChange={(e) => setPhotoTitle(e.target.value)} placeholder="Session title & caption..." className="form-control-custom" style={{ maxWidth: '300px' }} required />
+                    <input type="text" value={photoSessionTag} onChange={(e) => setPhotoSessionTag(e.target.value)} placeholder="Session tag" className="form-control-custom" style={{ maxWidth: '200px' }} required />
                   </div>
-                  <button type="button" onClick={() => alert('Photo successfully uploaded for admin moderation!')} className="btn-primary" style={{ backgroundColor: 'var(--burgundy)', borderColor: 'var(--burgundy)' }}>
-                    Upload Photo for Review
+                  <button type="submit" disabled={photoUploading || !photoFile || !photoTitle.trim()} className="btn-primary" style={{ backgroundColor: 'var(--burgundy)', borderColor: 'var(--burgundy)' }}>
+                    {photoUploading ? 'Uploading…' : 'Upload Photo for Review'}
                   </button>
-                </div>
+                </form>
+
+                {photosError && <div style={{ color: '#DC2626', fontSize: '0.85rem', marginBottom: '1rem' }}>{photosError}</div>}
+                {photosLoading ? (
+                  <div style={{ color: 'var(--muted)' }}>Loading uploaded photos...</div>
+                ) : photosList.length === 0 ? (
+                  <div style={{ color: 'var(--muted)' }}>No photos uploaded yet.</div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem' }}>
+                    {photosList.map((ph) => (
+                      <div key={ph.id} style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '12px', overflow: 'hidden' }}>
+                        {ph.photo_url && <img src={ph.photo_url} alt={ph.title} style={{ width: '100%', height: '140px', objectFit: 'cover' }} />}
+                        <div style={{ padding: '0.75rem' }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--navy-900)' }}>{ph.title}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>{ph.session_tag} • {ph.status}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -636,160 +906,17 @@ export default function VolunteerDashboardPage() {
                     Duty Active: Check-In & Badge Desk
                   </h3>
                   <div style={{ fontSize: '0.8rem', color: 'var(--muted)', fontFamily: '"Plus Jakarta Sans", sans-serif' }}>
-                    Scan attendee QR pass or enter pass/registration code below.
+                    Scan participant QR pass, upload a QR photo, or enter pass/registration code below.
                   </div>
                 </div>
               </div>
 
-              {/* Today's Check-In Live Count Badge */}
-              <div id="checkin-todays-count" style={{ background: 'var(--navy-900)', color: '#FFFFFF', padding: '0.5rem 1.15rem', borderRadius: '50px', fontSize: '0.825rem', fontWeight: 800, fontFamily: '"Plus Jakarta Sans", sans-serif', boxShadow: '0 4px 12px rgba(11,31,58,0.2)' }}>
-                Today's Checked-In: Loading...
+              <div style={{ background: 'var(--navy-900)', color: '#FFFFFF', padding: '0.5rem 1.15rem', borderRadius: '50px', fontSize: '0.825rem', fontWeight: 800, fontFamily: '"Plus Jakarta Sans", sans-serif', boxShadow: '0 4px 12px rgba(11,31,58,0.2)' }}>
+                Today&apos;s Checked-In: {checkedInCount === null ? '—' : checkedInCount}
               </div>
             </div>
 
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const inputEl = (document.getElementById('volunteer-checkin-input') as HTMLInputElement);
-                const val = inputEl?.value?.trim();
-                if (!val) return;
-                const resMsgEl = document.getElementById('checkin-result-box');
-                if (resMsgEl) resMsgEl.innerHTML = '<div style="color:var(--muted);padding:1rem;">Verifying pass...</div>';
-
-                try {
-                  const token = localStorage.getItem('etims.jwt_token') || '';
-                  const resp = await api.post<{ success: boolean; status: string; message: string; delegate?: any }>('/checkin/scan', { rawPayload: val });
-                  if (resp.success) {
-                    const st = resp.status;
-                    let badgeBg = '#10B981';
-                    let statusLabel = 'VALID & CHECKED IN';
-                    if (st === 'DUPLICATE') {
-                      badgeBg = '#F59E0B';
-                      statusLabel = 'ALREADY CHECKED IN';
-                    }
-                    if (resMsgEl) {
-                      resMsgEl.innerHTML = `
-                        <div style="background:var(--surface-alt);border:2px solid ${badgeBg};border-radius:12px;padding:1.25rem;font-family:'Plus Jakarta Sans',sans-serif;">
-                          <div style="display:flex;align-items:center;gap:0.5rem;color:${badgeBg};font-weight:800;font-size:1rem;margin-bottom:0.5rem;">
-                            ✓ ${statusLabel}
-                          </div>
-                          <div style="font-size:0.875rem;color:var(--text);line-height:1.5;">
-                            <div><strong>Participant Name:</strong> ${resp.delegate?.name || 'Registered Attendee'}</div>
-                            <div><strong>Pass ID / Reg ID:</strong> <code style="font-family:var(--font-mono);">${resp.delegate?.registrationId || val}</code></div>
-                            <div><strong>Institution:</strong> ${resp.delegate?.institution || 'NSIT Bihta'}</div>
-                            <div style="margin-top:0.5rem;font-size:0.8rem;color:var(--muted);">${resp.message}</div>
-                          </div>
-                        </div>
-                      `;
-                    }
-                  } else {
-                    if (resMsgEl) {
-                      resMsgEl.innerHTML = `
-                        <div style="background:rgba(239,68,68,0.1);border:2px solid #EF4444;border-radius:12px;padding:1.25rem;font-family:'Plus Jakarta Sans',sans-serif;color:#DC2626;">
-                          <div style="font-weight:800;font-size:1rem;margin-bottom:0.3rem;">✗ INVALID / NOT PAID</div>
-                          <div style="font-size:0.875rem;">${resp.message || 'Pass verification failed or registration fee payment pending.'}</div>
-                        </div>
-                      `;
-                    }
-                  }
-                } catch (err: any) {
-                  const errEl = document.getElementById('checkin-result-box');
-                  if (errEl) {
-                    errEl.innerHTML = `
-                      <div style="background:rgba(239,68,68,0.1);border:2px solid #EF4444;border-radius:12px;padding:1.25rem;font-family:'Plus Jakarta Sans',sans-serif;color:#DC2626;">
-                        <div style="font-weight:800;font-size:1rem;margin-bottom:0.3rem;">✗ CHECK-IN ERROR / FORBIDDEN</div>
-                        <div style="font-size:0.875rem;">${errEl && err.message ? err.message : 'Server error or permission denied (Ensure Check-In permission is assigned by Admin).'}</div>
-                      </div>
-                    `;
-                  }
-                }
-              }}
-              style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', fontFamily: '"Plus Jakarta Sans", sans-serif' }}
-            >
-              <div style={{ flex: 1, minWidth: '260px', position: 'relative' }}>
-                <input
-                  id="volunteer-checkin-input"
-                  type="text"
-                  placeholder="Scan QR or enter pass code (e.g. REG-ETIMS27-...)"
-                  className="form-control-custom"
-                  style={{ fontSize: '0.875rem', fontWeight: 600, fontFamily: 'var(--font-mono)' }}
-                  required
-                />
-              </div>
-              <button
-                type="submit"
-                style={{
-                  background: 'linear-gradient(135deg, #F59E0B, #D97706)',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  padding: '0.75rem 1.75rem',
-                  borderRadius: '50px',
-                  fontWeight: 700,
-                  fontSize: '0.875rem',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  fontFamily: '"Plus Jakarta Sans", sans-serif',
-                  boxShadow: '0 4px 15px rgba(245, 158, 11, 0.28)'
-                }}
-              >
-                <Search size={16} />
-                <span>Verify & Check-In</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const readerDiv = document.getElementById('qr-reader-container');
-                  if (readerDiv) {
-                    readerDiv.style.display = readerDiv.style.display === 'none' ? 'block' : 'none';
-                    if (readerDiv.style.display === 'block') {
-                      const html5QrCode = new Html5Qrcode("qr-reader");
-                      html5QrCode.start(
-                        { facingMode: "environment" },
-                        { fps: 10, qrbox: { width: 250, height: 250 } },
-                        async (decodedText) => {
-                          const inputEl = document.getElementById('volunteer-checkin-input') as HTMLInputElement;
-                          if (inputEl) inputEl.value = decodedText;
-                          await html5QrCode.stop();
-                          if (readerDiv) readerDiv.style.display = 'none';
-                          const submitBtn = document.querySelector('#volunteer-checkin-input')?.closest('form')?.querySelector('button[type="submit"]') as HTMLButtonElement;
-                          if (submitBtn) submitBtn.click();
-                        },
-                        () => {}
-                      ).catch(err => {
-                        console.error("Camera start error:", err);
-                        alert("Could not access rear camera. Please ensure camera permissions are granted.");
-                      });
-                    }
-                  }
-                }}
-                style={{
-                  background: 'linear-gradient(135deg, #0B1F3A, #1E3A8A)',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  padding: '0.75rem 1.5rem',
-                  borderRadius: '50px',
-                  fontWeight: 700,
-                  fontSize: '0.875rem',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  fontFamily: '"Plus Jakarta Sans", sans-serif',
-                  boxShadow: '0 4px 15px rgba(11, 31, 58, 0.25)'
-                }}
-              >
-                <Camera size={16} />
-                <span>Scan QR</span>
-              </button>
-            </form>
-
-            <div id="qr-reader-container" style={{ display: 'none', marginTop: '1.25rem', maxWidth: '400px', margin: '1.25rem auto 0 auto' }}>
-              <div id="qr-reader" style={{ width: '100%', borderRadius: '12px', overflow: 'hidden' }}></div>
-            </div>
-
-            <div id="checkin-result-box" style={{ marginTop: '1.25rem' }}></div>
+            <QrScannerWidget idPrefix="active-checkin-qr" onCheckedIn={fetchCheckinStats} />
           </div>
         )}
 

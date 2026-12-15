@@ -623,8 +623,15 @@ export class VolunteersController {
         return res.status(400).json({ success: false, message: 'Only JPEG, PNG, or WEBP image formats are accepted.' });
       }
 
-      const { uploadFile } = await import('../services/storage.service');
-      const blob = await uploadFile(file.buffer, file.originalname, file.mimetype);
+      const b = file.buffer;
+      const isJpg = b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+      const isPng = b.length >= 4 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+      const isWebp = b.length >= 12 && b.slice(0, 4).toString('ascii') === 'RIFF' && b.slice(8, 12).toString('ascii') === 'WEBP';
+      if (!isJpg && !isPng && !isWebp) {
+        return res.status(400).json({ success: false, message: 'Invalid image file content.' });
+      }
+
+      const photoDataUrl = `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
 
       const id = `PHO-${Date.now().toString(36).toUpperCase()}`;
       const volName = req.user?.name || 'Volunteer Photographer';
@@ -633,7 +640,7 @@ export class VolunteersController {
       await db.query(
         `INSERT INTO volunteer_photos (id, title, session_tag, photo_url, status, uploaded_by, created_at)
          VALUES ($1, $2, $3, $4, 'PENDING_APPROVAL', $5, $6)`,
-        [id, String(title).trim(), String(sessionTag).trim(), blob.url, volName, now]
+        [id, String(title).trim(), String(sessionTag).trim(), photoDataUrl, volName, now]
       );
 
       const created = await db.query('SELECT * FROM volunteer_photos WHERE id = $1', [id]);
