@@ -27,6 +27,8 @@ export const AdminTabs: React.FC = () => {
   const allTabs = [
     { href: '/admin', label: 'Dashboard Metrics' },
     { href: '/admin/delegates', label: 'Participants' },
+    { href: '/admin/id-cards', label: 'ID Card Generator' },
+    { href: '/admin/committees', label: 'Committees & Advisory' },
     { href: '/admin/certificates', label: 'Certificates Manager' },
     { href: '/admin/dates-fees', label: 'Dates & Fees Editor' },
     { href: '/admin/submissions', label: `Submissions Review (${paperCount})` },

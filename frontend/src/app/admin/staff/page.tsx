@@ -17,6 +17,8 @@ const ALL_FEATURES = [
   { route: '/admin/registrations', label: 'Registrations & PhonePe' },
   { route: '/admin/scan', label: 'Check-in Scanner' },
   { route: '/admin/volunteers', label: 'Student Volunteers' },
+  { route: '/admin/id-cards', label: 'ID Card Generator' },
+  { route: '/admin/committees', label: 'Committees & Advisory' },
   { route: '/admin/certificates', label: 'Certificates Manager' },
   { route: '/admin/ai-knowledge', label: 'AI Knowledge Base' },
   { route: '/admin/audit-log', label: 'Audit Logs' },

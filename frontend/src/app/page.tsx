@@ -14,6 +14,8 @@ import { SHARED_TRACK_IMAGES } from '@/data/brochureData';
 import { LiveCard, ScrollReveal, AnimatedCounter, BrochureSectionHeader } from '@/components/ui/MotionPrimitives';
 import { PublicNoticeBanner } from '@/components/home/NoticeBanner';
 import { CmsService } from '@/services/cms.service';
+import { CommitteesConfig, DEFAULT_COMMITTEES_CONFIG, mergeCommitteesConfig } from '@/data/committeesData';
+import { getInitials } from '@/utils/imageCompress';
 
 export default function HomePage() {
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
@@ -130,8 +132,16 @@ export default function HomePage() {
   ];
 
   const [milestonesList, setMilestonesList] = useState(defaultMilestonesList);
+  const [committeesConfig, setCommitteesConfig] = useState<CommitteesConfig>(DEFAULT_COMMITTEES_CONFIG);
 
   useEffect(() => {
+    CmsService.fetchPublicSettings()
+      .then(({ settings }) => {
+        if (settings?.committees_config) {
+          setCommitteesConfig(mergeCommitteesConfig(settings.committees_config));
+        }
+      })
+      .catch(() => {});
     CmsService.fetchMilestones()
       .then((remote) => {
         if (remote && remote.length > 0) {
@@ -1365,15 +1375,14 @@ export default function HomePage() {
             />
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.4rem', marginBottom: '2.75rem' }}>
-              {[
-                { img: '/faculty/msi.png', role: 'Chief Patron', name: 'Mr. M. M. Singh', sub: 'Chairman, Netaji Subhas Institute of Technology' },
-                { img: '/faculty/managing_director.jpg', role: 'Patron', name: 'Mrs. Nitu Singh', sub: 'Managing Director, Netaji Subhas Institute of Technology' },
-                { img: '/faculty/director_jyotirmayee_dalei.jpg', role: 'Co-Patron', name: 'Dr. Jyotirmayee Dalei', sub: 'Director, Netaji Subhas Institute of Technology' },
-                { img: '/faculty/Dr. Atif Hussain.jpeg', role: 'Convenor', name: 'Dr. Atif Hussain', sub: 'Assistant Professor, Dept. of Civil Engineering, NSIT' },
-              ].map((leader) => (
-                <LiveCard key={leader.name} style={{ padding: '1.85rem 1.35rem', textAlign: 'center' }}>
-                  <div style={{ width: '78px', height: '78px', borderRadius: '50%', margin: '0 auto 1rem auto', overflow: 'hidden', border: '2.5px solid var(--gold-bright)', position: 'relative', background: 'var(--surface-alt)' }}>
-                    <img src={leader.img} alt={leader.name} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top', display: 'block' }} onError={(e) => { (e.currentTarget as HTMLElement).style.display = 'none'; }} />
+              {committeesConfig.structure.map((leader) => (
+                <LiveCard key={leader.id || leader.name} style={{ padding: '1.85rem 1.35rem', textAlign: 'center' }}>
+                  <div style={{ width: '82px', height: '82px', borderRadius: '50%', margin: '0 auto 1rem auto', overflow: 'hidden', border: '2.5px solid var(--gold-bright)', position: 'relative', background: 'var(--brand-rose-soft)', color: 'var(--burgundy)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.25rem' }}>
+                    {leader.image ? (
+                      <img src={leader.image} alt={leader.name} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top', display: 'block' }} onError={(e) => { (e.currentTarget as HTMLElement).style.display = 'none'; }} />
+                    ) : (
+                      <span>{leader.initials || getInitials(leader.name)}</span>
+                    )}
                   </div>
                   <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', marginBottom: '0.28rem', fontFamily: 'var(--font-sans)', letterSpacing: '0.08em' }}>
                     {leader.role}
@@ -1382,7 +1391,7 @@ export default function HomePage() {
                     {leader.name}
                   </h3>
                   <p style={{ fontSize: '0.84rem', color: 'var(--muted)', fontFamily: 'var(--font-sans)', margin: 0 }}>
-                    {leader.sub}
+                    {[leader.designation, leader.institution].filter(Boolean).join(', ')}
                   </p>
                 </LiveCard>
               ))}
@@ -1393,14 +1402,23 @@ export default function HomePage() {
                 Advisory Committee
               </h3>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.1rem', fontFamily: 'var(--font-sans)' }}>
-                {advisoryMembers.map((adv) => (
-                  <LiveCard key={adv.name} tilt={false} style={{ padding: '1rem', background: 'var(--bg-blush)', borderRadius: '12px' }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.94rem', color: 'var(--burgundy)', marginBottom: '0.2rem' }}>{adv.name}</div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--muted)', fontFamily: 'var(--font-body)', marginBottom: '0.35rem' }}>{adv.role}</div>
-                    <span style={{ display: 'inline-block', fontSize: '0.72rem', color: 'var(--info-blue)', background: 'var(--info-blue-soft)', padding: '0.12rem 0.55rem', borderRadius: '999px', fontWeight: 700 }}>
-                      {adv.inst}
-                    </span>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.1rem', fontFamily: 'var(--font-sans)' }}>
+                {committeesConfig.advisory.map((adv) => (
+                  <LiveCard key={adv.id || adv.name} tilt={false} style={{ padding: '1rem', background: 'var(--bg-blush)', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                    <div style={{ width: '54px', height: '54px', borderRadius: '50%', overflow: 'hidden', border: '2px solid var(--gold-bright)', backgroundColor: 'var(--surface)', color: 'var(--burgundy)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.9rem', flexShrink: 0 }}>
+                      {adv.image ? (
+                        <img src={adv.image} alt={adv.name} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center top', display: 'block' }} />
+                      ) : (
+                        <span>{adv.initials || getInitials(adv.name)}</span>
+                      )}
+                    </div>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.94rem', color: 'var(--burgundy)', marginBottom: '0.15rem' }}>{adv.name}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--muted)', fontFamily: 'var(--font-body)', marginBottom: '0.3rem', lineHeight: 1.35 }}>{adv.designation}</div>
+                      <span style={{ display: 'inline-block', fontSize: '0.7rem', color: 'var(--info-blue)', background: 'var(--info-blue-soft)', padding: '0.12rem 0.55rem', borderRadius: '999px', fontWeight: 700 }}>
+                        {adv.institution}
+                      </span>
+                    </div>
                   </LiveCard>
                 ))}
               </div>

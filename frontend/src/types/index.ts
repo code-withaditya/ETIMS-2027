@@ -68,6 +68,9 @@ export interface DelegateProfile {
   createdAt: string;
   updatedAt: string;
   feeCategoryCode: string; // e.g. UG_STUDENT, FACULTY, etc.
+  photoUrl?: string;
+  avatarStyle?: 'initials' | 'scholar' | 'tech' | 'crest';
+  avatarBgColor?: 'blue' | 'navy' | 'amber' | 'green';
 }
 
 export type PaperStatus = 

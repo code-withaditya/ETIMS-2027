@@ -213,3 +213,19 @@
   - Mounted missing `GET /helpdesk/search`, `GET /sessions`, `GET /avit`, `GET /hospitality`, `GET /photos` routes.
   - Replaced Vercel Blob in `uploadPhoto` with validated JPEG/PNG/WEBP magic-byte check + PostgreSQL storage.
 - **Verification:** `backend` (`npx tsc` exit `0`), `frontend` (`next build` `81/81` pages exit `0`), and live API test (`scratch/test_6_workspaces.js` -> all 6 workspaces `200 OK`, `/checkin/undo` as volunteer `403`) passed.
+
+---
+
+## ID CARD GENERATOR, COMMITTEES & ADVISORY PHOTO CMS, OPTIONAL PARTICIPANT PHOTO *(Done)*
+- **Admin ID Card Generator (`/admin/id-cards`, linked in `AdminSidebar`, `AdminTabs`, `roles.ts`, `admin/staff/page.tsx`):**
+  - **1. Participant ID Cards:** Auto-lists Participants from PostgreSQL (`GET /api/payments` + `GET /api/delegates`) with filter (`Payment Verified Only`, `All Payment Submitted`, `All Registered Participants`), search, QR gate pass, optional uploaded photo or automatic initials avatar fallback, single & bulk print, and multi-up A4 PDF download (`frontend/src/utils/idCardPdf.ts`).
+  - **2. Approved Volunteer ID Cards:** Auto-lists all admin-approved volunteers from `GET /api/volunteers` with official Student Corps ID styling, single & bulk print + PDF download.
+  - **3. Faculty / Teachers Manual ID Cards:** Create/edit/delete manual Faculty, Teacher, Patron, Co-Convenor, or Advisory ID cards with optional photo upload (`compressPortraitPhoto`) and 1-click **"Import All Teachers & Advisors from Committees"**, persisted in PostgreSQL `site_settings` (`manual_id_cards`).
+- **Committees & Advisory Photos CMS (`/admin/committees` + Home + `/committees`):**
+  - Created `frontend/src/data/committeesData.ts` (`DEFAULT_COMMITTEES_CONFIG` + `mergeCommitteesConfig`) and `/admin/committees` editor backed by PostgreSQL (`site_settings` `committees_config`).
+  - Admin can edit Organising Structure, Co-Convenors, Advisory Committee (with optional photo upload), and Student Volunteers / Teacher Coordinators (add any teacher or volunteer name with optional photo — not compulsory).
+  - Updated `frontend/src/app/page.tsx` (Section 05) and `frontend/src/app/committees/page.tsx` to load live `committees_config` from `CmsService.fetchPublicSettings()`, displaying Advisory Committee circular photos (with initials fallback when no photo is uploaded) and the Volunteer Coordinators section.
+- **Optional Participant Photo Upload (`/participant/register`, `/participant/profile`, `/participant` Digital ID Card):**
+  - Added optional photo uploader with compression (`frontend/src/utils/imageCompress.ts`) in registration and profile; not compulsory (falls back automatically to avatar/initials on Digital ID Card and Admin ID Card Generator).
+  - Updated `backend/src/controllers/delegates.controller.ts` (`mapProfileRow`) and `payments.controller.ts` (`listRegistrations`) to return `photoUrl` / `photo_url`.
+- **Verification:** `backend` (`npx tsc` exit `0`), `frontend` (`next build` `83/83` pages exit `0`), and isolated DB test (`scratch/test_idcards_and_committees.js` -> profile with/without photo, payments `photo_url`, `committees_config`, `manual_id_cards`, approved volunteers, exit `0`) passed.

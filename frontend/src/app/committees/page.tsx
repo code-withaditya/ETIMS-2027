@@ -1,133 +1,32 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
+import { CmsService } from '@/services/cms.service';
+import {
+  CommitteesConfig,
+  DEFAULT_COMMITTEES_CONFIG,
+  mergeCommitteesConfig,
+} from '@/data/committeesData';
+import { getInitials } from '@/utils/imageCompress';
 
 export default function CommitteesPage() {
-  const structureCards = [
-    {
-      role: 'CHIEF PATRON',
-      name: 'Mr. M. M. Singh',
-      designation: 'Chairman',
-      institution: 'Netaji Subhas Institute of Technology (NSIT)',
-      initials: 'MS',
-      image: '/faculty/msi.png'
-    },
-    {
-      role: 'PATRON',
-      name: 'Mrs. Nitu Singh',
-      designation: 'Managing Director',
-      institution: 'Netaji Subhas Institute of Technology (NSIT)',
-      initials: 'NS',
-      image: '/faculty/managing_director.jpg'
-    },
-    {
-      role: 'CO-PATRON',
-      name: 'Dr. Jyotirmayee Dalei',
-      designation: 'Director',
-      institution: 'Netaji Subhas Institute of Technology (NSIT)',
-      initials: 'JD',
-      image: '/faculty/director_jyotirmayee_dalei.jpg'
-    },
-    {
-      role: 'CONVENOR',
-      name: 'Dr. Atif Hussain',
-      designation: 'Assistant Professor, Department of Civil Engineering',
-      institution: 'Netaji Subhas Institute of Technology (NSIT)',
-      initials: 'AH',
-      image: '/faculty/Dr. Atif Hussain.jpeg'
-    }
-  ];
+  const [committees, setCommittees] = useState<CommitteesConfig>(DEFAULT_COMMITTEES_CONFIG);
 
-  const coConvenors = [
-    {
-      name: 'Mr. Nilanjan Manna',
-      role: 'Faculty Member',
-      institution: 'Netaji Subhas Institute of Technology (NSIT)',
-      initials: 'NM',
-      image: '/faculty/nilanjan_manna.jpg'
-    },
-    {
-      name: 'Dr. Rajan Kumar',
-      role: 'Faculty Member',
-      institution: 'Netaji Subhas Institute of Technology (NSIT)',
-      initials: 'RK',
-      image: '/faculty/rajan_kumar.jpg'
-    },
-    {
-      name: 'Mr. Deepansh Yadav',
-      role: 'Faculty Member',
-      institution: 'Netaji Subhas Institute of Technology (NSIT)',
-      initials: 'DY',
-      image: '/faculty/deepansh_yadav.jpg'
-    },
-    {
-      name: 'Md. Farrukh',
-      role: 'Faculty Member',
-      institution: 'Netaji Subhas Institute of Technology (NSIT)',
-      initials: 'MF',
-      image: '/faculty/md_farrukh.jpg'
-    },
-    {
-      name: 'Dr. Gautam',
-      role: 'Faculty Member',
-      institution: 'Netaji Subhas Institute of Technology (NSIT)',
-      initials: 'DG',
-      image: '/faculty/gautam.jpg'
-    }
-  ];
+  useEffect(() => {
+    CmsService.fetchPublicSettings()
+      .then(({ settings }) => {
+        if (settings?.committees_config) {
+          setCommittees(mergeCommitteesConfig(settings.committees_config));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
-  const advisoryCommittee = [
-    {
-      name: 'Dr. Kailash Chandra Ray',
-      designation: 'Associate Professor, Electrical Engineering',
-      institution: 'IIT Patna',
-      initials: 'KR',
-      image: ''
-    },
-    {
-      name: 'Dr. Raju Halder',
-      designation: 'Associate Professor, Computer Science and Engineering',
-      institution: 'IIT Patna',
-      initials: 'RH',
-      image: ''
-    },
-    {
-      name: 'Dr. Akhilendra Singh',
-      designation: 'Associate Professor, Mechanical Engineering',
-      institution: 'IIT Patna',
-      initials: 'AS',
-      image: ''
-    },
-    {
-      name: 'Dr. Debashisha Jena',
-      designation: 'Professor, Electrical and Electronics Engineering',
-      institution: 'NIT Surathkal',
-      initials: 'DJ',
-      image: ''
-    },
-    {
-      name: 'Dr. Yatendra Kumar Singh',
-      designation: 'Associate Professor, Electrical Engineering',
-      institution: 'IIT Patna',
-      initials: 'YS',
-      image: ''
-    },
-    {
-      name: 'Mr. Gopal Krishna',
-      designation: 'Assistant Professor, Computer Science Engineering (AI & Data Science)',
-      institution: 'GEC Munger',
-      initials: 'GK',
-      image: ''
-    },
-    {
-      name: 'Mr. Chandan Kumar Sharma',
-      designation: 'Assistant Professor, Civil Engineering',
-      institution: 'GEC Bhojpur',
-      initials: 'CS',
-      image: ''
-    }
-  ];
+  const structureCards = committees.structure;
+  const coConvenors = committees.coConvenors;
+  const advisoryCommittee = committees.advisory;
+  const volunteerMembers = committees.volunteerMembers;
 
   return (
     <div style={{ padding: '3.5rem 0 5rem 0', backgroundColor: 'var(--bg)' }}>
@@ -356,9 +255,13 @@ export default function CommitteesPage() {
                         ADVISORY BOARD
                       </span>
 
-                      {advisor.image && (
-                        <div style={{ width: '40px', height: '40px', borderRadius: '50%', overflow: 'hidden', border: '1.5px solid var(--gold-bright)', position: 'relative', background: 'var(--brand-rose-soft)', flexShrink: 0 }}>
-                          <Image src={advisor.image} alt={advisor.name} fill style={{ objectFit: 'cover', objectPosition: 'top' }} />
+                      {advisor.image ? (
+                        <div style={{ width: '56px', height: '56px', borderRadius: '50%', overflow: 'hidden', border: '2px solid var(--gold-bright)', position: 'relative', background: 'var(--brand-rose-soft)', flexShrink: 0, boxShadow: '0 4px 12px rgba(122, 31, 61, 0.14)' }}>
+                          <img src={advisor.image} alt={advisor.name} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center top' }} />
+                        </div>
+                      ) : (
+                        <div style={{ width: '48px', height: '48px', borderRadius: '50%', border: '1.5px solid var(--gold-bright)', background: 'var(--brand-rose-soft)', color: 'var(--burgundy)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.9rem', flexShrink: 0 }}>
+                          {advisor.initials || getInitials(advisor.name)}
                         </div>
                       )}
                     </div>
@@ -396,6 +299,39 @@ export default function CommitteesPage() {
             ))}
           </div>
         </div>
+
+        {/* Section 4 — Student Volunteer Corps & Coordinators (Admin Managed) */}
+        {volunteerMembers.length > 0 && (
+          <div style={{ marginTop: '4rem' }}>
+            <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+              <h2 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '2rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.4rem' }}>
+                Student Volunteer Corps &amp; Coordinators
+              </h2>
+              <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.05rem', color: 'var(--muted)', margin: 0 }}>
+                Faculty and student coordinators supporting technical sessions, hospitality, and registration.
+              </p>
+            </div>
+            <div className="row g-3">
+              {volunteerMembers.map((vm, idx) => (
+                <div key={vm.id || idx} className="col-lg-3 col-md-4 col-sm-6">
+                  <div className="live-card" style={{ borderRadius: '14px', padding: '1.25rem', textAlign: 'center', height: '100%' }}>
+                    <div style={{ width: '64px', height: '64px', borderRadius: '50%', margin: '0 auto 0.75rem auto', overflow: 'hidden', border: '2px solid var(--gold-bright)', background: 'var(--brand-rose-soft)', color: 'var(--burgundy)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1rem' }}>
+                      {vm.image ? (
+                        <img src={vm.image} alt={vm.name} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center top' }} />
+                      ) : (
+                        <span>{vm.initials || getInitials(vm.name)}</span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', marginBottom: '0.2rem' }}>{vm.role}</div>
+                    <div style={{ fontFamily: '"Playfair Display", Georgia, serif', fontWeight: 700, fontSize: '1rem', color: 'var(--burgundy)', marginBottom: '0.15rem' }}>{vm.name}</div>
+                    {vm.designation && <div style={{ fontSize: '0.78rem', color: 'var(--text)', marginBottom: '0.15rem' }}>{vm.designation}</div>}
+                    <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>{vm.institution}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
       </div>
     </div>

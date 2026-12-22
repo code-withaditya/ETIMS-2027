@@ -8,7 +8,8 @@ import { DelegateService } from '@/services/delegate.service';
 import { DelegateProfile, DelegateType, ConferenceRole, StudentLevel, OrgType, MealPreference } from '@/types';
 import { BROCHURE_DATA } from '@/data/brochureData';
 import { resolveFeeCategory } from '@/utils/feeCategory';
-import { CheckCircle2, User, GraduationCap, Briefcase, Building, ArrowRight, ArrowLeft, Save, AlertCircle } from 'lucide-react';
+import { compressPortraitPhoto } from '@/utils/imageCompress';
+import { CheckCircle2, User, GraduationCap, Briefcase, Building, ArrowRight, ArrowLeft, Save, AlertCircle, Upload, X } from 'lucide-react';
 
 export default function DelegateRegisterPage() {
   const [regOpen, setRegOpen] = useState(true);
@@ -68,6 +69,8 @@ function DelegateRegisterWizard() {
   const [city, setCity] = useState(profile?.city || '');
   const [stateName, setStateName] = useState(profile?.state || 'Bihar');
   const [country, setCountry] = useState(profile?.country || 'India');
+  const [photoUrl, setPhotoUrl] = useState(profile?.photoUrl || '');
+  const [photoError, setPhotoError] = useState('');
   const [roleAtConference, setRoleAtConference] = useState<ConferenceRole>('presenting');
   const [selectedTracks, setSelectedTracks] = useState<string[]>(['T1']);
 
@@ -193,6 +196,7 @@ function DelegateRegisterWizard() {
       consentUpdates,
       consentAccurate,
       feeCategoryCode: feeResolution.categoryCode,
+      photoUrl: photoUrl || undefined,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
@@ -441,6 +445,54 @@ function DelegateRegisterWizard() {
                       className="form-control-custom"
                       style={{ backgroundColor: 'var(--surface-alt)', color: 'var(--muted)' }}
                     />
+                  </div>
+                  {/* Optional Participant Portrait Photo */}
+                  <div className="col-12">
+                    <div style={{ backgroundColor: 'var(--surface-alt)', border: '1px dashed var(--border-strong)', borderRadius: 'var(--radius-md)', padding: '1rem', display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                      {photoUrl ? (
+                        <img src={photoUrl} alt="Participant Preview" style={{ width: '56px', height: '56px', borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--gold-bright)' }} />
+                      ) : (
+                        <div style={{ width: '56px', height: '56px', borderRadius: '50%', backgroundColor: 'var(--brand-rose-soft)', color: 'var(--burgundy)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>
+                          <User size={22} />
+                        </div>
+                      )}
+                      <div style={{ flex: 1, minWidth: '200px' }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--navy-900)' }}>
+                          Participant Photo for ID Card <span style={{ color: 'var(--muted)', fontWeight: 600 }}>(Optional)</span>
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+                          Not compulsory. If skipped, your Digital ID Card will display your initials/avatar automatically.
+                        </div>
+                        {photoError && <div style={{ fontSize: '0.75rem', color: 'var(--red-600)', marginTop: '0.2rem' }}>{photoError}</div>}
+                      </div>
+                      <div style={{ display: 'flex', gap: '0.5rem' }}>
+                        <label className="btn-secondary" style={{ cursor: 'pointer', fontSize: '0.78rem', margin: 0 }}>
+                          <Upload size={14} />
+                          <span>{photoUrl ? 'Change Photo' : 'Upload Photo'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            style={{ display: 'none' }}
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              setPhotoError('');
+                              try {
+                                const compressed = await compressPortraitPhoto(file);
+                                setPhotoUrl(compressed);
+                              } catch (err: any) {
+                                setPhotoError(err?.message || 'Failed to read photo.');
+                              }
+                            }}
+                          />
+                        </label>
+                        {photoUrl && (
+                          <button type="button" onClick={() => setPhotoUrl('')} className="btn-secondary" style={{ fontSize: '0.78rem' }}>
+                            <X size={14} /> Remove
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

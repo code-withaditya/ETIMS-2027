@@ -603,13 +603,20 @@ export class PaymentsController {
     try {
       const registrationsRes = await db.query(`
         SELECT r.*, u.name as delegate_name, u.email as delegate_email, u.mobile as delegate_mobile,
-               dp.institution as delegate_institution
+               dp.institution as delegate_institution, dp.participant_code as participant_code, dp.delegate_type as delegate_type, dp.profile_json as delegate_profile_json
         FROM registrations_visible r
         LEFT JOIN users u ON r.delegate_id = u.id
         LEFT JOIN delegate_profiles dp ON r.delegate_id = dp.delegate_id
         ORDER BY r.created_at DESC
       `);
-      const registrations = registrationsRes.rows;
+      const registrations = registrationsRes.rows.map((row: any) => {
+        let photoUrl = '';
+        if (row.delegate_profile_json) {
+          try { photoUrl = JSON.parse(row.delegate_profile_json)?.photoUrl || ''; } catch {}
+        }
+        const { delegate_profile_json: _ignored, ...rest } = row;
+        return { ...rest, photo_url: photoUrl };
+      });
 
       const isPaid = (s: string) => s === 'VERIFIED' || s === 'SUCCESS' || s === 'paid';
       const totalCollected = registrations

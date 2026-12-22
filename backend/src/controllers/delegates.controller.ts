@@ -27,6 +27,7 @@ function mapProfileRow(row: any) {
     country: row.country || parsed.country || 'India',
     feeCategoryCode: row.fee_category_code || parsed.feeCategoryCode || 'UG_STUDENT',
     mealPreference: row.dietary_preference || parsed.mealPreference || 'veg',
+    photoUrl: parsed.photoUrl || '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

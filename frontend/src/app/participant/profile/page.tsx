@@ -6,7 +6,8 @@ import { DelegateGate } from '@/components/delegate/DelegateGate';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 import { DelegateService } from '@/services/delegate.service';
 import { PaymentService } from '@/services/payment.service';
-import { User, CheckCircle2, ArrowLeft, Save, AlertCircle, Lock } from 'lucide-react';
+import { compressPortraitPhoto, getInitials } from '@/utils/imageCompress';
+import { User, CheckCircle2, ArrowLeft, Save, AlertCircle, Lock, Upload, X } from 'lucide-react';
 
 export default function DelegateProfilePage() {
   return (
@@ -28,6 +29,8 @@ function DelegateProfileEditor() {
   const [country, setCountry] = useState(profile?.country || 'India');
   const [mealPreference, setMealPreference] = useState(profile?.mealPreference || 'veg');
   const [accommodationNeeded, setAccommodationNeeded] = useState(profile?.accommodationNeeded || false);
+  const [photoUrl, setPhotoUrl] = useState(profile?.photoUrl || '');
+  const [photoError, setPhotoError] = useState('');
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -43,6 +46,7 @@ function DelegateProfileEditor() {
       country: country.trim(),
       mealPreference,
       accommodationNeeded,
+      photoUrl: photoUrl || '',
       updatedAt: new Date().toISOString()
     };
 
@@ -75,7 +79,7 @@ function DelegateProfileEditor() {
         <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
           <div className="badge-pill">Account Settings</div>
           <h1 style={{ color: 'var(--navy-900)', fontSize: 'clamp(1.75rem, 3.5vw, 2.25rem)', marginBottom: '0.35rem' }}>
-            Delegate Profile & Preferences
+            Participant Profile &amp; Preferences
           </h1>
           <p style={{ color: 'var(--muted)', fontSize: '0.875rem', margin: 0 }}>
             Update institutional affiliation, travel logistics, and contact details.
@@ -96,7 +100,7 @@ function DelegateProfileEditor() {
             <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1.25rem', borderRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
               <div>
                 <span style={{ fontSize: '0.75rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  Delegate Category
+                  Participant Category
                 </span>
                 <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--navy-900)', textTransform: 'capitalize' }}>
                   {profile?.delegateType} ({profile?.feeCategoryCode})
@@ -222,6 +226,54 @@ function DelegateProfileEditor() {
                   <option value="no">Self-Arranged Travel / Stay</option>
                   <option value="yes">Hostel Stay Requested</option>
                 </select>
+              </div>
+
+              <div className="col-12">
+                <div style={{ backgroundColor: 'var(--surface-alt)', border: '1px dashed var(--border-strong)', borderRadius: 'var(--radius-md)', padding: '1rem', display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                  {photoUrl ? (
+                    <img src={photoUrl} alt="Participant Portrait" style={{ width: '56px', height: '56px', borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--gold-bright)' }} />
+                  ) : (
+                    <div style={{ width: '56px', height: '56px', borderRadius: '50%', backgroundColor: 'var(--brand-rose-soft)', color: 'var(--burgundy)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>
+                      {getInitials(fullName)}
+                    </div>
+                  )}
+                  <div style={{ flex: 1, minWidth: '200px' }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--navy-900)' }}>
+                      Profile Photo for ID Card <span style={{ color: 'var(--muted)', fontWeight: 600 }}>(Optional)</span>
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+                      Optional — if omitted, your avatar/initials appear on your Digital ID Card.
+                    </div>
+                    {photoError && <div style={{ fontSize: '0.75rem', color: 'var(--red-600)', marginTop: '0.2rem' }}>{photoError}</div>}
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <label className="btn-secondary" style={{ cursor: 'pointer', fontSize: '0.78rem', margin: 0 }}>
+                      <Upload size={14} />
+                      <span>{photoUrl ? 'Change Photo' : 'Upload Photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        style={{ display: 'none' }}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setPhotoError('');
+                          try {
+                            const compressed = await compressPortraitPhoto(file);
+                            setPhotoUrl(compressed);
+                          } catch (err: any) {
+                            setPhotoError(err?.message || 'Failed to read photo.');
+                          }
+                        }}
+                      />
+                    </label>
+                    {photoUrl && (
+                      <button type="button" onClick={() => setPhotoUrl('')} className="btn-secondary" style={{ fontSize: '0.78rem' }}>
+                        <X size={14} /> Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
 

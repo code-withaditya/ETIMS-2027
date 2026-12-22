@@ -414,7 +414,7 @@ function DelegateDashboardContent() {
                     <span>ETIMS 2027</span>
                   </div>
 
-                  {/* Avatar Circle */}
+                  {/* Avatar / Optional Uploaded Photo Circle */}
                   <div
                     style={{
                       width: '68px',
@@ -429,13 +429,20 @@ function DelegateDashboardContent() {
                       margin: '0 auto 0.5rem auto',
                       fontWeight: 800,
                       fontSize: '1.25rem',
+                      overflow: 'hidden',
                       boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
                     }}
                   >
-                    {avatarStyle === 'initials' && getInitials(nameStr)}
-                    {avatarStyle === 'scholar' && '🎓'}
-                    {avatarStyle === 'tech' && '⚡'}
-                    {avatarStyle === 'crest' && '🏛️'}
+                    {profile?.photoUrl ? (
+                      <img src={profile.photoUrl} alt={nameStr} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center top' }} />
+                    ) : (
+                      <>
+                        {avatarStyle === 'initials' && getInitials(nameStr)}
+                        {avatarStyle === 'scholar' && '🎓'}
+                        {avatarStyle === 'tech' && '⚡'}
+                        {avatarStyle === 'crest' && '🏛️'}
+                      </>
+                    )}
                   </div>
 
                   <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#FFFFFF', margin: '0 0 0.15rem 0', textShadow: '0 1px 2px rgba(0,0,0,0.2)' }}>

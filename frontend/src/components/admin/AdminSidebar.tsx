@@ -9,7 +9,7 @@ import { PaymentService } from '@/services/payment.service';
 import { AuthService } from '@/services/auth.service';
 import {
   LayoutDashboard, Users, Calendar, FileText,
-  CreditCard, QrCode, Bot, FileSpreadsheet, Settings, BellRing, UserCheck, Mail, Award
+  CreditCard, QrCode, Bot, FileSpreadsheet, Settings, BellRing, UserCheck, Mail, Award, BadgeCheck
 } from 'lucide-react';
 
 interface NavGroup {
@@ -61,6 +61,7 @@ export const AdminSidebar: React.FC = () => {
         { href: '/admin/registrations', label: 'Registrations & PhonePe', icon: CreditCard, count: regCount, highlight: true },
         { href: '/admin/scan', label: 'Check-in Scanner', icon: QrCode },
         { href: '/admin/volunteers', label: 'Student Volunteers', icon: UserCheck, count: volCount, highlight: volCount > 0 },
+        { href: '/admin/id-cards', label: 'ID Card Generator', icon: BadgeCheck, highlight: true },
         { href: '/admin/certificates', label: 'Certificates Manager', icon: Award, highlight: true },
       ]
     },
@@ -70,6 +71,7 @@ export const AdminSidebar: React.FC = () => {
         { href: '/admin/notice', label: 'Notice Manager', icon: BellRing },
         { href: '/admin/email', label: 'Email Center', icon: Mail, highlight: true },
         { href: '/admin/dates-fees', label: 'Dates & Fees Editor', icon: Calendar },
+        { href: '/admin/committees', label: 'Committees & Advisory', icon: Users },
         { href: '/admin/ai-knowledge', label: 'AI Knowledge Base', icon: Bot },
       ]
     },

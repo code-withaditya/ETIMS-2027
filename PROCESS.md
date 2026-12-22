@@ -12,6 +12,27 @@
 
 ## Session Log
 
+### 2026-12-22 — Admin ID Card Generator (Participants, Volunteers, Faculty), Committees/Advisory CMS & Optional Participant Photo
+- **Problem Identified:**
+  1. Admin Dashboard lacked a dedicated ID Card Generator menu option to bulk/single generate & download PDFs for Participants (whose payments were verified/submitted), Approved Volunteers, and manually entered Faculty/Teachers.
+  2. Advisory Committee members on the landing page (`/`) and `/committees` lacked circular photo support and an Admin CMS editor to edit members, upload optional photos, or add teacher/volunteer coordinators.
+  3. Participant registration (`/participant/register`) and profile (`/participant/profile`) lacked an optional portrait photo uploader (with avatar/initials fallback when skipped).
+- **Fix Implemented:**
+  1. Built `/admin/id-cards` (`frontend/src/app/admin/id-cards/page.tsx`) + `frontend/src/utils/idCardPdf.ts` and wired it into `AdminSidebar.tsx`, `AdminTabs.tsx`, `roles.ts`, and `admin/staff/page.tsx` with 3 tabs: Participant ID Cards (verified/submitted payment filter + QR pass), Approved Volunteer ID Cards, and Faculty / Teachers Manual ID Cards (persisted in `site_settings` `manual_id_cards` + 1-click import from Committees).
+  2. Built `/admin/committees` (`frontend/src/app/admin/committees/page.tsx`) + `frontend/src/data/committeesData.ts`, backed by `site_settings` `committees_config`, and connected both `frontend/src/app/page.tsx` (Section 05) and `frontend/src/app/committees/page.tsx` to display Advisory Committee photos (initials fallback if blank) and Admin-added Volunteer/Teacher coordinators.
+  3. Added optional portrait photo upload + compression (`frontend/src/utils/imageCompress.ts`) in `/participant/register` and `/participant/profile`, rendered it on the Participant Dashboard (`/participant`) Digital ID Card with avatar fallback, and exposed `photoUrl`/`photo_url` in `backend/src/controllers/delegates.controller.ts` and `payments.controller.ts`.
+- **Files Modified / Created:**
+  - `backend/src/controllers/delegates.controller.ts`, `backend/src/controllers/payments.controller.ts`
+  - `frontend/src/types/index.ts`, `frontend/src/utils/imageCompress.ts`, `frontend/src/utils/idCardPdf.ts`, `frontend/src/data/committeesData.ts`, `frontend/src/config/roles.ts`
+  - `frontend/src/components/admin/AdminSidebar.tsx`, `frontend/src/components/admin/AdminTabs.tsx`, `frontend/src/app/admin/staff/page.tsx`
+  - `frontend/src/app/admin/id-cards/page.tsx`, `frontend/src/app/admin/committees/page.tsx`
+  - `frontend/src/app/participant/register/page.tsx`, `frontend/src/app/participant/profile/page.tsx`, `frontend/src/app/participant/page.tsx`
+  - `frontend/src/app/page.tsx`, `frontend/src/app/committees/page.tsx`, `PROGRESS.md`, `PROCESS.md`
+- **Verification & Test Steps:**
+  1. `cd backend; npm run build` (`npx tsc`) exited with code `0`.
+  2. `cd frontend; npm run build` (`next build`, `83/83` static pages) exited with code `0`.
+  3. Isolated `test_etims` schema E2E test (`scratch/test_idcards_and_committees.js`) verified profile save with & without optional photo (`200`), payment `photo_url` projection (`200`), `committees_config` (`200`), `manual_id_cards` (`200`), and approved volunteers (`200`).
+
 ### 2026-12-13 — Fix OTP Verification, Payment Parameter Mapping, DB Cold-Start Migrations & Admin Delegates List
 - **Problem Identified:**
   1. `initDatabase()` in `backend/src/db/databasePg.ts` was never invoked at runtime in `backend/src/app.ts` or `server.ts`, so `ALTER TABLE` schema migrations (`registrations.is_early_bird`, `users.is_hidden`, etc.) did not run on cold start, causing `/api/payments/initiate` (`column "is_early_bird" does not exist`) and `/api/auth/verify-otp` (`Failed to verify OTP.`) to fail in production.
