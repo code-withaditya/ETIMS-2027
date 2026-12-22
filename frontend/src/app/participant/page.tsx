@@ -17,6 +17,8 @@ import { api } from '@/services/apiClient';
 import { downloadBlobSafely } from '@/utils/downloadBlob';
 import { generateAndDownloadPassPdf } from '@/utils/passPdf';
 import { createQrPassPayload } from '@/utils/qrPayload';
+import { compressPortraitPhoto } from '@/utils/imageCompress';
+import { DelegateService } from '@/services/delegate.service';
 
 export default function DelegateDashboardPage() {
   return (
@@ -27,7 +29,7 @@ export default function DelegateDashboardPage() {
 }
 
 function DelegateDashboardContent() {
-  const { session, profile } = useDelegateAuth();
+  const { session, profile, refreshProfile } = useDelegateAuth();
   const [remotePapers, setRemotePapers] = useState<any[] | null>(null);
   const [remoteReg, setRemoteReg] = useState<any | null>(null);
   const [downloadingPass, setDownloadingPass] = useState(false);
@@ -80,6 +82,57 @@ function DelegateDashboardContent() {
   // Digital ID avatar states
   const [avatarStyle, setAvatarStyle] = useState<'initials' | 'scholar' | 'tech' | 'crest'>('initials');
   const [avatarBgColor, setAvatarBgColor] = useState<'blue' | 'navy' | 'amber' | 'green'>('blue');
+  const [avatarMode, setAvatarMode] = useState<'auto' | 'stylized'>('auto');
+  const [uploadingAvatarPhoto, setUploadingAvatarPhoto] = useState(false);
+  const [avatarPhotoMsg, setAvatarPhotoMsg] = useState<string | null>(null);
+  const avatarFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleQuickPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !session) return;
+    setUploadingAvatarPhoto(true);
+    setAvatarPhotoMsg(null);
+    try {
+      const compressed = await compressPortraitPhoto(file, 360, 0.82);
+      const nowIso = new Date().toISOString();
+      const baseProfile = profile || {
+        id: `PROF-${session.delegateId}`,
+        delegateId: session.delegateId,
+        fullName: session.name || session.email?.split('@')[0] || 'Participant',
+        email: session.email,
+        mobile: session.mobile || '',
+        delegateType: 'student' as const,
+        institution: 'NSIT Bihta',
+        city: 'Patna',
+        state: 'Bihar',
+        country: 'India',
+        roleAtConference: 'attendee' as const,
+        tracksOfInterest: [],
+        accommodationNeeded: false,
+        mealPreference: 'Vegetarian',
+        mealNeeded: true,
+        consentPrivacy: true,
+        consentUpdates: true,
+        consentAccurate: true,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        feeCategoryCode: 'UG_STUDENT',
+      };
+      await DelegateService.saveProfileRemote({
+        ...baseProfile,
+        photoUrl: compressed,
+        updatedAt: nowIso,
+      });
+      await refreshProfile();
+      setAvatarMode('auto');
+      setAvatarPhotoMsg('Photo saved to ID card.');
+    } catch (err: any) {
+      setAvatarPhotoMsg(err?.message || 'Failed to update photo.');
+    } finally {
+      setUploadingAvatarPhoto(false);
+    }
+  };
 
   const getInitials = (name?: string) => {
     if (!name) return 'AR';
@@ -200,7 +253,7 @@ function DelegateDashboardContent() {
         passTheme: 'navy',
         foodIncluded: profile?.mealNeeded !== false,
         mealPreference: profile?.mealPreference || 'Vegetarian',
-        photoUrl: profile?.photoUrl,
+        photoUrl: avatarMode === 'stylized' ? undefined : profile?.photoUrl,
       });
     } finally {
       setDownloadingPass(false);
@@ -449,7 +502,7 @@ function DelegateDashboardContent() {
                       boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
                     }}
                   >
-                    {profile?.photoUrl ? (
+                    {profile?.photoUrl && avatarMode !== 'stylized' ? (
                       <img src={profile.photoUrl} alt={nameStr} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center top' }} />
                     ) : (
                       <>
@@ -618,13 +671,16 @@ function DelegateDashboardContent() {
                         <button
                           key={av.id}
                           type="button"
-                          onClick={() => setAvatarStyle(av.id as any)}
+                          onClick={() => {
+                            setAvatarStyle(av.id as any);
+                            setAvatarMode('stylized');
+                          }}
                           style={{
                             padding: '0.15rem 0.4rem',
                             borderRadius: 'var(--radius-pill)',
-                            border: avatarStyle === av.id ? '1px solid #7A1CAC' : '1px solid #CBD5E1',
-                            backgroundColor: avatarStyle === av.id ? '#F3E8FF' : '#FFFFFF',
-                            color: avatarStyle === av.id ? '#7A1CAC' : '#475569',
+                            border: ((avatarMode === 'stylized' || !profile?.photoUrl) && avatarStyle === av.id) ? '1px solid #7A1CAC' : '1px solid #CBD5E1',
+                            backgroundColor: ((avatarMode === 'stylized' || !profile?.photoUrl) && avatarStyle === av.id) ? '#F3E8FF' : '#FFFFFF',
+                            color: ((avatarMode === 'stylized' || !profile?.photoUrl) && avatarStyle === av.id) ? '#7A1CAC' : '#475569',
                             fontSize: '0.65rem',
                             fontWeight: 700,
                             cursor: 'pointer'
@@ -635,7 +691,7 @@ function DelegateDashboardContent() {
                       ))}
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'center', gap: '0.4rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'center', gap: '0.4rem', marginBottom: '0.45rem' }}>
                       {[
                         { id: 'blue', color: '#2563EB' },
                         { id: 'navy', color: '#0B1F3A' },
@@ -645,7 +701,10 @@ function DelegateDashboardContent() {
                         <button
                           key={c.id}
                           type="button"
-                          onClick={() => setAvatarBgColor(c.id as any)}
+                          onClick={() => {
+                            setAvatarBgColor(c.id as any);
+                            setAvatarMode('stylized');
+                          }}
                           style={{
                             width: '14px',
                             height: '14px',
@@ -658,6 +717,56 @@ function DelegateDashboardContent() {
                         />
                       ))}
                     </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      <input
+                        ref={avatarFileInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={handleQuickPhotoUpload}
+                        style={{ display: 'none' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => avatarFileInputRef.current?.click()}
+                        disabled={uploadingAvatarPhoto}
+                        style={{
+                          padding: '0.2rem 0.55rem',
+                          borderRadius: 'var(--radius-pill)',
+                          border: '1px solid #BE185D',
+                          backgroundColor: '#FDF2F8',
+                          color: '#BE185D',
+                          fontSize: '0.66rem',
+                          fontWeight: 700,
+                          cursor: uploadingAvatarPhoto ? 'not-allowed' : 'pointer',
+                        }}
+                      >
+                        {uploadingAvatarPhoto ? 'Uploading...' : profile?.photoUrl ? 'Change Photo' : 'Upload Photo'}
+                      </button>
+                      {profile?.photoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setAvatarMode(avatarMode === 'stylized' ? 'auto' : 'stylized')}
+                          style={{
+                            padding: '0.2rem 0.55rem',
+                            borderRadius: 'var(--radius-pill)',
+                            border: avatarMode !== 'stylized' ? '1px solid #16A34A' : '1px solid #CBD5E1',
+                            backgroundColor: avatarMode !== 'stylized' ? '#DCFCE7' : '#FFFFFF',
+                            color: avatarMode !== 'stylized' ? '#166534' : '#475569',
+                            fontSize: '0.66rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {avatarMode === 'stylized' ? 'Use Uploaded Photo' : '✓ Photo Active'}
+                        </button>
+                      )}
+                    </div>
+                    {avatarPhotoMsg && (
+                      <div style={{ fontSize: '0.65rem', fontWeight: 600, marginTop: '0.25rem', color: avatarPhotoMsg.includes('saved') ? '#166534' : '#DC2626', textAlign: 'center' }}>
+                        {avatarPhotoMsg}
+                      </div>
+                    )}
                   </div>
 
                   {/* Compact Pass & Payment Block */}

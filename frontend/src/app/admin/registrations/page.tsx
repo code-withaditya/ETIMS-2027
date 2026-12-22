@@ -304,32 +304,88 @@ export default function AdminRegistrationsPage() {
     document.body.removeChild(link);
   };
 
+  const verifiedCount = registrations.filter((r) => {
+    const st = String(r.paymentStatus || '').toUpperCase();
+    return st === 'PAID' || st === 'VERIFIED';
+  }).length;
+  const pendingCount = registrations.filter((r) => {
+    const st = String(r.paymentStatus || '').toUpperCase();
+    return st === 'PENDING_VERIFICATION' || st === 'PENDING';
+  }).length;
+  const verifiedRevenue = registrations
+    .filter((r) => {
+      const st = String(r.paymentStatus || '').toUpperCase();
+      return st === 'PAID' || st === 'VERIFIED';
+    })
+    .reduce((sum, r) => sum + (Number(r.amountInr) || 0), 0);
+
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.75rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
         {loadError && (
           <div style={{ width: '100%', backgroundColor: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem', fontWeight: 600 }}>
             {loadError}
           </div>
         )}
         <div>
-          <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
-            Registrations & Payment Verification Lookup
+          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.75rem', fontWeight: 700, color: 'var(--burgundy)', margin: 0 }}>
+            Registrations &amp; Payment Verification Desk
           </h2>
-          <span style={{ fontSize: '0.8125rem', color: 'var(--muted)' }}>
-            Search delegates by Pass Code, ID, Name, Email, or UTR/transaction reference. Verify payments to unlock passes.
+          <span style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+            Search participants by Pass Code, ID, Name, Email, or UTR/transaction reference. Verify payments to unlock passes and issue receipts.
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={exportCsv}
-          className="btn-secondary"
-          style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem' }}
-        >
-          <Download size={15} />
-          <span>Export Reconciliation CSV</span>
-        </button>
+        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={refreshList}
+            disabled={loading}
+            className="btn-secondary"
+            style={{ padding: '0.45rem 0.95rem', fontSize: '0.8125rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+          >
+            <RefreshCw size={14} className={loading ? 'spin-icon' : ''} />
+            <span>{loading ? 'Refreshing…' : 'Refresh DB'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={exportCsv}
+            className="btn-secondary"
+            style={{ padding: '0.45rem 1rem', fontSize: '0.8125rem' }}
+          >
+            <Download size={15} />
+            <span>Export Reconciliation CSV</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Registration & Payment KPI Summary Strip */}
+      <div className="row g-3 mb-4">
+        <div className="col-lg-3 col-sm-6">
+          <div className="card-academic" style={{ padding: '1rem 1.2rem', borderTop: '3px solid var(--burgundy)' }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase' }}>Total Records</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.6rem', fontWeight: 800, color: 'var(--burgundy)' }}>{registrations.length}</div>
+          </div>
+        </div>
+        <div className="col-lg-3 col-sm-6">
+          <div className="card-academic" style={{ padding: '1rem 1.2rem', borderTop: '3px solid #16A34A' }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#15803D', textTransform: 'uppercase' }}>Verified Revenue</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.6rem', fontWeight: 800, color: '#15803D' }}>₹ {verifiedRevenue.toLocaleString('en-IN')}</div>
+          </div>
+        </div>
+        <div className="col-lg-3 col-sm-6">
+          <div className="card-academic" style={{ padding: '1rem 1.2rem', borderTop: '3px solid #D97706' }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#B45309', textTransform: 'uppercase' }}>Pending Verification</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.6rem', fontWeight: 800, color: '#B45309' }}>{pendingCount}</div>
+          </div>
+        </div>
+        <div className="col-lg-3 col-sm-6">
+          <div className="card-academic" style={{ padding: '1rem 1.2rem', borderTop: '3px solid var(--info-blue)' }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--info-blue)', textTransform: 'uppercase' }}>Verified Passes</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.6rem', fontWeight: 800, color: 'var(--info-blue)' }}>{verifiedCount}</div>
+          </div>
+        </div>
       </div>
 
       {reconSuccessMsg && (

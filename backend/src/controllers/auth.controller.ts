@@ -7,7 +7,25 @@ import { signToken } from '../utils/jwt';
 import { issueOtp, verifyOtp } from '../utils/otp';
 import { checkRateLimit } from '../utils/rateLimit';
 import { AuthRequest } from '../middleware/auth.middleware';
-import { MailService } from '../services/mail.service';
+import { MailService, sendMail } from '../services/mail.service';
+import { ENV } from '../config/env';
+
+function parseAllowedRoutes(rawJson?: string | null, role?: string): string[] {
+  if (String(role || '').toUpperCase() === 'SUPER_ADMIN') {
+    return ['/admin'];
+  }
+  if (!rawJson) return ['/admin'];
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (Array.isArray(parsed)) {
+      const clean = parsed.map((r) => String(r || '').trim()).filter(Boolean);
+      return clean.includes('/admin') ? clean : ['/admin', ...clean];
+    }
+  } catch {
+    // ignore malformed json
+  }
+  return ['/admin'];
+}
 
 // Native Node.js crypto base32 + HMAC-SHA1 TOTP helper (zero external ESM dependencies)
 const BASE32_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -141,7 +159,7 @@ export class AuthController {
       }
 
       const userRes = await db.query(
-        "SELECT * FROM users WHERE LOWER(email) = $1 AND UPPER(role) != 'DELEGATE'",
+        "SELECT * FROM users WHERE LOWER(email) = $1 AND UPPER(role) NOT IN ('DELEGATE', 'VOLUNTEER')",
         [cleanEmail]
       );
       const user = userRes.rows[0] as any;
@@ -231,6 +249,7 @@ export class AuthController {
           email: user.email,
           role: user.role,
           name: user.name,
+          allowedRoutes: parseAllowedRoutes(user.allowed_routes_json, user.role),
           mustChangePassword: Number(user.must_change_password) === 1,
         },
       });
@@ -778,7 +797,7 @@ export class AuthController {
 
       const result = await db.query(
         `SELECT
-           u.id, u.email, u.mobile, u.role, u.name, u.is_verified, u.created_at,
+           u.id, u.email, u.mobile, u.role, u.name, u.is_verified, u.allowed_routes_json, u.created_at,
            dp.delegate_id AS dp_delegate_id,
            dp.participant_code AS dp_participant_code,
            dp.full_name AS dp_full_name,
@@ -811,6 +830,7 @@ export class AuthController {
         role: row.role,
         name: row.name,
         is_verified: row.is_verified,
+        allowedRoutes: parseAllowedRoutes(row.allowed_routes_json, row.role),
         created_at: row.created_at,
       };
 
@@ -846,6 +866,302 @@ export class AuthController {
     } catch (error: any) {
       console.error('[Auth Me Error]', error);
       res.status(500).json({ success: false, message: 'Failed to load user profile.' });
+    }
+  }
+
+  /**
+   * SUPER_ADMIN: List all Staff Admins & primary Super Admin from PostgreSQL
+   */
+  static async listStaff(_req: AuthRequest, res: Response) {
+    try {
+      const result = await db.query(
+        `SELECT id, email, name, role, allowed_routes_json, is_verified, must_change_password, created_at, updated_at
+         FROM users
+         WHERE UPPER(role) NOT IN ('DELEGATE', 'VOLUNTEER')
+         ORDER BY CASE WHEN UPPER(role) = 'SUPER_ADMIN' THEN 0 ELSE 1 END, created_at ASC`
+      );
+      const staff = result.rows.map((r: any) => ({
+        id: r.id,
+        email: r.email,
+        name: r.name,
+        role: r.role,
+        allowedRoutes: parseAllowedRoutes(r.allowed_routes_json, r.role),
+        isPrimarySuperAdmin:
+          String(r.role).toUpperCase() === 'SUPER_ADMIN' &&
+          (!ENV.ADMIN_EMAIL || String(r.email).toLowerCase() === ENV.ADMIN_EMAIL.toLowerCase()),
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      }));
+      res.json({ success: true, staff });
+    } catch (error: any) {
+      console.error('[List Staff Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to load staff accounts.' });
+    }
+  }
+
+  /**
+   * SUPER_ADMIN: Create a new Staff Admin in PostgreSQL and email credentials
+   */
+  static async createStaff(req: AuthRequest, res: Response) {
+    try {
+      const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+      const cleanName = String(req.body?.name || '').trim();
+      const rawPassword = String(req.body?.password || '').trim();
+      const allowedRoutesRaw: string[] = Array.isArray(req.body?.allowedRoutes) ? req.body.allowedRoutes : ['/admin'];
+
+      if (!cleanEmail || !cleanName || !rawPassword) {
+        return res.status(400).json({ success: false, message: 'Email, full name, and password are required.' });
+      }
+      if (rawPassword.length < 6) {
+        return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
+      }
+
+      const existing = await db.query('SELECT id, role FROM users WHERE LOWER(email) = $1', [cleanEmail]);
+      if (existing.rows.length > 0) {
+        return res.status(409).json({
+          success: false,
+          message: `An account with email ${cleanEmail} already exists (${existing.rows[0].role}).`,
+        });
+      }
+
+      const allowedRoutes = Array.from(
+        new Set(['/admin', ...allowedRoutesRaw.map((r) => String(r || '').trim()).filter(Boolean)])
+      );
+      const id = `staff-${Date.now().toString(36)}-${crypto.randomBytes(2).toString('hex')}`;
+      const passwordHash = await bcrypt.hash(rawPassword, 10);
+      const now = new Date().toISOString();
+
+      await db.query(
+        `INSERT INTO users (id, email, password_hash, role, name, is_verified, allowed_routes_json, created_at, updated_at)
+         VALUES ($1, $2, $3, 'CUSTOM_ADMIN', $4, 1, $5, $6, $7)`,
+        [id, cleanEmail, passwordHash, cleanName, JSON.stringify(allowedRoutes), now, now]
+      );
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'CREATE_STAFF_ADMIN', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          now,
+          req.user?.userId || 'SUPER_ADMIN',
+          req.user?.name || 'Super Admin',
+          req.user?.role || 'SUPER_ADMIN',
+          `Created PostgreSQL staff admin ${cleanEmail} (${allowedRoutes.length} modules).`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      const mailRes = await sendMail('staff_admin_created', {
+        to: cleanEmail,
+        name: cleanName,
+        email: cleanEmail,
+        password: rawPassword,
+        allowedRoutes,
+      });
+
+      res.status(201).json({
+        success: true,
+        message: 'Staff Admin created in database.',
+        staff: {
+          id,
+          email: cleanEmail,
+          name: cleanName,
+          role: 'CUSTOM_ADMIN',
+          allowedRoutes,
+          createdAt: now,
+        },
+        mailSent: mailRes.success,
+        mailError: mailRes.error || null,
+      });
+    } catch (error: any) {
+      console.error('[Create Staff Error]', error);
+      res.status(500).json({ success: false, message: error?.message || 'Failed to create staff admin.' });
+    }
+  }
+
+  /**
+   * SUPER_ADMIN: Update Staff Admin name, module permissions, or password
+   */
+  static async updateStaff(req: AuthRequest, res: Response) {
+    try {
+      const targetId = String(req.params.id || '').trim();
+      const targetRes = await db.query('SELECT * FROM users WHERE id = $1', [targetId]);
+      const target = targetRes.rows[0];
+      if (!target) {
+        return res.status(404).json({ success: false, message: 'Staff admin account not found.' });
+      }
+      if (String(target.role).toUpperCase() === 'SUPER_ADMIN') {
+        return res.status(403).json({ success: false, message: 'Use Super Admin credentials update for the root account.' });
+      }
+
+      const cleanName = req.body?.name ? String(req.body.name).trim() : target.name;
+      const allowedRoutes = Array.isArray(req.body?.allowedRoutes)
+        ? Array.from(new Set(['/admin', ...req.body.allowedRoutes.map((r: any) => String(r || '').trim()).filter(Boolean)]))
+        : parseAllowedRoutes(target.allowed_routes_json, target.role);
+
+      const rawNewPass = req.body?.password ? String(req.body.password).trim() : '';
+      let nextHash = target.password_hash;
+      if (rawNewPass) {
+        if (rawNewPass.length < 6) {
+          return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
+        }
+        nextHash = await bcrypt.hash(rawNewPass, 10);
+      }
+
+      const now = new Date().toISOString();
+      await db.query(
+        `UPDATE users SET name = $1, allowed_routes_json = $2, password_hash = $3, updated_at = $4 WHERE id = $5`,
+        [cleanName, JSON.stringify(allowedRoutes), nextHash, now, targetId]
+      );
+
+      let mailSent = false;
+      if (rawNewPass) {
+        const mailRes = await sendMail('staff_admin_created', {
+          to: target.email,
+          name: cleanName,
+          email: target.email,
+          password: rawNewPass,
+          allowedRoutes,
+        });
+        mailSent = mailRes.success;
+      }
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'UPDATE_STAFF_ADMIN', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          now,
+          req.user?.userId || 'SUPER_ADMIN',
+          req.user?.name || 'Super Admin',
+          req.user?.role || 'SUPER_ADMIN',
+          `Updated staff admin ${target.email} (${allowedRoutes.length} modules${rawNewPass ? ', password reset' : ''}).`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      res.json({
+        success: true,
+        message: 'Staff Admin updated successfully.',
+        staff: {
+          id: target.id,
+          email: target.email,
+          name: cleanName,
+          role: target.role,
+          allowedRoutes,
+          updatedAt: now,
+        },
+        mailSent,
+      });
+    } catch (error: any) {
+      console.error('[Update Staff Error]', error);
+      res.status(500).json({ success: false, message: error?.message || 'Failed to update staff admin.' });
+    }
+  }
+
+  /**
+   * SUPER_ADMIN: Delete/revoke a Staff Admin account
+   */
+  static async deleteStaff(req: AuthRequest, res: Response) {
+    try {
+      const targetId = String(req.params.id || '').trim();
+      const targetRes = await db.query('SELECT id, email, role FROM users WHERE id = $1', [targetId]);
+      const target = targetRes.rows[0];
+      if (!target) {
+        return res.status(404).json({ success: false, message: 'Staff admin account not found.' });
+      }
+      if (String(target.role).toUpperCase() === 'SUPER_ADMIN' || target.id === req.user?.userId) {
+        return res.status(403).json({ success: false, message: 'Cannot delete the active Super Admin root account.' });
+      }
+
+      await db.query('DELETE FROM users WHERE id = $1', [targetId]);
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'REVOKE_STAFF_ADMIN', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          new Date().toISOString(),
+          req.user?.userId || 'SUPER_ADMIN',
+          req.user?.name || 'Super Admin',
+          req.user?.role || 'SUPER_ADMIN',
+          `Revoked and deleted staff admin ${target.email}.`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      res.json({ success: true, message: `Staff admin ${target.email} deleted.` });
+    } catch (error: any) {
+      console.error('[Delete Staff Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to delete staff admin.' });
+    }
+  }
+
+  /**
+   * SUPER_ADMIN: Update canonical Super Admin email & password in PostgreSQL
+   */
+  static async updateSuperCredentials(req: AuthRequest, res: Response) {
+    try {
+      const userId = req.user?.userId;
+      const newEmail = String(req.body?.email || '').trim().toLowerCase();
+      const currentPassword = String(req.body?.currentPassword || '').trim();
+      const newPassword = String(req.body?.newPassword || '').trim();
+
+      if (!newEmail || !currentPassword) {
+        return res.status(400).json({ success: false, message: 'Email and current password are required.' });
+      }
+      if (newPassword && newPassword.length < 6) {
+        return res.status(400).json({ success: false, message: 'New password must be at least 6 characters.' });
+      }
+
+      const userRes = await db.query('SELECT * FROM users WHERE id = $1', [userId]);
+      const user = userRes.rows[0];
+      if (!user || String(user.role).toUpperCase() !== 'SUPER_ADMIN') {
+        return res.status(403).json({ success: false, message: 'Forbidden: Only Super Admin can update root credentials.' });
+      }
+      if (!bcrypt.compareSync(currentPassword, user.password_hash)) {
+        return res.status(401).json({ success: false, message: 'Current password is incorrect.' });
+      }
+
+      const clash = await db.query('SELECT id FROM users WHERE LOWER(email) = $1 AND id != $2', [newEmail, userId]);
+      if (clash.rows.length > 0) {
+        return res.status(409).json({ success: false, message: `Email ${newEmail} is already assigned to another account.` });
+      }
+
+      const nextHash = newPassword ? await bcrypt.hash(newPassword, 10) : user.password_hash;
+      const now = new Date().toISOString();
+      await db.query(
+        `UPDATE users SET email = $1, password_hash = $2, must_change_password = 0, updated_at = $3 WHERE id = $4`,
+        [newEmail, nextHash, now, userId]
+      );
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, 'SUPER_ADMIN', 'UPDATE_SUPER_ADMIN_CREDENTIALS', $5, $6)`,
+        [`audit_${Date.now()}`, now, user.id, user.name, `Super Admin credentials updated in PostgreSQL for ${newEmail}.`, req.ip || '127.0.0.1']
+      );
+
+      const token = signToken({
+        userId: user.id,
+        email: newEmail,
+        role: user.role,
+        name: user.name,
+      });
+
+      res.json({
+        success: true,
+        message: 'Super Admin credentials updated in PostgreSQL.',
+        token,
+        user: {
+          id: user.id,
+          email: newEmail,
+          role: user.role,
+          name: user.name,
+          allowedRoutes: parseAllowedRoutes(user.allowed_routes_json, user.role),
+        },
+      });
+    } catch (error: any) {
+      console.error('[Update Super Credentials Error]', error);
+      res.status(500).json({ success: false, message: error?.message || 'Failed to update Super Admin credentials.' });
     }
   }
 }

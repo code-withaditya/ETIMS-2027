@@ -8,6 +8,7 @@ import { Users, Award, Download, Printer, ArrowRight, ShieldCheck, CheckCircle2,
 import { EtimsLogo } from '@/components/EtimsLogo';
 import { QrScannerWidget } from '@/components/volunteers/QrScannerWidget';
 import { api } from '@/services/apiClient';
+import { downloadIdCardsPdf } from '@/utils/idCardPdf';
 
 export default function VolunteerDashboardPage() {
   const router = useRouter();
@@ -210,6 +211,78 @@ export default function VolunteerDashboardPage() {
       window.dispatchEvent(new StorageEvent('storage', { key: 'etims_auth_signout', newValue: String(Date.now()) }));
     }
     router.push('/admin/login?role=VOLUNTEER');
+  };
+
+  const [downloadingVolIdPdf, setDownloadingVolIdPdf] = useState(false);
+  const [downloadingParticipantCardId, setDownloadingParticipantCardId] = useState<string | null>(null);
+
+  const handleDownloadVolunteerIdPdf = async () => {
+    if (!volunteer || downloadingVolIdPdf) return;
+    setDownloadingVolIdPdf(true);
+    try {
+      await downloadIdCardsPdf(
+        [
+          {
+            id: volunteer.id,
+            kind: 'volunteer',
+            name: volunteer.fullName,
+            badgeText: 'STUDENT CORPS',
+            subtitle: `${volunteer.course} (${volunteer.branch})`,
+            institution: 'NSIT Bihta — Organising Corps',
+            codeLabel: 'Volunteer ID',
+            codeValue: volunteer.id,
+            extraLines: [
+              { label: 'Roll No', value: volunteer.rollNumber || 'N/A' },
+              { label: 'Duty', value: (volunteer.assignedPermissions || []).join(', ') || 'General Support' },
+            ],
+            photoUrl: volunteer.photoUrl,
+            foodIncluded: true,
+            mealPreference: 'Volunteer Meal',
+          },
+        ],
+        `ETIMS2027-Volunteer-ID-${volunteer.id}.pdf`
+      );
+      showToast('success', 'Volunteer ID Card PDF downloaded.');
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to generate Volunteer ID PDF.');
+    } finally {
+      setDownloadingVolIdPdf(false);
+    }
+  };
+
+  const handlePrintParticipantBadge = async (d: any) => {
+    if (!d?.registrationId || downloadingParticipantCardId) return;
+    setDownloadingParticipantCardId(d.registrationId);
+    try {
+      await downloadIdCardsPdf(
+        [
+          {
+            id: d.registrationId,
+            kind: 'participant',
+            name: d.name || 'Registered Participant',
+            badgeText: 'VERIFIED PARTICIPANT',
+            subtitle: d.category || 'Participant',
+            institution: d.institution || 'NSIT Bihta',
+            codeLabel: 'Participant ID',
+            codeValue: d.participantCode || d.registrationId,
+            extraLines: [
+              { label: 'Reg Ref', value: d.registrationId },
+              { label: 'Receipt', value: d.receiptNumber || 'Issued' },
+            ],
+            photoUrl: d.photoUrl,
+            qrSourceId: d.registrationId,
+            foodIncluded: d.mealNeeded !== false,
+            mealPreference: d.mealPreference || 'Vegetarian',
+          },
+        ],
+        `ETIMS2027-Participant-Badge-${d.participantCode || d.registrationId}.pdf`
+      );
+      showToast('success', `Participant badge PDF downloaded for ${d.name}.`);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to download participant badge.');
+    } finally {
+      setDownloadingParticipantCardId(null);
+    }
   };
 
   const handlePrint = () => {
@@ -499,16 +572,46 @@ export default function VolunteerDashboardPage() {
                     helpdeskParticipants.map((d) => (
                       <div key={d.registrationId} style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '10px', padding: '1rem', marginBottom: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
                         <div>
-                          <div style={{ fontWeight: 700, color: 'var(--navy-900)' }}>{d.name}</div>
+                          <div style={{ fontWeight: 700, color: 'var(--navy-900)' }}>
+                            {d.name}{' '}
+                            {d.participantCode ? (
+                              <span style={{ fontSize: '0.72rem', fontFamily: 'var(--font-mono)', color: 'var(--burgundy)', marginLeft: '0.35rem' }}>
+                                ({d.participantCode})
+                              </span>
+                            ) : null}
+                          </div>
                           <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>{d.institution} • {d.category} • Reg: {d.registrationId}</div>
                         </div>
-                        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                        <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
                           <span className={`badge-pill ${d.paymentStatus === 'VERIFIED' ? 'badge-green' : 'badge-amber'}`} style={{ margin: 0, fontSize: '0.7rem' }}>
                             {d.paymentStatus === 'VERIFIED' ? 'PAID & VERIFIED' : d.paymentStatus}
                           </span>
                           <span className={`badge-pill ${d.isCheckedIn ? 'badge-green' : 'badge-blue'}`} style={{ margin: 0, fontSize: '0.7rem' }}>
                             {d.isCheckedIn ? 'CHECKED IN' : 'NOT CHECKED IN'}
                           </span>
+                          <span
+                            className={`badge-pill ${d.mealNeeded === false ? 'badge-amber' : 'badge-green'}`}
+                            style={{ margin: 0, fontSize: '0.7rem' }}
+                          >
+                            {d.mealNeeded === false ? 'FOOD PASS: NO' : `FOOD PASS: YES${d.mealPreference ? ` (${d.mealPreference})` : ''}`}
+                          </span>
+                          {d.accommodationStatus ? (
+                            <span className="badge-pill badge-blue" style={{ margin: 0, fontSize: '0.7rem' }}>
+                              HOSTEL: {d.accommodationStatus}
+                            </span>
+                          ) : null}
+                          {d.paymentStatus === 'VERIFIED' && (
+                            <button
+                              type="button"
+                              onClick={() => handlePrintParticipantBadge(d)}
+                              disabled={downloadingParticipantCardId === d.registrationId}
+                              className="btn-secondary"
+                              style={{ padding: '0.28rem 0.7rem', fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                            >
+                              <Download size={12} />
+                              <span>{downloadingParticipantCardId === d.registrationId ? 'Generating…' : 'Print ID Card'}</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))
@@ -1017,7 +1120,30 @@ export default function VolunteerDashboardPage() {
           </div>
 
           {/* Download Buttons */}
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+          <div className="no-print" style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={handleDownloadVolunteerIdPdf}
+              disabled={downloadingVolIdPdf}
+              style={{
+                background: 'linear-gradient(135deg, #7A1F3D, #9D174D)',
+                color: '#FFFFFF',
+                border: 'none',
+                padding: '0.75rem 1.75rem',
+                borderRadius: '50px',
+                fontWeight: 700,
+                fontSize: '0.875rem',
+                cursor: downloadingVolIdPdf ? 'not-allowed' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                fontFamily: '"Plus Jakarta Sans", sans-serif',
+                boxShadow: '0 4px 15px rgba(122, 31, 61, 0.25)'
+              }}
+            >
+              <Download size={16} />
+              <span>{downloadingVolIdPdf ? 'Preparing PDF…' : 'Download Volunteer ID (PDF)'}</span>
+            </button>
             <button
               type="button"
               onClick={handlePrint}

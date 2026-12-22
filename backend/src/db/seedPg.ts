@@ -115,13 +115,21 @@ export async function seedPostgresDatabase(pool: Pool) {
 
       const saltRounds = 10;
       const staffAccounts = [
-        { id: 'staff-1', email: 'admin@nsiterp.in', name: 'Super Admin', role: 'SUPER_ADMIN', pass: 'Admin@2027!' },
+        ...(ENV.ADMIN_EMAIL ? [] : [{ id: 'staff-1', email: 'admin@nsiterp.in', name: 'Super Admin', role: 'SUPER_ADMIN', pass: 'Admin@2027!' }]),
         { id: 'staff-2', email: 'chair@nsiterp.in', name: 'Dr. Ramesh Kumar', role: 'Conference Chair', pass: 'Chair@2027!' },
         { id: 'staff-3', email: 'coord@nsiterp.in', name: 'Dr. Atif Hussain', role: 'Programme Coordinator', pass: 'Coord@2027!' },
         { id: 'staff-4', email: 'regdesk@nsiterp.in', name: 'Registration Desk Staff', role: 'Registration Desk', pass: 'Regdesk@2027!' },
         { id: 'staff-5', email: 'reviewer@nsiterp.in', name: 'Prof. Alok Verma', role: 'Reviewer', pass: 'Review@2027!' },
         { id: 'staff-6', email: 'volunteer@nsiterp.in', name: 'Student Volunteer', role: 'Volunteer', pass: 'Volunt@2027!' },
       ];
+
+      // Consolidate canonical primary Super Admin if ADMIN_EMAIL is set
+      if (ENV.ADMIN_EMAIL) {
+        await client.query(
+          `UPDATE users SET role = 'CUSTOM_ADMIN' WHERE UPPER(role) = 'SUPER_ADMIN' AND LOWER(email) != LOWER($1)`,
+          [ENV.ADMIN_EMAIL]
+        );
+      }
 
       for (const staff of staffAccounts) {
         const hash = await bcrypt.hash(staff.pass, saltRounds);

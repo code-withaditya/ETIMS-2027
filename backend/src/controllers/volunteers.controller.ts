@@ -381,25 +381,43 @@ export class VolunteersController {
       const queryStr = `%${q}%`;
       const result = await db.query(
         `SELECT r.id as registration_id, r.category_name, r.payment_status, r.is_checked_in, r.receipt_number,
-                u.name as participant_name, dp.institution, dp.delegate_type
+                u.name as participant_name, dp.institution, dp.delegate_type, dp.participant_code, dp.dietary_preference, dp.profile_json
          FROM registrations_visible r
          LEFT JOIN users u ON r.delegate_id = u.id
          LEFT JOIN delegate_profiles dp ON r.delegate_id = dp.delegate_id
-         WHERE r.id ILIKE $1 OR u.name ILIKE $1 OR dp.institution ILIKE $1
+         WHERE r.id ILIKE $1 OR u.name ILIKE $1 OR dp.institution ILIKE $1 OR dp.participant_code ILIKE $1
          ORDER BY r.created_at DESC
          LIMIT 25`,
         [queryStr]
       );
 
-      const participants = result.rows.map(row => ({
-        registrationId: row.registration_id,
-        name: row.participant_name || 'Registered Attendee',
-        institution: row.institution || 'NSIT Bihta',
-        category: row.category_name || 'Participant',
-        paymentStatus: row.payment_status || 'PENDING',
-        isCheckedIn: Number(row.is_checked_in) === 1,
-        receiptNumber: row.receipt_number || 'Pending',
-      }));
+      const participants = result.rows.map(row => {
+        let parsed: Record<string, any> = {};
+        if (row.profile_json) {
+          try {
+            parsed = JSON.parse(row.profile_json);
+          } catch {
+            parsed = {};
+          }
+        }
+        const mealPref = parsed.mealPreference || row.dietary_preference || 'Vegetarian';
+        const mealNeeded =
+          parsed.mealNeeded === false || String(mealPref).toLowerCase() === 'no_meal' ? false : true;
+        return {
+          registrationId: row.registration_id,
+          participantCode: row.participant_code || parsed.participantCode || '',
+          name: row.participant_name || 'Registered Attendee',
+          institution: row.institution || 'NSIT Bihta',
+          category: row.category_name || 'Participant',
+          paymentStatus: row.payment_status || 'PENDING',
+          isCheckedIn: Number(row.is_checked_in) === 1,
+          receiptNumber: row.receipt_number || 'Pending',
+          mealNeeded,
+          mealPreference: mealPref,
+          accommodationStatus: parsed.accommodationStatus || (parsed.accommodationNeeded ? 'PENDING' : undefined),
+          photoUrl: parsed.photoUrl || undefined,
+        };
+      });
 
       res.json({ success: true, participants });
     } catch (error: any) {

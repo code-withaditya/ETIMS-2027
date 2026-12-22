@@ -2,12 +2,16 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Mail, Phone, MapPin, Send, CheckCircle2, User, Building } from 'lucide-react';
+import { Mail, Phone, MapPin, Send, CheckCircle2, User, AlertCircle } from 'lucide-react';
 import { BROCHURE_DATA } from '@/data/brochureData';
+import { api } from '@/services/apiClient';
 
 export default function ContactPage() {
-  const { contact, conference } = BROCHURE_DATA;
+  const { contact } = BROCHURE_DATA;
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [inquiryRef, setInquiryRef] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -15,11 +19,27 @@ export default function ContactPage() {
     message: ''
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.fullName || !formData.email || !formData.message) return;
-    setFormSubmitted(true);
-    setFormData({ fullName: '', email: '', category: 'General Conference Inquiry', message: '' });
+    if (!formData.fullName.trim() || !formData.email.trim() || !formData.message.trim() || submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const res = await api.post<{ success: boolean; inquiryId?: string; inquiry?: { id: string }; mailSent?: boolean }>('/admin/email/inquiries', {
+        senderName: formData.fullName.trim(),
+        senderEmail: formData.email.trim(),
+        subject: formData.category,
+        message: formData.message.trim(),
+        source: 'contact_form',
+      });
+      setInquiryRef(res?.inquiryId || res?.inquiry?.id || null);
+      setFormSubmitted(true);
+      setFormData({ fullName: '', email: '', category: 'General Conference Inquiry', message: '' });
+    } catch (err: any) {
+      setSubmitError(err?.message || 'Unable to submit enquiry right now. Please try again or email etims2027@nsiterp.in.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -166,8 +186,13 @@ export default function ContactPage() {
                   <h3 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.4rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.5rem' }}>
                     Enquiry Submitted Successfully
                   </h3>
+                  {inquiryRef && (
+                    <div style={{ display: 'inline-block', fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 700, color: '#166534', backgroundColor: '#DCFCE7', padding: '0.25rem 0.75rem', borderRadius: '999px', marginBottom: '0.75rem' }}>
+                      Ref ID: {inquiryRef}
+                    </div>
+                  )}
                   <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.95rem', color: 'var(--muted)', maxWidth: '420px', margin: '0 auto 1.5rem auto' }}>
-                    Thank you for reaching out. The conference convenor team will review your enquiry and respond to your email.
+                    Thank you for reaching out. Your enquiry has been recorded in our Secretariat Inbox and forwarded to the conference organizing committee.
                   </p>
                   <button
                     type="button"
@@ -258,9 +283,17 @@ export default function ContactPage() {
                     />
                   </div>
 
+                  {submitError && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', padding: '0.7rem 0.9rem', borderRadius: '10px', fontSize: '0.82rem', fontWeight: 600 }}>
+                      <AlertCircle size={16} />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+
                   <div>
                     <button
                       type="submit"
+                      disabled={submitting}
                       style={{
                         background: 'linear-gradient(135deg, #F472B6, #BE185D)',
                         color: '#FFFFFF',
@@ -269,7 +302,8 @@ export default function ContactPage() {
                         fontWeight: 700,
                         fontSize: '0.9rem',
                         border: 'none',
-                        cursor: 'pointer',
+                        cursor: submitting ? 'not-allowed' : 'pointer',
+                        opacity: submitting ? 0.75 : 1,
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '0.5rem',
@@ -278,7 +312,7 @@ export default function ContactPage() {
                       }}
                     >
                       <Send size={16} />
-                      <span>SUBMIT INQUIRY</span>
+                      <span>{submitting ? 'SUBMITTING…' : 'SUBMIT INQUIRY'}</span>
                     </button>
                   </div>
                 </form>

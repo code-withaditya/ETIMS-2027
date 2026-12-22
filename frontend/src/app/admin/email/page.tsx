@@ -74,6 +74,15 @@ export default function SuperAdminEmailCenterPage() {
 
   const [activeTab, setActiveTab] = useState<'broadcast' | 'inbox' | 'history' | 'logs'>('broadcast');
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const tab = new URLSearchParams(window.location.search).get('tab');
+      if (tab === 'inbox' || tab === 'history' || tab === 'logs' || tab === 'broadcast') {
+        setActiveTab(tab);
+      }
+    }
+  }, []);
+
   // Broadcast state
   const [subject, setSubject] = useState('');
   const [messageBody, setMessageBody] = useState('');

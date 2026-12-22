@@ -165,6 +165,7 @@ export interface AdminSession {
   email: string;
   role: AdminRole;
   name: string;
+  allowedRoutes?: string[];
   loginTime: number;
   expiresAt: number; // 8 hours hard expiry
   isLocked: boolean; // Idle lock or manual Alt+L

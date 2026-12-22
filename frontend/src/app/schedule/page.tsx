@@ -2,8 +2,29 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Calendar, Clock, MapPin, Download, Filter, BookmarkPlus, Check, Sparkles } from 'lucide-react';
+import { Calendar, Clock, MapPin, Download, Filter, BookmarkPlus, Check, ArrowRight, ExternalLink } from 'lucide-react';
 import { generateSingleMilestoneIcs, downloadIcs } from '@/utils/ics';
+
+function getSessionLinks(session: SessionItem): Array<{ label: string; href: string }> {
+  const title = session.title.toLowerCase();
+  const track = session.track.toLowerCase();
+  const links: Array<{ label: string; href: string }> = [];
+
+  if (track.includes('t1') && track.includes('t4')) {
+    links.push({ label: 'Tracks T1–T4 Details', href: '/tracks' });
+  } else if (track.includes('t5') && track.includes('t8')) {
+    links.push({ label: 'Tracks T5–T8 Details', href: '/tracks' });
+  } else if (title.includes('registration')) {
+    links.push({ label: 'Registration & Fee Pass', href: '/participant/fees' });
+  } else if (title.includes('valedictory') || title.includes('certificate')) {
+    links.push({ label: 'Verify Certificate Portal', href: '/verify-certificate' });
+  } else if (session.type === 'Keynote') {
+    links.push({ label: 'Explore Conference Tracks', href: '/tracks' });
+  }
+
+  links.push({ label: 'Venue & Hall Info', href: '/venue' });
+  return links;
+}
 
 interface SessionItem {
   id: string;
@@ -174,15 +195,34 @@ export default function SchedulePage() {
     <div style={{ padding: '4rem 0 6rem 0', backgroundColor: 'var(--bg)' }}>
       <div className="container-custom" style={{ maxWidth: '960px' }}>
         
-        {/* Header */}
-        <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-          <div className="badge-pill">Interactive Timetable</div>
-          <h1 style={{ color: 'var(--navy-900)', marginBottom: '0.75rem' }}>
-            Conference Schedule & Sessions
+        {/* Hero Banner Card */}
+        <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '24px', padding: '2.5rem 2rem', marginBottom: '2.25rem', textAlign: 'center', boxShadow: '0 4px 25px rgba(0,0,0,0.03)' }}>
+          <div className="badge-pill" style={{ marginBottom: '0.65rem' }}>INTERACTIVE TIMETABLE • PHYSICAL MODE</div>
+          <h1 style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: 'clamp(2.2rem, 4vw, 3.2rem)', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.65rem', letterSpacing: '-0.02em' }}>
+            Conference Schedule &amp; Technical Sessions
           </h1>
-          <p style={{ color: 'var(--muted)', fontSize: '1.05rem', maxWidth: '700px', margin: '0 auto' }}>
-            Browse day-wise keynotes and technical sessions. Bookmark talks to build your personalized itinerary and export reminders.
+          <p style={{ fontFamily: '"Newsreader", Georgia, serif', color: 'var(--muted)', fontSize: '1.1rem', maxWidth: '720px', margin: '0 auto 1.35rem auto', fontStyle: 'italic' }}>
+            Browse Day 1 and Day 2 keynotes, technical track sessions, and networking breaks at NSIT Bihta. Jump directly to tracks, venue directions, or milestone deadlines.
           </p>
+
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <Link href="/important-dates" className="btn-secondary" style={{ padding: '0.5rem 1.1rem', fontSize: '0.8rem' }}>
+              <Calendar size={14} />
+              <span>Important Dates (Phases)</span>
+            </Link>
+            <Link href="/tracks" className="btn-secondary" style={{ padding: '0.5rem 1.1rem', fontSize: '0.8rem' }}>
+              <span>Research Tracks T1–T8</span>
+              <ArrowRight size={14} />
+            </Link>
+            <Link href="/venue" className="btn-secondary" style={{ padding: '0.5rem 1.1rem', fontSize: '0.8rem' }}>
+              <MapPin size={14} />
+              <span>Venue &amp; Halls</span>
+            </Link>
+            <Link href="/participant/submit-paper" className="btn-primary" style={{ padding: '0.5rem 1.2rem', fontSize: '0.8rem' }}>
+              <span>Submit Paper</span>
+              <ArrowRight size={14} />
+            </Link>
+          </div>
         </div>
 
         {/* Day Switcher & Filters */}
@@ -197,12 +237,12 @@ export default function SchedulePage() {
                 padding: '0.5rem 1.5rem',
                 borderRadius: 'var(--radius-pill)',
                 border: 'none',
-                backgroundColor: activeDay === 'day1' ? 'var(--blue-600)' : 'transparent',
-                color: activeDay === 'day1' ? '#FFFFFF' : 'var(--text)',
+                background: activeDay === 'day1' ? 'linear-gradient(135deg, #F472B6, #BE185D)' : 'transparent',
+                color: activeDay === 'day1' ? '#FFFFFF' : 'var(--burgundy)',
                 fontWeight: 700,
                 fontSize: '0.875rem',
                 cursor: 'pointer',
-                boxShadow: activeDay === 'day1' ? '0 2px 8px rgba(29, 78, 216, 0.25)' : 'none',
+                boxShadow: activeDay === 'day1' ? '0 4px 12px rgba(190, 24, 93, 0.25)' : 'none',
                 transition: 'all 0.15s ease'
               }}
             >
@@ -215,12 +255,12 @@ export default function SchedulePage() {
                 padding: '0.5rem 1.5rem',
                 borderRadius: 'var(--radius-pill)',
                 border: 'none',
-                backgroundColor: activeDay === 'day2' ? 'var(--blue-600)' : 'transparent',
-                color: activeDay === 'day2' ? '#FFFFFF' : 'var(--text)',
+                background: activeDay === 'day2' ? 'linear-gradient(135deg, #F472B6, #BE185D)' : 'transparent',
+                color: activeDay === 'day2' ? '#FFFFFF' : 'var(--burgundy)',
                 fontWeight: 700,
                 fontSize: '0.875rem',
                 cursor: 'pointer',
-                boxShadow: activeDay === 'day2' ? '0 2px 8px rgba(29, 78, 216, 0.25)' : 'none',
+                boxShadow: activeDay === 'day2' ? '0 4px 12px rgba(190, 24, 93, 0.25)' : 'none',
                 transition: 'all 0.15s ease'
               }}
             >
@@ -236,13 +276,13 @@ export default function SchedulePage() {
                 type="button"
                 onClick={() => setSelectedType(type)}
                 style={{
-                  padding: '0.4rem 0.85rem',
+                  padding: '0.45rem 0.9rem',
                   borderRadius: 'var(--radius-pill)',
-                  border: `1px solid ${selectedType === type ? 'var(--blue-600)' : 'var(--border)'}`,
-                  backgroundColor: selectedType === type ? 'var(--blue-50)' : 'var(--surface)',
-                  color: selectedType === type ? 'var(--blue-700)' : 'var(--text)',
+                  border: `1px solid ${selectedType === type ? 'var(--brand-rose)' : 'var(--border)'}`,
+                  backgroundColor: selectedType === type ? 'var(--bg-blush)' : 'var(--surface)',
+                  color: selectedType === type ? 'var(--brand-rose)' : 'var(--text)',
                   fontSize: '0.8125rem',
-                  fontWeight: 600,
+                  fontWeight: 700,
                   cursor: 'pointer'
                 }}
               >
@@ -264,13 +304,13 @@ export default function SchedulePage() {
               return (
                 <div
                   key={session.id}
-                  className="card-academic"
+                  className="card-academic live-card"
                   style={{
                     padding: '1.75rem',
                     borderLeft: `4px solid ${
-                      session.type === 'Keynote' ? 'var(--amber-500)' :
-                      session.type === 'Technical' ? 'var(--blue-600)' :
-                      session.type === 'Networking' ? 'var(--green-600)' : 'var(--purple-500)'
+                      session.type === 'Keynote' ? 'var(--gold-bright)' :
+                      session.type === 'Technical' ? 'var(--brand-rose)' :
+                      session.type === 'Networking' ? 'var(--green-600)' : 'var(--burgundy)'
                     }`
                   }}
                 >
@@ -354,7 +394,7 @@ export default function SchedulePage() {
                     </div>
                   </div>
 
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '0.35rem' }}>
+                  <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.35rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.35rem' }}>
                     {session.title}
                   </h3>
 
@@ -364,13 +404,40 @@ export default function SchedulePage() {
                     </div>
                   )}
 
-                  <p style={{ fontSize: '0.875rem', color: 'var(--muted)', marginBottom: '0.75rem', lineHeight: 1.5 }}>
+                  <p style={{ fontSize: '0.9rem', color: 'var(--muted)', marginBottom: '0.85rem', lineHeight: 1.55 }}>
                     {session.description}
                   </p>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.7875rem', color: 'var(--muted)' }}>
-                    <MapPin size={13} style={{ color: 'var(--amber-500)' }} />
-                    <span>{session.location}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--muted)', fontWeight: 600 }}>
+                      <MapPin size={14} style={{ color: 'var(--brand-rose)' }} />
+                      <span>{session.location}</span>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                      {getSessionLinks(session).map((lnk) => (
+                        <Link
+                          key={lnk.href + lnk.label}
+                          href={lnk.href}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.28rem',
+                            fontSize: '0.74rem',
+                            fontWeight: 700,
+                            color: 'var(--burgundy)',
+                            backgroundColor: 'var(--bg-blush)',
+                            border: '1px solid var(--border)',
+                            padding: '0.25rem 0.7rem',
+                            borderRadius: '999px',
+                            textDecoration: 'none',
+                          }}
+                        >
+                          <span>{lnk.label}</span>
+                          <ExternalLink size={11} />
+                        </Link>
+                      ))}
+                    </div>
                   </div>
                 </div>
               );

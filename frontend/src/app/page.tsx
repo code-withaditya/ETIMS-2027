@@ -735,20 +735,22 @@ export default function HomePage() {
       {/* ==========================================================================
           INTERACTIVE MILESTONE COUNTDOWN SWITCHER (#countdown)
           ========================================================================== */}
-      <section id="countdown" style={{ padding: '3.5rem 1rem', background: 'var(--bg-blush)', borderBottom: '1px solid var(--border)' }}>
+      <section id="countdown" style={{ padding: '3.75rem 1rem', background: 'var(--bg-blush)', borderBottom: '1px solid var(--border)' }}>
         <ScrollReveal>
-          <div style={{ maxWidth: '1120px', margin: '0 auto' }}>
+          <div style={{ maxWidth: '1140px', margin: '0 auto' }}>
             <BrochureSectionHeader
-              eyebrow="INTERACTIVE SCHEDULE"
-              title="Conference Dates & Milestone Tracker"
-              subtitle="Click any conference milestone on the left to inspect its live countdown timer."
+              eyebrow="UNIFIED CONFERENCE SCHEDULE & ROADMAP"
+              title="Important Dates, Roadmap & Live Countdown"
+              subtitle="Click any milestone on the left to inspect its submission details, provisional schedule, and live countdown timer."
             />
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '1.5rem', alignItems: 'stretch' }}>
-              {/* Left: 7 Interactive Milestones */}
-              <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '18px', padding: '1rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.45rem', boxShadow: 'var(--shadow-sm)' }}>
-                {countdownMilestones.map((m) => {
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', alignItems: 'stretch', marginBottom: '1.25rem' }}>
+              {/* Left: Unified Numbered Interactive Milestones + Roadmap */}
+              <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '20px', padding: '1.15rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.5rem', boxShadow: 'var(--shadow-sm)' }}>
+                {countdownMilestones.map((m, idx) => {
                   const isActive = activeCountdownTarget.label === m.label;
+                  const roadmapMatch = milestonesList[idx];
+                  const isConferenceNode = idx === countdownMilestones.length - 1;
                   return (
                     <button
                       type="button"
@@ -760,33 +762,70 @@ export default function HomePage() {
                         alignItems: 'center',
                         width: '100%',
                         textAlign: 'left',
-                        background: isActive ? 'var(--brand-rose-soft)' : 'var(--bg-blush)',
+                        background: isActive
+                          ? (isConferenceNode ? 'linear-gradient(90deg, var(--teal-soft) 0%, var(--bg-cream) 100%)' : 'var(--brand-rose-soft)')
+                          : 'var(--bg-blush)',
                         color: isActive ? 'var(--burgundy)' : 'var(--text)',
-                        border: isActive ? '1.5px solid var(--brand-rose)' : '1px solid var(--border)',
-                        borderRadius: '10px',
-                        padding: '0.62rem 0.9rem',
+                        border: isActive
+                          ? `1.5px solid ${isConferenceNode ? 'var(--gold-bright)' : 'var(--brand-rose)'}`
+                          : '1px solid var(--border)',
+                        borderRadius: '12px',
+                        padding: '0.68rem 0.9rem',
                         cursor: 'pointer',
                         transition: 'all 0.15s ease',
                         boxShadow: isActive ? '0 4px 12px rgba(190, 24, 93, 0.14)' : 'none',
+                        gap: '0.75rem',
                       }}
                     >
-                      <span style={{ fontFamily: 'var(--font-sans)', fontSize: '0.88rem', fontWeight: isActive ? 800 : 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: '1rem' }}>
-                        {m.label}
-                      </span>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', fontWeight: 700, color: isActive ? 'var(--brand-rose)' : 'var(--accent-gold)', flexShrink: 0 }}>
-                        {m.date.split('T')[0].split('-').reverse().join(' ')}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
+                        <span
+                          style={{
+                            width: '22px',
+                            height: '22px',
+                            borderRadius: '50%',
+                            background: isConferenceNode ? 'linear-gradient(135deg, #FBBF24, #B45309)' : isActive ? 'var(--brand-rose)' : 'var(--burgundy)',
+                            color: '#FFFFFF',
+                            fontSize: '0.68rem',
+                            fontWeight: 800,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                            fontFamily: 'var(--font-sans)',
+                          }}
+                        >
+                          {idx + 1}
+                        </span>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontFamily: 'var(--font-sans)', fontSize: '0.88rem', fontWeight: isActive ? 800 : 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {m.label}
+                          </div>
+                          {roadmapMatch?.desc && (
+                            <div style={{ fontSize: '0.72rem', color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {roadmapMatch.desc}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0 }}>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', fontWeight: 800, color: isActive ? 'var(--brand-rose)' : 'var(--accent-gold)' }}>
+                          {roadmapMatch?.date || m.date.split('T')[0].split('-').reverse().join(' ')}
+                        </span>
+                        <span style={{ fontSize: '0.6rem', fontWeight: 700, color: 'var(--info-blue)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                          {roadmapMatch?.badge || 'PROVISIONAL'}
+                        </span>
+                      </div>
                     </button>
                   );
                 })}
               </div>
 
-              {/* Right: Bright Live Countdown Card */}
+              {/* Right: Bright Live Countdown Card + Quick Roadmap Summary */}
               <LiveCard
                 style={{
                   background: 'var(--surface)',
                   borderTop: '4px solid var(--gold-bright)',
-                  borderRadius: '18px',
+                  borderRadius: '20px',
                   padding: '1.85rem',
                   display: 'flex',
                   flexDirection: 'column',
@@ -794,13 +833,18 @@ export default function HomePage() {
                 }}
               >
                 <div>
-                  <div style={{ display: 'inline-block', background: 'var(--info-blue-soft)', border: '1px solid var(--blue-200)', borderRadius: '999px', padding: '0.18rem 0.8rem', fontSize: '0.68rem', fontWeight: 800, color: 'var(--info-blue)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', marginBottom: '0.6rem' }}>
-                    Active Milestone Target
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.65rem' }}>
+                    <span style={{ display: 'inline-block', background: 'var(--info-blue-soft)', border: '1px solid var(--blue-200)', borderRadius: '999px', padding: '0.18rem 0.8rem', fontSize: '0.68rem', fontWeight: 800, color: 'var(--info-blue)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase' }}>
+                      Active Milestone Target
+                    </span>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--burgundy)', background: 'var(--bg-blush)', padding: '0.18rem 0.7rem', borderRadius: '999px', border: '1px solid var(--border)' }}>
+                      NSIT Bihta • Physical Mode
+                    </span>
                   </div>
-                  <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.35rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.25rem' }}>
+                  <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.45rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.25rem' }}>
                     {activeCountdownTarget.label}
                   </h4>
-                  <p style={{ fontFamily: 'var(--font-body)', fontSize: '0.95rem', color: 'var(--accent-gold)', fontStyle: 'italic', marginBottom: '1.35rem', fontWeight: 600 }}>
+                  <p style={{ fontFamily: 'var(--font-body)', fontSize: '0.96rem', color: 'var(--accent-gold)', fontStyle: 'italic', marginBottom: '1.25rem', fontWeight: 600 }}>
                     {activeCountdownTarget.subtitle}
                   </p>
                 </div>
@@ -812,8 +856,8 @@ export default function HomePage() {
                     { label: 'Mins', val: timeLeft.minutes, accent: 'var(--brand-rose)' },
                     { label: 'Secs', val: timeLeft.seconds, accent: 'var(--info-blue)' },
                   ].map((item) => (
-                    <div key={item.label} style={{ background: 'var(--bg-blush)', border: '1px solid var(--border-strong)', borderRadius: '12px', padding: '0.75rem 0.25rem', textAlign: 'center' }}>
-                      <div style={{ fontSize: '1.45rem', fontWeight: 800, color: item.accent, fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>
+                    <div key={item.label} style={{ background: 'var(--bg-blush)', border: '1px solid var(--border-strong)', borderRadius: '12px', padding: '0.8rem 0.25rem', textAlign: 'center' }}>
+                      <div style={{ fontSize: '1.5rem', fontWeight: 800, color: item.accent, fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>
                         {item.val}
                       </div>
                       <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--muted)', fontFamily: 'var(--font-sans)', marginTop: '0.25rem', fontWeight: 700 }}>
@@ -824,12 +868,20 @@ export default function HomePage() {
                 </div>
 
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: '0.65rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
-                    <Link href="/participant/signup" className="btn-primary" style={{ padding: '0.52rem 1.2rem', fontSize: '0.82rem' }}>
-                      Register for Conference
+                  <div style={{ background: 'var(--bg-ivory)', border: '1px solid var(--border)', borderRadius: '12px', padding: '0.75rem 1rem', marginBottom: '1rem', fontSize: '0.82rem', color: 'var(--muted)', fontFamily: 'var(--font-sans)', display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                    <Calendar size={16} style={{ color: 'var(--accent-gold)', flexShrink: 0 }} />
+                    <span>Early registration closes <strong style={{ color: 'var(--burgundy)' }}>20 June 2027</strong> · Final registration closes <strong style={{ color: 'var(--burgundy)' }}>10 July 2027</strong>.</span>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'center', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+                    <Link href="/participant/signup" className="btn-gold" style={{ padding: '0.55rem 1.25rem', fontSize: '0.82rem' }}>
+                      Register Early
                     </Link>
-                    <Link href="/important-dates" className="btn-secondary" style={{ padding: '0.52rem 1.2rem', fontSize: '0.82rem' }}>
+                    <Link href="/important-dates" className="btn-secondary" style={{ padding: '0.55rem 1.15rem', fontSize: '0.82rem' }}>
                       All Important Dates
+                    </Link>
+                    <Link href="/schedule" className="btn-secondary" style={{ padding: '0.55rem 1.15rem', fontSize: '0.82rem' }}>
+                      Day Timetable
                     </Link>
                   </div>
                   <div style={{ fontSize: '0.76rem', color: 'var(--muted)', fontFamily: 'var(--font-body)', borderTop: '1px solid var(--border)', paddingTop: '0.55rem', textAlign: 'center', fontStyle: 'italic' }}>
@@ -1047,201 +1099,7 @@ export default function HomePage() {
       </section>
 
       {/* ==========================================================================
-          SECTION 03 · MILESTONE TIMELINE (GOLD & INDIGO ACCENTS)
-          ========================================================================== */}
-      <section className="section-gold-band" style={{ padding: '4.5rem 1rem', borderBottom: '1px solid var(--border)' }}>
-        <ScrollReveal>
-          <div style={{ maxWidth: '1040px', margin: '0 auto' }}>
-            <BrochureSectionHeader
-              number="03"
-              eyebrow="MILESTONE TIMELINE"
-              title="Important Dates & Submission Roadmap"
-              subtitle="Provisional schedule; subject to institutional and publisher approval."
-            />
-
-            <LiveCard tilt={false} style={{ padding: '2.25rem', borderRadius: '22px' }}>
-              <div style={{ position: 'relative', paddingLeft: '2.25rem', marginBottom: '1.75rem' }}>
-                <div
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    left: '11px',
-                    top: '14px',
-                    bottom: '14px',
-                    width: '3px',
-                    borderRadius: '999px',
-                    background: 'linear-gradient(180deg, #0D9488 0%, #1E3A8A 40%, #FBBF24 75%, #BE185D 100%)',
-                  }}
-                />
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  {milestonesList.map((m, idx) => {
-                    const dotColor =
-                      m.tone === 'teal' ? 'var(--brand-teal)'
-                      : m.tone === 'indigo' ? 'var(--brand-indigo)'
-                      : m.tone === 'gold' ? 'var(--accent-gold)'
-                      : 'var(--brand-rose)';
-                    const softBg =
-                      m.tone === 'teal' ? 'var(--teal-soft)'
-                      : m.tone === 'indigo' ? 'var(--indigo-soft)'
-                      : m.tone === 'gold' ? 'var(--amber-50)'
-                      : 'var(--brand-rose-soft)';
-
-                    return (
-                      <div key={m.label} style={{ position: 'relative' }}>
-                        <div
-                          aria-hidden="true"
-                          style={{
-                            position: 'absolute',
-                            left: '-2.25rem',
-                            top: '50%',
-                            transform: 'translateY(-50%)',
-                            width: '24px',
-                            height: '24px',
-                            borderRadius: '50%',
-                            background: dotColor,
-                            color: '#FFFFFF',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontFamily: 'var(--font-sans)',
-                            fontSize: '0.68rem',
-                            fontWeight: 800,
-                            boxShadow: '0 0 0 4px var(--surface)',
-                          }}
-                        >
-                          {idx + 1}
-                        </div>
-
-                        <div
-                          style={{
-                            background: 'var(--bg-ivory)',
-                            border: '1px solid var(--border)',
-                            borderLeft: `4px solid ${dotColor}`,
-                            borderRadius: '14px',
-                            padding: '0.95rem 1.25rem',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                            gap: '0.75rem',
-                          }}
-                        >
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.15rem' }}>
-                              <span style={{ fontFamily: 'var(--font-sans)', fontSize: '0.95rem', fontWeight: 800, color: 'var(--burgundy)' }}>
-                                {m.label}
-                              </span>
-                              <span
-                                style={{
-                                  background: softBg,
-                                  color: dotColor,
-                                  padding: '0.12rem 0.55rem',
-                                  borderRadius: '999px',
-                                  fontFamily: 'var(--font-sans)',
-                                  fontSize: '0.65rem',
-                                  fontWeight: 800,
-                                  letterSpacing: '0.05em',
-                                }}
-                              >
-                                {m.badge}
-                              </span>
-                            </div>
-                            <div style={{ fontSize: '0.8rem', color: 'var(--muted)', fontFamily: 'var(--font-sans)' }}>
-                              {m.desc}
-                            </div>
-                          </div>
-
-                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem', fontWeight: 800, color: dotColor, flexShrink: 0 }}>
-                            {m.date}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {/* Featured Conference Dates Finale Node */}
-                  <div style={{ position: 'relative' }}>
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        position: 'absolute',
-                        left: '-2.25rem',
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        width: '24px',
-                        height: '24px',
-                        borderRadius: '50%',
-                        background: 'linear-gradient(135deg, #FBBF24, #B45309)',
-                        color: '#FFFFFF',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        boxShadow: '0 0 0 4px var(--surface), 0 0 14px rgba(251, 191, 36, 0.55)',
-                      }}
-                    >
-                      <Calendar size={12} />
-                    </div>
-                    <div
-                      style={{
-                        background: 'linear-gradient(90deg, var(--teal-soft) 0%, var(--bg-cream) 100%)',
-                        border: '1.5px solid var(--gold-bright)',
-                        borderRadius: '14px',
-                        padding: '1.15rem 1.35rem',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: '0.75rem',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 0 }}>
-                        
-                        <div>
-                          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '1.12rem', fontWeight: 700, color: 'var(--burgundy)' }}>
-                            Conference Dates (Physical Mode · Tentative)
-                          </div>
-                          <div style={{ fontSize: '0.8rem', color: 'var(--brand-teal)', fontFamily: 'var(--font-sans)', fontWeight: 700 }}>
-                            Keynote and invited lectures, parallel technical sessions, oral and poster presentations at NSIT Bihta
-                          </div>
-                        </div>
-                      </div>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.96rem', fontWeight: 800, color: 'var(--accent-gold)' }}>
-                        23–24 Jul 2027
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  background: 'var(--surface-alt)',
-                  border: '1px solid var(--border)',
-                  borderRadius: '12px',
-                  padding: '0.9rem 1.2rem',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: '1rem',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.9rem', color: 'var(--muted)', fontFamily: 'var(--font-sans)' }}>
-                  <Calendar size={18} style={{ color: 'var(--accent-gold)', flexShrink: 0 }} />
-                  <span>Early registration closes <strong>20 June 2027</strong>. Final registration closes <strong>10 July 2027</strong>.</span>
-                </div>
-                <Link href="/participant/signup" className="btn-gold" style={{ padding: '0.6rem 1.4rem', fontSize: '0.84rem' }}>
-                  Register Early
-                </Link>
-              </div>
-            </LiveCard>
-          </div>
-        </ScrollReveal>
-      </section>
-
-      {/* ==========================================================================
-          SECTION 04 · HOW TO SUBMIT, REVIEW & WHO SHOULD ATTEND
+          SECTION 03 · HOW TO SUBMIT, REVIEW & WHO SHOULD ATTEND
           ========================================================================== */}
       <section style={{ padding: '4.5rem 1rem', background: 'var(--bg-blush)', borderBottom: '1px solid var(--border)' }}>
         <ScrollReveal>
@@ -1251,7 +1109,7 @@ export default function HomePage() {
               <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '1.25rem' }}>
                 <div>
                   <BrochureSectionHeader
-                    number="04"
+                    number="03"
                     eyebrow="HOW TO SUBMIT"
                     title="Call for Papers & Submission Protocol"
                     align="left"
@@ -1368,7 +1226,7 @@ export default function HomePage() {
         <ScrollReveal>
           <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
             <BrochureSectionHeader
-              number="05"
+              number="04"
               eyebrow="LEADERSHIP & GOVERNANCE"
               title="Organising Structure & Advisory Board"
               subtitle="Guiding leadership and distinguished advisory members steering ETIMS 2027 at NSIT Bihta."
@@ -1441,7 +1299,7 @@ export default function HomePage() {
         <ScrollReveal>
           <div style={{ maxWidth: '1120px', margin: '0 auto' }}>
             <BrochureSectionHeader
-              number="06"
+              number="05"
               eyebrow="REGISTRATION FEES"
               title="Participation Investment (INR)"
               subtitle="Early registration: 20 June 2027 · Final registration: 10 July 2027."
@@ -1519,7 +1377,7 @@ export default function HomePage() {
         <ScrollReveal>
           <div style={{ maxWidth: '1200px', margin: '0 auto', textAlign: 'center' }}>
             <BrochureSectionHeader
-              number="07"
+              number="06"
               eyebrow="COLLABORATION & SPONSORSHIP"
               title="Sponsors & Partners"
               subtitle="Proudly supported by academic institutions, affiliating bodies, and technology pioneers."
@@ -1620,7 +1478,7 @@ export default function HomePage() {
         <ScrollReveal>
           <div style={{ maxWidth: '1140px', margin: '0 auto' }}>
             <BrochureSectionHeader
-              number="08A"
+              number="07A"
               eyebrow="WHY NSIT BIHTA"
               title="Why Present at Netaji Subhas Institute of Technology?"
               subtitle="Established in 2007 and approved by AICTE, BEU, SBTE & AKU — a vibrant 9.2-acre multidisciplinary engineering campus near Patna."
@@ -1656,7 +1514,7 @@ export default function HomePage() {
         <ScrollReveal>
           <div style={{ maxWidth: '1120px', margin: '0 auto' }}>
             <BrochureSectionHeader
-              number="08"
+              number="07"
               eyebrow="VENUE & ACCESS"
               title="Netaji Subhas Institute of Technology, Bihta"
               subtitle="ETIMS 2027 will be held in physical mode at NSIT, Amhara, Bihta, approximately 30 km west of Patna."
@@ -1760,7 +1618,7 @@ export default function HomePage() {
         <ScrollReveal>
           <div style={{ maxWidth: '1120px', margin: '0 auto' }}>
             <BrochureSectionHeader
-              number="09"
+              number="08"
               eyebrow="CONTACT AND ENQUIRIES"
               title="Conference Secretariat"
               subtitle="For queries regarding paper submissions, registrations, sponsorships, or accommodation, reach out to the convenor."

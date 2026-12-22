@@ -12,6 +12,30 @@
 
 ## Session Log
 
+### 2026-12-22 — Virtual ID Photo Toggle, Volunteer Admin Tools, Public Page Polish, Official Inquiries & PostgreSQL Staff RBAC
+- **Problem Identified:**
+  1. Participant Virtual ID cards on `/participant` needed direct photo upload/toggle alongside the stylized avatar options.
+  2. Volunteer portal (`/volunteers`) lacked Volunteer ID PDF download, Food Pass/Hostel badges on Helpdesk lookup, and 1-click Participant Badge PDF printing for verified participants.
+  3. Homepage had duplicate date blocks (`#countdown` + lower `SECTION 03 · MILESTONE TIMELINE`); `/important-dates` and `/schedule` needed clickable route hyperlinks; `/submission` had two duplicate sign-in/submit buttons; `/venue` right card had empty space above Google Maps; `/contact` form submitted only in local React state without saving to DB or emailing Admin.
+  4. Admin Dashboard Overview (`/admin`), `/admin/submissions`, and `/admin/registrations` needed a live `Refresh Database` button and cleaner executive KPI strips.
+  5. Staff Admin accounts, assigned module permissions, and Super Admin credential edits in `/admin/staff` were stored in browser `localStorage`, conflicting with PostgreSQL RBAC and dev-seeding a duplicate `SUPER_ADMIN` (`admin@nsiterp.in` alongside `ADMIN_EMAIL`), and new Staff Admins did not receive their login credentials via email.
+- **Fix Implemented:**
+  1. Added in-card `Upload Photo` / `Change Photo` + `Use Uploaded Photo` / stylized avatar toggle on `frontend/src/app/participant/page.tsx` using `compressPortraitPhoto` and `DelegateService.saveProfileRemote`.
+  2. Extended `VolunteersController.helpdeskSearch` (`backend/src/controllers/volunteers.controller.ts`) with safe non-PII `participantCode`, `mealNeeded`, `mealPreference`, `accommodationStatus`, and `photoUrl`; added `Download Volunteer ID (PDF)`, Food Pass/Hostel badges, and `Print ID Card` (`downloadIdCardsPdf`) in `frontend/src/app/volunteers/page.tsx`.
+  3. Unified `#countdown` + numbered roadmap inside `frontend/src/app/page.tsx` (removing the duplicate lower Section 03 and renumbering subsequent sections); enriched `/schedule` and `/important-dates` with cross-page hyperlinks; removed duplicate `Delegate Sign In` button in `frontend/src/app/submission/page.tsx`; added Transit Distances & Secretariat Helpdesk hours to `frontend/src/app/venue/page.tsx`; wired `frontend/src/app/contact/page.tsx` to `POST /api/admin/email/inquiries` + updated `EmailController.createInquiry` to save to `delegate_inquiries` and dispatch admin alert + sender ack emails; added `Official Inquiries` (`/admin/email?tab=inbox`) link in `AdminSidebar.tsx`.
+  4. Added `Refresh Database` (`RefreshCw`) buttons and KPI summary strips to `frontend/src/app/admin/page.tsx`, `frontend/src/app/admin/submissions/page.tsx`, and `frontend/src/app/admin/registrations/page.tsx`.
+  5. Added `allowed_routes_json` column (`schema_version: 5`) in `backend/src/db/databasePg.ts`, consolidated primary `SUPER_ADMIN` seeding in `backend/src/db/seedPg.ts`, added `'staff_admin_created'` email template in `backend/src/services/mail.service.ts` (keeping raw passwords out of `email_logs`), implemented `listStaff`, `createStaff`, `updateStaff`, `deleteStaff`, and `updateSuperCredentials` in `backend/src/controllers/auth.controller.ts` & `backend/src/routes/auth.routes.ts` (`SUPER_ADMIN`-only), and updated `AdminAuthProvider.tsx` & `frontend/src/app/admin/staff/page.tsx` to read/write staff admins directly in PostgreSQL.
+- **Files Modified / Created:**
+  - `backend/src/db/databasePg.ts`, `backend/src/db/seedPg.ts`, `backend/src/services/mail.service.ts`
+  - `backend/src/controllers/auth.controller.ts`, `backend/src/routes/auth.routes.ts`, `backend/src/controllers/volunteers.controller.ts`, `backend/src/controllers/email.controller.ts`
+  - `frontend/src/types/index.ts`, `frontend/src/context/AdminAuthProvider.tsx`, `frontend/src/components/admin/AdminSidebar.tsx`
+  - `frontend/src/app/participant/page.tsx`, `frontend/src/app/volunteers/page.tsx`, `frontend/src/app/page.tsx`, `frontend/src/app/schedule/page.tsx`, `frontend/src/app/important-dates/page.tsx`, `frontend/src/app/submission/page.tsx`, `frontend/src/app/venue/page.tsx`, `frontend/src/app/contact/page.tsx`
+  - `frontend/src/app/admin/page.tsx`, `frontend/src/app/admin/submissions/page.tsx`, `frontend/src/app/admin/registrations/page.tsx`, `frontend/src/app/admin/email/page.tsx`, `frontend/src/app/admin/staff/page.tsx`, `PROGRESS.md`, `PROCESS.md`
+- **Verification & Test Steps:**
+  1. `cd backend; npm run build` (`npx tsc`) exited with code `0`.
+  2. `cd frontend; npm run build` (`next build`, `85/85` static pages) exited with code `0`.
+  3. Isolated `test_etims` schema E2E verification (`scratch/verify_updates.js`) passed (`exit code 0`): Volunteer `helpdeskSearch` returned safe Food Pass/Hostel status without PII; Official Inquiry saved to `delegate_inquiries` and sent SMTP alert + ack; PostgreSQL Staff Admin creation emailed credentials via `staff_admin_created` (without storing password in `email_logs`), `staffLogin` returned DB `allowedRoutes`, and `updateSuperCredentials` preserved a single canonical `SUPER_ADMIN` row, then dropped `test_etims`.
+
 ### 2026-12-22 — Unified Admin Participant Tracker, Automated Lifecycle Emails, Photo on Pass & Track Paper Status Redesign
 - **Problem Identified:**
   1. `/admin/delegates` only showed basic payment status and lacked paper counts, paper review statuses, direct links to verify submitted papers/payments or view ID cards, while sidebar/tabs still labeled the payment page "Registrations & PhonePe".

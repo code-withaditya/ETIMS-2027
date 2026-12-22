@@ -227,23 +227,18 @@ export default function SubmissionPage() {
               </div>
             </div>
 
-            {/* Delegate Authentication / Ready to Submit Card */}
+            {/* Participant Authentication / Ready to Submit Card */}
             <div className="cream-note-box live-card" style={{ borderRadius: '20px', padding: '2.25rem', textAlign: 'center', borderTop: '3px solid var(--brand-rose)' }}>
               <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--burgundy)' }}>
                 Ready to Submit Your Manuscript?
               </h3>
               <p style={{ fontFamily: 'var(--font-body)', fontSize: '0.95rem', color: 'var(--muted)', fontStyle: 'italic', marginBottom: '1.5rem' }}>
-                Sign in or create a delegate account to submit manuscripts and track review status.
+                Sign in or create a participant account to submit manuscripts and track peer-review status in real time.
               </p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
                 <Link href="/participant/submit-paper" className="btn-primary" style={{ width: '100%' }}>
                   <span>Submit Paper Online</span>
-                  <ArrowRight size={16} />
-                </Link>
-
-                <Link href="/participant/login" className="btn-secondary" style={{ width: '100%' }}>
-                  <span>Delegate Sign In</span>
                   <ArrowRight size={16} />
                 </Link>
               </div>

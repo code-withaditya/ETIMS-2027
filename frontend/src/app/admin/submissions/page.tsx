@@ -8,7 +8,7 @@ import { PaperSubmission, PaperStatus } from '@/types';
 import { useAdminAuth } from '@/context/AdminAuthProvider';
 import { api } from '@/services/apiClient';
 import { CmsService } from '@/services/cms.service';
-import { Search, Filter, AlertTriangle, CheckCircle2, XCircle, Clock, Eye, Edit3, Download } from 'lucide-react';
+import { Search, Filter, AlertTriangle, CheckCircle2, XCircle, Clock, Eye, Edit3, Download, RefreshCw } from 'lucide-react';
 
 export default function AdminSubmissionsPage() {
   const { session } = useAdminAuth();
@@ -74,8 +74,10 @@ export default function AdminSubmissionsPage() {
     };
   }, [openPaperId]);
   const [savingStatus, setSavingStatus] = useState(false);
+  const [refreshingList, setRefreshingList] = useState(false);
 
   const refreshPapers = async () => {
+    setRefreshingList(true);
     const localPapers = PaperService.getAll();
     try {
       const res = await api.get<{ success: boolean; papers: any[] }>('/papers');
@@ -118,6 +120,8 @@ export default function AdminSubmissionsPage() {
       setPapers(merged);
     } catch {
       setPapers(localPapers);
+    } finally {
+      setRefreshingList(false);
     }
   };
 
@@ -294,39 +298,85 @@ export default function AdminSubmissionsPage() {
     return !reg || reg.paymentStatus !== 'paid';
   };
 
+  const totalCount = papers.length;
+  const screeningCount = papers.filter((p) => p.status === 'submitted' || p.status === 'under_screening' || p.status === 'peer_review').length;
+  const acceptedCount = papers.filter((p) => p.status === 'accepted').length;
+  const rejectedCount = papers.filter((p) => p.status === 'rejected').length;
+
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.75rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
         <div>
-          <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
-            Manuscripts Screening & Review Table
+          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.75rem', fontWeight: 700, color: 'var(--burgundy)', margin: 0 }}>
+            Manuscripts Screening &amp; Review Desk
           </h2>
-          <span style={{ fontSize: '0.8125rem', color: 'var(--muted)' }}>
-            Total Submissions: {filtered.length} matching filters
+          <span style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+            Showing {filtered.length} of {totalCount} manuscripts from live PostgreSQL
           </span>
         </div>
 
-        {/* AI Paper Review On/Off Toggle */}
-        <div style={{ backgroundColor: 'var(--surface-alt)', padding: '0.5rem 1rem', borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <span style={{ fontSize: '0.8125rem', fontWeight: 750, color: 'var(--navy-900)' }}>
-            🤖 AI Paper Review:
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
           <button
             type="button"
-            onClick={handleToggleAiReview}
-            style={{
-              padding: '0.25rem 0.75rem',
-              borderRadius: 'var(--radius-pill)',
-              fontWeight: 800,
-              fontSize: '0.75rem',
-              border: aiReviewEnabled ? '2px solid var(--green-600)' : '2px solid var(--border-strong)',
-              backgroundColor: aiReviewEnabled ? 'var(--green-600)' : 'var(--surface)',
-              color: aiReviewEnabled ? '#FFFFFF' : 'var(--muted)',
-              cursor: 'pointer'
-            }}
+            onClick={refreshPapers}
+            disabled={refreshingList}
+            className="btn-secondary"
+            style={{ fontSize: '0.8rem', padding: '0.45rem 0.95rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
           >
-            {aiReviewEnabled ? 'ON' : 'OFF'}
+            <RefreshCw size={14} className={refreshingList ? 'spin-icon' : ''} />
+            <span>{refreshingList ? 'Refreshing…' : 'Refresh DB'}</span>
           </button>
+
+          {/* AI Paper Review On/Off Toggle */}
+          <div style={{ backgroundColor: 'var(--bg-blush)', padding: '0.45rem 0.9rem', borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 750, color: 'var(--burgundy)' }}>
+              🤖 AI Paper Review:
+            </span>
+            <button
+              type="button"
+              onClick={handleToggleAiReview}
+              style={{
+                padding: '0.2rem 0.7rem',
+                borderRadius: 'var(--radius-pill)',
+                fontWeight: 800,
+                fontSize: '0.72rem',
+                border: aiReviewEnabled ? '2px solid var(--green-600)' : '2px solid var(--border-strong)',
+                backgroundColor: aiReviewEnabled ? 'var(--green-600)' : 'var(--surface)',
+                color: aiReviewEnabled ? '#FFFFFF' : 'var(--muted)',
+                cursor: 'pointer'
+              }}
+            >
+              {aiReviewEnabled ? 'ON' : 'OFF'}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Review KPI Summary Strip */}
+      <div className="row g-3 mb-4">
+        <div className="col-lg-3 col-sm-6">
+          <div className="card-academic" style={{ padding: '1rem 1.2rem', borderTop: '3px solid var(--burgundy)' }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase' }}>Total Manuscripts</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.6rem', fontWeight: 800, color: 'var(--burgundy)' }}>{totalCount}</div>
+          </div>
+        </div>
+        <div className="col-lg-3 col-sm-6">
+          <div className="card-academic" style={{ padding: '1rem 1.2rem', borderTop: '3px solid #D97706' }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#B45309', textTransform: 'uppercase' }}>In Screening / Review</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.6rem', fontWeight: 800, color: '#B45309' }}>{screeningCount}</div>
+          </div>
+        </div>
+        <div className="col-lg-3 col-sm-6">
+          <div className="card-academic" style={{ padding: '1rem 1.2rem', borderTop: '3px solid #16A34A' }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#15803D', textTransform: 'uppercase' }}>Accepted</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.6rem', fontWeight: 800, color: '#15803D' }}>{acceptedCount}</div>
+          </div>
+        </div>
+        <div className="col-lg-3 col-sm-6">
+          <div className="card-academic" style={{ padding: '1rem 1.2rem', borderTop: '3px solid #DC2626' }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#B91C1C', textTransform: 'uppercase' }}>Rejected</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.6rem', fontWeight: 800, color: '#B91C1C' }}>{rejectedCount}</div>
+          </div>
         </div>
       </div>
 

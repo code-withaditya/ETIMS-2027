@@ -71,6 +71,7 @@ export const AdminSidebar: React.FC = () => {
       items: [
         { href: '/admin/notice', label: 'Notice Manager', icon: BellRing },
         { href: '/admin/email', label: 'Email Center', icon: Mail, highlight: true },
+        { href: '/admin/email?tab=inbox', label: 'Official Inquiries', icon: Mail },
         { href: '/admin/dates-fees', label: 'Dates & Fees Editor', icon: Calendar },
         { href: '/admin/registration-form', label: 'Registration & Meal CMS', icon: FileSpreadsheet },
         { href: '/admin/committees', label: 'Committees & Advisory', icon: Users },

@@ -174,14 +174,37 @@ export default function VenuePage() {
                     <span className="tabular-nums" style={{ color: 'var(--burgundy)', fontWeight: 700, textAlign: 'right' }}>+91 83402 58426</span>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: '0.75rem' }}>
                     <span style={{ color: 'var(--muted)', fontWeight: 600 }}>Email:</span>
                     <span style={{ color: 'var(--info-blue)', fontWeight: 700, textAlign: 'right' }}>etims2027@nsiterp.in</span>
                   </div>
                 </div>
+
+                {/* Campus Quick Distances & Secretariat Hours (fills card balance cleanly) */}
+                <div style={{ marginTop: '1.25rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem' }}>
+                  <div style={{ background: 'var(--bg-blush)', border: '1px solid var(--border)', borderRadius: '12px', padding: '0.85rem' }}>
+                    <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.25rem' }}>
+                      Transit Distances
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text)', fontWeight: 600, lineHeight: 1.45 }}>
+                      • Bihta Rly Stn: ~4.5 km (12 min)<br />
+                      • Bihta Airport: ~6 km (15 min)<br />
+                      • Patna Airport / Jn: ~30 km
+                    </div>
+                  </div>
+                  <div style={{ background: 'var(--bg-blush)', border: '1px solid var(--border)', borderRadius: '12px', padding: '0.85rem' }}>
+                    <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--info-blue)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.25rem' }}>
+                      Secretariat &amp; Helpdesk
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text)', fontWeight: 600, lineHeight: 1.45 }}>
+                      Mon–Sat • 09:30 AM – 05:00 PM IST<br />
+                      Registration Desk opens 08:30 AM on conference days.
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginTop: '1.25rem' }}>
                 <a
                   href="https://maps.google.com/?q=Netaji+Subhas+Institute+of+Technology+Bihta+Patna"
                   target="_blank"

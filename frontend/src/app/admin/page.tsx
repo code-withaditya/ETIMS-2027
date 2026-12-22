@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { BROCHURE_DATA } from '@/data/brochureData';
 import { PaperService } from '@/services/paper.service';
@@ -9,7 +9,7 @@ import { AuthService } from '@/services/auth.service';
 import { DelegateService } from '@/services/delegate.service';
 import { api } from '@/services/apiClient';
 import { PaperSubmission, DelegateRegistration, AuditLogEntry } from '@/types';
-import { Layers, FileText, Users, Activity, ArrowRight, CheckCircle2, Clock, CreditCard, ShieldCheck } from 'lucide-react';
+import { Layers, FileText, Users, Activity, ArrowRight, CheckCircle2, Clock, CreditCard, ShieldCheck, RefreshCw } from 'lucide-react';
 
 export default function AdminDashboardOverviewPage() {
   const [papers, setPapers] = useState<PaperSubmission[]>([]);
@@ -17,69 +17,81 @@ export default function AdminDashboardOverviewPage() {
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [delegatesCount, setDelegatesCount] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadDashboardData = useCallback(async () => {
+    setRefreshing(true);
+    setLoadError(null);
     setPapers(PaperService.getAll());
     setRegistrations(PaymentService.getAll());
     setAuditLogs(AuthService.getAuditLogs());
     setDelegatesCount(DelegateService.getAllAccounts().length);
 
-    Promise.allSettled([
-      api.get<{ success: boolean; registrations: any[] }>('/payments').then((res) => {
-        if (Array.isArray(res?.registrations)) {
-          setRegistrations(
-            res.registrations.map((r) => ({
-              id: r.id,
-              delegateId: r.delegate_id,
-              delegateName: r.delegate_name || r.user_name || 'Participant',
-              delegateEmail: r.delegate_email || r.user_email || '',
-              delegateMobile: r.delegate_mobile || '',
-              delegateType: r.delegate_type || 'student',
-              institution: r.institution || '',
-              categoryCode: r.category_code,
-              categoryLabel: r.category_name,
-              slab: r.is_early_bird ? 'early' : 'regular',
-              amountInr: Number(r.amount_paid) || Number(r.base_fee) || 0,
-              paymentStatus: r.payment_status,
-              paymentMethod: r.payment_mode,
-              transactionId: r.bank_ref_no || r.phonepe_txn_id,
-              receiptNumber: r.receipt_number,
-              paidAt: r.paid_at,
-              isCheckedIn: Boolean(r.is_checked_in),
-              createdAt: r.created_at,
-            })) as any
-          );
-        }
-      }),
-      api.get<{ success: boolean; delegates: any[] }>('/delegates').then((res) => {
-        if (Array.isArray(res?.delegates)) {
-          setDelegatesCount(res.delegates.length);
-        }
-      }),
-      api.get<{ success: boolean; papers: any[] }>('/papers').then((res) => {
-        if (Array.isArray(res?.papers)) {
-          // API returns database rows, so map them to the shape this page renders
-          setPapers(
-            res.papers.map((p) => ({
-              id: p.id,
-              trackId: p.track_id,
-              title: p.title,
-              status: String(p.status || 'submitted').toLowerCase(),
-              correspondingAuthor: {
-                name: p.author_name || 'Author',
-                institution: p.author_institution || 'Institution not provided',
-              },
-            })) as any
-          );
-        }
-      }),
-    ]).then((results) => {
+    try {
+      const results = await Promise.allSettled([
+        api.get<{ success: boolean; registrations: any[] }>('/payments').then((res) => {
+          if (Array.isArray(res?.registrations)) {
+            setRegistrations(
+              res.registrations.map((r) => ({
+                id: r.id,
+                delegateId: r.delegate_id,
+                delegateName: r.delegate_name || r.user_name || 'Participant',
+                delegateEmail: r.delegate_email || r.user_email || '',
+                delegateMobile: r.delegate_mobile || '',
+                delegateType: r.delegate_type || 'student',
+                institution: r.institution || '',
+                categoryCode: r.category_code,
+                categoryLabel: r.category_name,
+                slab: r.is_early_bird ? 'early' : 'regular',
+                amountInr: Number(r.amount_paid) || Number(r.base_fee) || 0,
+                paymentStatus: r.payment_status,
+                paymentMethod: r.payment_mode,
+                transactionId: r.bank_ref_no || r.phonepe_txn_id,
+                receiptNumber: r.receipt_number,
+                paidAt: r.paid_at,
+                isCheckedIn: Boolean(r.is_checked_in),
+                createdAt: r.created_at,
+              })) as any
+            );
+          }
+        }),
+        api.get<{ success: boolean; delegates: any[] }>('/delegates').then((res) => {
+          if (Array.isArray(res?.delegates)) {
+            setDelegatesCount(res.delegates.length);
+          }
+        }),
+        api.get<{ success: boolean; papers: any[] }>('/papers').then((res) => {
+          if (Array.isArray(res?.papers)) {
+            setPapers(
+              res.papers.map((p) => ({
+                id: p.id,
+                trackId: p.track_id,
+                title: p.title,
+                status: String(p.status || 'submitted').toLowerCase(),
+                correspondingAuthor: {
+                  name: p.author_name || 'Author',
+                  institution: p.author_institution || 'Institution not provided',
+                },
+              })) as any
+            );
+          }
+        }),
+      ]);
       const firstErr = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
       if (firstErr) {
         setLoadError(firstErr.reason?.message || 'Failed to load live dashboard metrics from database.');
+      } else {
+        setLastSyncedAt(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
       }
-    });
+    } finally {
+      setRefreshing(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadDashboardData();
+  }, [loadDashboardData]);
 
   const totalTracks = BROCHURE_DATA.tracks.length; // 8
   
@@ -94,6 +106,26 @@ export default function AdminDashboardOverviewPage() {
 
   return (
     <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.85rem', marginBottom: '1.25rem' }}>
+        <div>
+          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.65rem', fontWeight: 700, color: 'var(--burgundy)', margin: 0 }}>
+            Conference Executive Overview
+          </h2>
+          <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
+            Live PostgreSQL metrics for ETIMS 2027{lastSyncedAt ? ` • Last synced at ${lastSyncedAt}` : ''}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={loadDashboardData}
+          disabled={refreshing}
+          className="btn-secondary"
+          style={{ padding: '0.45rem 1rem', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+        >
+          <RefreshCw size={14} className={refreshing ? 'spin-icon' : ''} />
+          <span>{refreshing ? 'Refreshing Database…' : 'Refresh Database'}</span>
+        </button>
+      </div>
       {loadError && (
         <div style={{ backgroundColor: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem', marginBottom: '1rem', fontWeight: 600 }}>
           {loadError}
@@ -133,7 +165,7 @@ export default function AdminDashboardOverviewPage() {
               <div style={{ height: '3px', position: 'absolute', top: 0, left: 0, right: 0, background: 'linear-gradient(90deg, #2563eb, #3b82f6)' }} />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                 <span style={{ fontSize: '0.6875rem', fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  Registered Delegates
+                  Registered Participants
                 </span>
                 <div style={{ width: '30px', height: '30px', borderRadius: '8px', backgroundColor: 'var(--blue-50)', color: 'var(--blue-600)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Users size={15} />

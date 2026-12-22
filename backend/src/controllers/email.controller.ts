@@ -165,9 +165,14 @@ export const EmailController = {
     }
   },
 
-  async createInquiry(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async createInquiry(req: Request, res: Response, _next: NextFunction): Promise<void> {
     try {
-      const { senderName, senderEmail, subject, message, source } = req.body;
+      const senderName = String(req.body?.senderName || req.body?.name || '').trim() || 'Participant / Visitor';
+      const senderEmail = String(req.body?.senderEmail || req.body?.email || '').trim().toLowerCase();
+      const subject = String(req.body?.subject || req.body?.category || 'Official Enquiry').trim();
+      const message = String(req.body?.message || '').trim();
+      const source = String(req.body?.source || 'direct_email').trim();
+
       if (!senderEmail || !message) {
         res.status(400).json({ success: false, message: 'Sender email and message are required.' });
         return;
@@ -177,16 +182,62 @@ export const EmailController = {
       const createdAt = new Date().toISOString();
       const status = 'unread';
 
-      const profileRes = await pool.query('SELECT delegate_id FROM delegate_profiles WHERE LOWER(email) = LOWER($1)', [senderEmail.trim()]);
+      const profileRes = await pool.query('SELECT delegate_id FROM delegate_profiles WHERE LOWER(email) = LOWER($1)', [senderEmail]);
       const delegateId = profileRes.rows[0]?.delegate_id || null;
 
       await pool.query(
         `INSERT INTO delegate_inquiries (id, delegate_id, sender_name, sender_email, subject, message, source, status, created_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [id, delegateId, senderName || 'Delegate / Visitor', senderEmail.trim(), subject || 'Delegate Inquiry', message, source || 'direct_email', status, createdAt]
+        [id, delegateId, senderName, senderEmail, subject, message, source, status, createdAt]
       );
 
-      res.json({ success: true, message: 'Inquiry received successfully.', inquiryId: id });
+      // Notify Conference Secretariat & acknowledge sender via SMTP
+      const adminNotifyTarget = (process.env.ADMIN_EMAIL || process.env.SMTP_USER || '').trim();
+      const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
+      let mailSent = false;
+
+      const esc = (s: string) =>
+        s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+      if (adminNotifyTarget) {
+        const adminMail = await sendMail('custom', {
+          to: adminNotifyTarget,
+          subject: `[ETIMS 2027 Inquiry ${id}] ${subject} — ${senderName}`,
+          text: `New Official Enquiry received (${id})\n\nFrom: ${senderName} <${senderEmail}>\nCategory/Subject: ${subject}\nParticipant Match: ${delegateId || 'Visitor / Unregistered'}\n\nMessage:\n${message}\n\nOpen Email Center Inbox to reply: ${frontendBase}/admin/email`,
+          html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 10px;">
+              <h2 style="color: #7A1F3D; margin-top: 0;">New Official Enquiry (${esc(id)})</h2>
+              <p style="font-size: 14px; color: #334155;"><strong>From:</strong> ${esc(senderName)} &lt;${esc(senderEmail)}&gt;<br/>
+              <strong>Subject:</strong> ${esc(subject)}<br/>
+              <strong>Account Match:</strong> ${esc(delegateId || 'Public Visitor')}</p>
+              <div style="background: #f8fafc; border-left: 4px solid #be185d; padding: 12px 14px; margin: 14px 0; white-space: pre-wrap; color: #1e293b;">${esc(message)}</div>
+              <p style="font-size: 13px;"><a href="${frontendBase}/admin/email" style="color: #be185d; font-weight: bold;">Open Admin Email Center Inbox to Reply →</a></p>
+            </div>
+          `,
+          metadata: { inquiryId: id, senderEmail, source },
+        });
+        mailSent = adminMail.success;
+      }
+
+      // Send acknowledgment to inquirer (non-blocking if admin mail worked or standalone)
+      await sendMail('custom', {
+        to: senderEmail,
+        subject: `ETIMS 2027: Enquiry Received [${id}] – ${subject}`,
+        text: `Dear ${senderName},\n\nThank you for contacting the ETIMS 2027 Secretariat (NSIT Bihta, Patna).\nWe have logged your enquiry (${id}) under "${subject}" and our organizing team will reply shortly.\n\nRegards,\nETIMS 2027 Secretariat\nNSIT Bihta, Patna`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 10px;">
+            <h2 style="color: #7A1F3D; margin-top: 0;">Official Enquiry Received</h2>
+            <p>Dear <strong>${esc(senderName)}</strong>,</p>
+            <p>Thank you for contacting the <strong>ETIMS 2027 Conference Secretariat</strong> at NSIT Bihta, Patna.</p>
+            <p>Your enquiry (Reference: <strong>${esc(id)}</strong>) regarding <strong>${esc(subject)}</strong> has been logged for review, and our organizing committee will reply to this email address.</p>
+            <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 18px 0;" />
+            <p style="font-size: 12px; color: #64748b; margin: 0;">ETIMS 2027 Secretariat • etims2027@nsiterp.in • +91 83402 58426</p>
+          </div>
+        `,
+        metadata: { inquiryId: id, kind: 'inquiry_ack' },
+      }).catch(() => {});
+
+      res.json({ success: true, message: 'Inquiry received successfully.', inquiryId: id, mailSent });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message || 'Failed to submit inquiry.' });
     }

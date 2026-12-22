@@ -81,6 +81,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         email: backendRes.user.email,
         role: mappedRole,
         name: backendRes.user.name || 'Staff Admin',
+        allowedRoutes: Array.isArray(backendRes.user.allowedRoutes) ? backendRes.user.allowedRoutes : ['/admin'],
         loginTime: Date.now(),
         expiresAt: Date.now() + 8 * 60 * 60 * 1000,
         isLocked: false,
@@ -123,12 +124,12 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (!session) return false;
     if (session.role === 'SUPER_ADMIN') return true;
 
-    // For custom staff admins, check assigned routes storage
-    const customAdmins = AuthService.getCustomAdmins();
-    const currentAdmin = customAdmins.find(a => a.email.toLowerCase() === session.email.toLowerCase());
-    if (!currentAdmin || !currentAdmin.allowedRoutes) return false;
+    const routes = Array.isArray(session.allowedRoutes) && session.allowedRoutes.length > 0
+      ? session.allowedRoutes
+      : (AuthService.getCustomAdmins().find(a => a.email.toLowerCase() === session.email.toLowerCase())?.allowedRoutes || []);
 
-    return currentAdmin.allowedRoutes.some(r => route === r || route.startsWith(`${r}/`));
+    if (!routes || routes.length === 0) return false;
+    return routes.some(r => route === r || route.startsWith(`${r}/`));
   };
 
   return (

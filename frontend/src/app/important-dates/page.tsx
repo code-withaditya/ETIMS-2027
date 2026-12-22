@@ -2,8 +2,71 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Calendar, Clock, ArrowRight, Layers, CheckCircle2 } from 'lucide-react';
+import { Calendar, Clock, ArrowRight, ExternalLink, FileText, Layers } from 'lucide-react';
 import { CmsService } from '@/services/cms.service';
+
+interface PhaseNavInfo {
+  link: string;
+  linkLabel: string;
+  secondaryLinks: Array<{ label: string; href: string }>;
+}
+
+function resolveMilestoneNav(title: string, isConference: boolean): PhaseNavInfo {
+  const t = String(title || '').toLowerCase();
+  if (isConference || t.includes('conference') || t.includes('inaugur') || t.includes('physical')) {
+    return {
+      link: '/schedule',
+      linkLabel: 'View Day-Wise Timetable',
+      secondaryLinks: [
+        { label: 'Register Now', href: '/participant/signup' },
+        { label: 'Venue & Travel', href: '/venue' },
+      ],
+    };
+  }
+  if (t.includes('call for papers') || t.includes('cfp')) {
+    return {
+      link: '/tracks',
+      linkLabel: 'Explore Tracks (T1–T8)',
+      secondaryLinks: [
+        { label: 'Submission Guidelines', href: '/submission' },
+      ],
+    };
+  }
+  if (t.includes('camera') || t.includes('full paper') || t.includes('submission')) {
+    return {
+      link: '/participant/submit-paper',
+      linkLabel: 'Submit Paper Online',
+      secondaryLinks: [
+        { label: 'Author Guidelines', href: '/submission' },
+        { label: 'Browse Tracks', href: '/tracks' },
+      ],
+    };
+  }
+  if (t.includes('accept') || t.includes('notification') || t.includes('review')) {
+    return {
+      link: '/papers/status',
+      linkLabel: 'Track Paper Status',
+      secondaryLinks: [
+        { label: 'Registration Fees', href: '/fees' },
+      ],
+    };
+  }
+  if (t.includes('early') || t.includes('final') || t.includes('registration') || t.includes('fee')) {
+    return {
+      link: '/fees',
+      linkLabel: 'View Fee Tiers & Register',
+      secondaryLinks: [
+        { label: 'Participant Signup', href: '/participant/signup' },
+        { label: 'Pay Fees', href: '/participant/fees' },
+      ],
+    };
+  }
+  return {
+    link: '/schedule',
+    linkLabel: 'Explore Schedule',
+    secondaryLinks: [{ label: 'Participant Portal', href: '/participant' }],
+  };
+}
 
 export default function ImportantDatesPage() {
   const defaultItems = [
@@ -13,8 +76,7 @@ export default function ImportantDatesPage() {
       subtitle: 'Announcement of Call for Papers across Tracks T1–T8 with manuscript guidelines.',
       dateText: '5 January 2027',
       targetText: 'Target: 05 Jan 2027',
-      link: '/call-for-papers',
-      linkLabel: 'View CFP',
+      ...resolveMilestoneNav('Call for Papers Announcement', false),
       isDeadline: false,
       isConference: false
     },
@@ -24,8 +86,7 @@ export default function ImportantDatesPage() {
       subtitle: 'Last date to submit full original manuscripts across all 8 conference tracks.',
       dateText: '30 March 2027',
       targetText: 'Target: 30 Mar 2027',
-      link: '/papers/submit',
-      linkLabel: 'Submit Paper',
+      ...resolveMilestoneNav('Full Paper Submission Deadline', false),
       isDeadline: true,
       isConference: false
     },
@@ -35,8 +96,7 @@ export default function ImportantDatesPage() {
       subtitle: 'Peer-review results and formal paper acceptance notifications issued to authors.',
       dateText: '31 May 2027',
       targetText: 'Target: 31 May 2027',
-      link: '/track-guidelines',
-      linkLabel: 'Track Guidelines',
+      ...resolveMilestoneNav('Acceptance Notification', false),
       isDeadline: false,
       isConference: false
     },
@@ -46,8 +106,7 @@ export default function ImportantDatesPage() {
       subtitle: 'Deadline for submitting final revised manuscripts with copyright clearance forms.',
       dateText: '20 June 2027',
       targetText: 'Target: 20 Jun 2027',
-      link: '/participant/login',
-      linkLabel: 'Submission Portal',
+      ...resolveMilestoneNav('Camera-Ready Submission', false),
       isDeadline: false,
       isConference: false
     },
@@ -57,19 +116,17 @@ export default function ImportantDatesPage() {
       subtitle: 'Avail discounted registration fee tiers for Academicians, Scholars & Students.',
       dateText: '20 June 2027',
       targetText: 'Target: 20 Jun 2027',
-      link: '/fees',
-      linkLabel: 'View Fee Tiers',
+      ...resolveMilestoneNav('Early Registration Deadline', false),
       isDeadline: true,
       isConference: false
     },
     {
       phase: 'PHASE 06',
       title: 'Final Registration Deadline',
-      subtitle: 'Final date for delegate registration to confirm attendance and certificates.',
+      subtitle: 'Final date for participant registration to confirm attendance and certificates.',
       dateText: '10 July 2027',
       targetText: 'Target: 10 Jul 2027',
-      link: '/participant/signup',
-      linkLabel: 'Register Now',
+      ...resolveMilestoneNav('Final Registration Deadline', false),
       isDeadline: false,
       isConference: false
     },
@@ -79,8 +136,7 @@ export default function ImportantDatesPage() {
       subtitle: 'Inaugural Ceremony, Keynote Addresses & Technical Tracks at NSIT Campus, Bihta, Patna.',
       dateText: '23 - 24 July 2027',
       targetText: 'Target: 23 Jul 2027',
-      link: '/participant/signup',
-      linkLabel: 'Register for Conference',
+      ...resolveMilestoneNav('Conference Dates (Physical Mode)', true),
       isDeadline: false,
       isConference: true
     }
@@ -108,8 +164,7 @@ export default function ImportantDatesPage() {
               subtitle: m.description,
               dateText: m.date || m.dateFormatted,
               targetText: `Target: ${m.dateFormatted}`,
-              link: m.isConference ? '/participant/signup' : '/important-dates',
-              linkLabel: m.isConference ? 'Register for Conference' : 'View Details',
+              ...resolveMilestoneNav(m.title, Boolean(m.isConference)),
               isDeadline: m.type === 'PROVISIONAL' && i % 2 === 1,
               isConference: Boolean(m.isConference),
             }))
@@ -154,9 +209,25 @@ export default function ImportantDatesPage() {
             Important Dates & Milestones
           </h1>
           
-          <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.2rem', color: 'var(--muted)', maxWidth: '800px', margin: '0 auto', fontStyle: 'italic', lineHeight: 1.5 }}>
-            Provisional timeline, subject to institutional and publisher approval. Homepage countdowns and registration deadlines follow these dates.
+          <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '1.2rem', color: 'var(--muted)', maxWidth: '800px', margin: '0 auto 1.5rem auto', fontStyle: 'italic', lineHeight: 1.5 }}>
+            Provisional timeline, subject to institutional and publisher approval. Homepage countdowns, registration deadlines, and conference tracks synchronize directly with these dates.
           </p>
+
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <Link href="/schedule" className="btn-primary" style={{ padding: '0.6rem 1.35rem', fontSize: '0.84rem' }}>
+              <Calendar size={15} />
+              <span>Day 1 &amp; Day 2 Session Timetable</span>
+              <ArrowRight size={14} />
+            </Link>
+            <Link href="/tracks" className="btn-secondary" style={{ padding: '0.6rem 1.25rem', fontSize: '0.84rem' }}>
+              <Layers size={15} />
+              <span>Explore Tracks (T1–T8)</span>
+            </Link>
+            <Link href="/submission" className="btn-secondary" style={{ padding: '0.6rem 1.25rem', fontSize: '0.84rem' }}>
+              <FileText size={15} />
+              <span>Submission Guidelines</span>
+            </Link>
+          </div>
         </div>
 
         {/* Official Conference Timeline Container Card */}
@@ -262,8 +333,8 @@ export default function ImportantDatesPage() {
                     </div>
 
                     {/* Milestone Horizontal Card */}
-                    <div style={{ 
-                      background: isGold ? 'rgba(245, 158, 11, 0.03)' : 'var(--bg-blush)', 
+                    <div className="live-card" style={{ 
+                      background: isGold ? 'rgba(245, 158, 11, 0.04)' : 'var(--bg-blush)', 
                       border: isGold ? '1.5px solid #F59E0B' : '1px solid var(--border)', 
                       borderRadius: '16px', 
                       padding: '1.5rem 1.75rem', 
@@ -323,9 +394,37 @@ export default function ImportantDatesPage() {
                           {item.title}
                         </h3>
 
-                        <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.95rem', color: 'var(--muted)', margin: 0, lineHeight: 1.5 }}>
+                        <p style={{ fontFamily: '"Newsreader", Georgia, serif', fontSize: '0.95rem', color: 'var(--muted)', margin: '0 0 0.65rem 0', lineHeight: 1.5 }}>
                           {item.subtitle}
                         </p>
+
+                        {Array.isArray(item.secondaryLinks) && item.secondaryLinks.length > 0 && (
+                          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                            {item.secondaryLinks.map((sec) => (
+                              <Link
+                                key={sec.href + sec.label}
+                                href={sec.href}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '0.25rem',
+                                  fontSize: '0.73rem',
+                                  fontWeight: 700,
+                                  color: 'var(--info-blue)',
+                                  backgroundColor: 'var(--surface)',
+                                  border: '1px solid var(--border)',
+                                  padding: '0.2rem 0.65rem',
+                                  borderRadius: '999px',
+                                  textDecoration: 'none',
+                                  fontFamily: '"Plus Jakarta Sans", sans-serif',
+                                }}
+                              >
+                                <ExternalLink size={11} />
+                                <span>{sec.label}</span>
+                              </Link>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
                       {/* Right Side: Date, Target line & Action Button */}
@@ -342,10 +441,10 @@ export default function ImportantDatesPage() {
                         <Link
                           href={item.link}
                           style={{
-                            backgroundColor: isGold ? '#F59E0B' : 'var(--surface)',
-                            color: isGold ? '#0F172A' : 'var(--burgundy)',
-                            border: isGold ? 'none' : '1px solid var(--border)',
-                            padding: '0.6rem 1.25rem',
+                            background: isGold ? 'linear-gradient(135deg, #F59E0B, #B45309)' : 'linear-gradient(135deg, #F472B6, #BE185D)',
+                            color: '#FFFFFF',
+                            border: 'none',
+                            padding: '0.62rem 1.3rem',
                             borderRadius: '50px',
                             fontWeight: 700,
                             fontSize: '0.825rem',
@@ -354,7 +453,7 @@ export default function ImportantDatesPage() {
                             alignItems: 'center',
                             gap: '0.4rem',
                             fontFamily: '"Plus Jakarta Sans", sans-serif',
-                            boxShadow: isGold ? '0 4px 15px rgba(190, 24, 93, 0.25)' : '0 2px 8px rgba(0,0,0,0.02)',
+                            boxShadow: '0 4px 14px rgba(190, 24, 93, 0.2)',
                             whiteSpace: 'nowrap'
                           }}
                         >
@@ -408,8 +507,13 @@ export default function ImportantDatesPage() {
           </div>
 
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-            <Link href="/call-for-papers" className="btn-secondary">
-              <span>Call for Papers</span>
+            <Link href="/tracks" className="btn-secondary">
+              <span>Explore Tracks</span>
+              <ArrowRight size={15} />
+            </Link>
+
+            <Link href="/schedule" className="btn-secondary">
+              <span>Day-Wise Schedule</span>
               <ArrowRight size={15} />
             </Link>
 

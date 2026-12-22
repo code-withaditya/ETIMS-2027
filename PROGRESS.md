@@ -278,3 +278,21 @@
   - Updated `frontend/src/app/participant/fees/page.tsx`, `frontend/src/app/participant/page.tsx`, and `frontend/src/utils/passPdf.ts` so the web Pass Card and downloaded Pass PDF both embed the participant's uploaded portrait photo (with initials fallback if omitted).
   - Rebuilt `frontend/src/app/papers/status/page.tsx` with a burgundy-to-gold lookup header, fee payment reminder banner if a paper is submitted without verified payment, selectable "My Submitted Papers" grid, Copy Paper ID control, 5-step visual pipeline (`Submitted -> Screening -> Peer Review -> Decision -> Camera-Ready`), and committee remarks callout.
 - **Verification:** `backend` (`npx tsc` exit `0`), `frontend` (`next build` `85/85` static pages, exit `0`), and isolated `test_etims` schema E2E test (`scratch/test_delegates_mail_lifecycle.js` -> `ALL_LIFECYCLE_TESTS_PASSED`: `registration_success` email, `paper_submitted` unpaid warning, `payment_approved` with both `Invoice_Receipt` + `Participant_Pass` PDF attachments, `paper_submitted` completed email after payment, `ACCEPTED` review email, and `GET /delegates` returning `paperCount: 2` + `passIssued: true`; `test_etims` dropped cleanly).
+
+---
+
+## PLATFORM UPGRADE: ID PHOTO TOGGLE, VOLUNTEER TOOLS, PUBLIC UX, OFFICIAL INQUIRIES & POSTGRESQL STAFF RBAC *(Done)*
+- **Participant Virtual ID Card (`/participant`):**
+  - Added direct photo upload/change (`compressPortraitPhoto` -> `DelegateService.saveProfileRemote`) and toggle between uploaded portrait photo and stylized avatar presets right inside the Virtual ID Card.
+- **Volunteer Duty Portal (`/volunteers`, `volunteers.controller.ts`):**
+  - Added `Download Volunteer ID (PDF)` alongside print; enriched Helpdesk participant lookup with non-PII Food Pass (`YES`/`NO`), Hostel allotment status badge, and 1-click `Print ID Card` PDF (`downloadIdCardsPdf`) for verified participants.
+- **Landing, Schedule, Important Dates, Submission, Venue & Official Contact Flows:**
+  - Unified `#countdown` and the numbered milestone roadmap inside `frontend/src/app/page.tsx` and removed the duplicate lower `SECTION 03` roadmap.
+  - Redesigned `/schedule` and `/important-dates` with cross-route hyperlinks (`/tracks`, `/participant/submit-paper`, `/papers/status`, `/fees`, `/venue`, `/verify-certificate`).
+  - Removed duplicate `Delegate Sign In` button on `/submission`; added Transit Distances & Secretariat Helpdesk hours to `/venue`.
+  - Wired `/contact` `Send an Official Enquiry` to `POST /api/admin/email/inquiries`, updated `EmailController.createInquiry` to email Secretariat (`ADMIN_EMAIL`/`SMTP_USER`) + send sender acknowledgment, and added `Official Inquiries` (`/admin/email?tab=inbox`) to `AdminSidebar.tsx`.
+- **Admin Dashboard Refresh & Review/Payment UI Upgrades:**
+  - Added `Refresh Database` (`RefreshCw`) buttons across `/admin`, `/admin/submissions`, and `/admin/registrations`, plus KPI summary cards on Submissions Review and Registrations & Payments.
+- **PostgreSQL Staff Admin RBAC & Super Admin Consolidation (`databasePg.ts`, `seedPg.ts`, `mail.service.ts`, `auth.controller.ts`, `auth.routes.ts`, `AdminAuthProvider.tsx`, `admin/staff/page.tsx`):**
+  - Added `allowed_routes_json` to `users` (`schema_version` bumped to `5`), eliminated duplicate `SUPER_ADMIN` seeding in `seedPg.ts` when `ADMIN_EMAIL` is set, built `GET/POST/PATCH/DELETE /api/auth/staff` and `PUT /api/auth/super-credentials`, and emailed newly created/reset Staff Admins via `'staff_admin_created'` template without logging raw passwords in `email_logs`.
+- **Verification:** `backend` (`npx tsc` exit `0`), `frontend` (`next build` `85/85` static pages, exit `0`), and isolated `test_etims` schema E2E script (`scratch/verify_updates.js` exit `0`, real Gmail SMTP delivery confirmed, `test_etims` dropped cleanly).

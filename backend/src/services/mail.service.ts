@@ -27,6 +27,7 @@ export type MailTemplateType =
   | 'paper_accepted'
   | 'accommodation_approved'
   | 'accommodation_not_allotted'
+  | 'staff_admin_created'
   | 'broadcast'
   | 'inquiry_reply'
   | 'custom';
@@ -415,6 +416,37 @@ function buildMailPayload(type: MailTemplateType, data: MailTemplateData): { sub
             <p style="font-size: 13.5px; color: #334155;">We kindly request you to arrange your own accommodation near Bihta / Patna for the conference dates. For assistance, contact <a href="mailto:etims2027@nsiterp.in">etims2027@nsiterp.in</a>.</p>
             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
             <p style="font-size: 12px; color: #94a3b8; margin: 0;">ETIMS 2027 Accommodation &amp; Hospitality Committee<br/>NSIT Bihta, Patna</p>
+          </div>
+        `,
+      };
+    }
+
+    case 'staff_admin_created': {
+      const assignedEmail = data.email || data.to;
+      const rawPass = data.password || '(set by Super Admin)';
+      const routes: string[] = Array.isArray(data.allowedRoutes) ? data.allowedRoutes : ['/admin'];
+      const routeItemsHtml = routes.map((r) => `<li><code>${escapeHtml(r)}</code></li>`).join('');
+      return {
+        subject: `ETIMS 2027 Staff Admin Access Granted – ${name}`,
+        text: `Dear ${name},\n\nYou have been appointed as a Staff Admin on the ETIMS 2027 Conference Portal (NSIT Bihta, Patna).\n\nStaff Login Portal: ${portalUrl}/admin/login\nPortal Role: Custom Staff Admin (Email ID Login)\nOfficial Email ID: ${assignedEmail}\nAssigned Password: ${rawPass}\nAssigned Modules (${routes.length}): ${routes.join(', ')}\n\nPlease keep these credentials confidential.\n\nRegards,\nETIMS 2027 Super Admin & Organizing Committee\nNSIT Bihta, Patna`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 22px; border: 1px solid #e2e8f0; border-radius: 10px;">
+            <h2 style="color: #7A1F3D; margin-top: 0;">Staff Admin Portal Access Granted</h2>
+            <p>Dear <strong>${escapeHtml(name)}</strong>,</p>
+            <p>The Super Admin has created your <strong>ETIMS 2027 Staff Admin</strong> account for conference administration.</p>
+            <div style="background-color: #fdf2f8; padding: 15px; border-radius: 8px; border: 1px solid #fbcfe8; margin: 16px 0;">
+              <p style="margin: 0 0 8px 0; font-weight: bold; color: #7A1F3D;">Your Staff Login Credentials:</p>
+              <p style="margin: 4px 0; font-size: 14px;"><strong>Login URL:</strong> <a href="${portalUrl}/admin/login">${portalUrl}/admin/login</a></p>
+              <p style="margin: 4px 0; font-size: 14px;"><strong>Portal Access Type:</strong> Custom Staff Admin (Email ID Login)</p>
+              <p style="margin: 4px 0; font-size: 14px;"><strong>Official Email ID:</strong> ${escapeHtml(assignedEmail)}</p>
+              <p style="margin: 4px 0; font-size: 14px;"><strong>Assigned Password:</strong> <code style="background:#fff;padding:2px 6px;border-radius:4px;border:1px solid #e2e8f0;">${escapeHtml(rawPass)}</code></p>
+            </div>
+            <p style="margin: 12px 0 6px 0; font-size: 13.5px; font-weight: bold; color: #0B1F3A;">Assigned Admin Modules (${routes.length}):</p>
+            <ul style="margin: 0 0 16px 0; padding-left: 20px; font-size: 13px; color: #334155; line-height: 1.55;">
+              ${routeItemsHtml}
+            </ul>
+            <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 18px 0;" />
+            <p style="font-size: 12px; color: #64748b; margin: 0;">ETIMS 2027 Super Admin • Netaji Subhas Institute of Technology (NSIT), Bihta, Patna</p>
           </div>
         `,
       };

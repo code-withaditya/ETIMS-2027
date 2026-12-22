@@ -39,8 +39,8 @@ export async function initDatabase(): Promise<void> {
       // Check cached schema version in site_settings to avoid full migration on every serverless cold start
       const verRes = await client.query("SELECT value_json FROM site_settings WHERE key = 'schema_version'").catch(() => ({ rows: [] }));
       const currentVer = verRes.rows[0]?.value_json ? JSON.parse(verRes.rows[0].value_json)?.version : 0;
-      if (currentVer >= 4) {
-        console.log('[DB] Schema version 4 is up to date. Skipping full table initialization.');
+      if (currentVer >= 5) {
+        console.log('[DB] Schema version 5 is up to date. Skipping full table initialization.');
         return;
       }
 
@@ -57,6 +57,7 @@ export async function initDatabase(): Promise<void> {
               name TEXT NOT NULL,
               is_verified INTEGER DEFAULT 0,
               is_hidden BOOLEAN DEFAULT false,
+              allowed_routes_json TEXT,
               totp_secret TEXT,
               totp_temp_secret TEXT,
               totp_enabled INTEGER DEFAULT 0,
@@ -227,6 +228,8 @@ export async function initDatabase(): Promise<void> {
             ALTER TABLE milestones ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT false;
             ALTER TABLE milestones ADD COLUMN IF NOT EXISTS hidden_reason TEXT;
             ALTER TABLE milestones ADD COLUMN IF NOT EXISTS hidden_at TEXT;
+
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS allowed_routes_json TEXT;
             CREATE UNIQUE INDEX IF NOT EXISTS idx_milestones_id_unique ON milestones(id) WHERE is_hidden = false;
 
             CREATE TABLE IF NOT EXISTS fee_structures (
@@ -504,6 +507,8 @@ export async function initDatabase(): Promise<void> {
             ALTER TABLE milestones ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT false;
             ALTER TABLE milestones ADD COLUMN IF NOT EXISTS hidden_reason TEXT;
             ALTER TABLE milestones ADD COLUMN IF NOT EXISTS hidden_at TEXT;
+
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS allowed_routes_json TEXT;
           `
         },
         {
@@ -621,7 +626,7 @@ export async function initDatabase(): Promise<void> {
       await client.query(
         `INSERT INTO site_settings (key, value_json, updated_at) VALUES ('schema_version', $1, $2)
          ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = EXCLUDED.updated_at`,
-        [JSON.stringify({ version: 4 }), new Date().toISOString()]
+        [JSON.stringify({ version: 5 }), new Date().toISOString()]
       );
     } catch (err) {
       await client.query('ROLLBACK');
