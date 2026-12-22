@@ -88,8 +88,8 @@ export const AuthService = {
       }
       return null;
     }
-    const ADMIN_INACTIVITY_MS = 15 * 60 * 1000; // 15 minutes inactivity limit
-    if (Date.now() > session.expiresAt || (session.loginTime && Date.now() - session.loginTime > ADMIN_INACTIVITY_MS)) {
+    const ADMIN_SESSION_WINDOW_MS = 8 * 60 * 60 * 1000; // 8 hours sliding window matching AdminAuthProvider
+    if (session.expiresAt && Date.now() > session.expiresAt) {
       this.logout('INACTIVITY_TIMEOUT');
       if (typeof window !== 'undefined') {
         localStorage.removeItem(STORE_KEYS.ADMIN_SESSION);
@@ -97,8 +97,7 @@ export const AuthService = {
       }
       return null;
     }
-    // Refresh activity timestamp on session retrieval
-    session.expiresAt = Date.now() + ADMIN_INACTIVITY_MS;
+    session.expiresAt = Date.now() + ADMIN_SESSION_WINDOW_MS;
     StorageService.set(STORE_KEYS.ADMIN_SESSION, session);
     return session;
   },

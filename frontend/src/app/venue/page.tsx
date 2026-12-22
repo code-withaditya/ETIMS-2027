@@ -180,26 +180,31 @@ export default function VenuePage() {
                   </div>
                 </div>
 
-                {/* Campus Quick Distances & Secretariat Hours (fills card balance cleanly) */}
-                <div style={{ marginTop: '1.25rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem' }}>
-                  <div style={{ background: 'var(--bg-blush)', border: '1px solid var(--border)', borderRadius: '12px', padding: '0.85rem' }}>
-                    <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.25rem' }}>
-                      Transit Distances
-                    </div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text)', fontWeight: 600, lineHeight: 1.45 }}>
-                      • Bihta Rly Stn: ~4.5 km (12 min)<br />
-                      • Bihta Airport: ~6 km (15 min)<br />
-                      • Patna Airport / Jn: ~30 km
-                    </div>
+                {/* Embedded Interactive Google Map ("Meet Us Here!") */}
+                <div style={{ marginTop: '1.25rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
+                    <span style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif', fontSize: '1.2rem', fontWeight: 700, color: 'var(--burgundy)' }}>
+                      Meet Us Here!
+                    </span>
+                    <a
+                      href="https://maps.google.com/?q=Netaji+Subhas+Institute+of+Technology+Bihta+Patna"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--info-blue)', textDecoration: 'none' }}
+                    >
+                      Open in Maps ↗
+                    </a>
                   </div>
-                  <div style={{ background: 'var(--bg-blush)', border: '1px solid var(--border)', borderRadius: '12px', padding: '0.85rem' }}>
-                    <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--info-blue)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.25rem' }}>
-                      Secretariat &amp; Helpdesk
-                    </div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text)', fontWeight: 600, lineHeight: 1.45 }}>
-                      Mon–Sat • 09:30 AM – 05:00 PM IST<br />
-                      Registration Desk opens 08:30 AM on conference days.
-                    </div>
+                  <div style={{ borderRadius: '14px', overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--surface-alt)', boxShadow: '0 4px 16px rgba(0,0,0,0.06)' }}>
+                    <iframe
+                      title="NSIT Bihta Campus Location Map"
+                      src="https://maps.google.com/maps?q=Netaji+Subhas+Institute+of+Technology+Amhara+Bihta+Patna&t=&z=15&ie=UTF8&iwloc=&output=embed"
+                      width="100%"
+                      height="245"
+                      style={{ border: 0, display: 'block' }}
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                    />
                   </div>
                 </div>
               </div>

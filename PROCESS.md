@@ -12,6 +12,24 @@
 
 ## Session Log
 
+### 2026-12-22 — Refresh Session Persistence Fix, Clean Institutional Countdown, Venue Map Embed, TOTP Activation & High-Security Participant Deletion
+- **Problem Identified:**
+  1. Refreshing participant pages (e.g. `/participant/fees`) could log participants out unexpectedly because `DelegateService.saveSession` cleared `localStorage` (`etims.jwt_token` / `etims.delegateSession`) and `DelegateService.getSession` checked `Date.now() - session.loginTime > 30 minutes` using a non-refreshed `loginTime` (and `AuthService.getSession` had the same 15-minute `loginTime` bug).
+  2. The unified `#countdown` milestone block on `frontend/src/app/page.tsx` looked cramped with truncated descriptions and repeated `PROVISIONAL` labels inside every row; `/venue` showed undecided Transit Distances & Secretariat Helpdesk hours instead of an embedded campus map.
+  3. `/admin/settings` needed a Super Admin directory console to view all participants and permanently delete records with a re-typed confirmation safeguard, real Multi-Factor Authentication (TOTP) wiring instead of a disabled placeholder, and clear wording that Browser Reset clears local browser storage only.
+- **Fix Implemented:**
+  1. Updated `frontend/src/services/delegate.service.ts` (`saveSession` & `getSession`), `frontend/src/context/DelegateAuthProvider.tsx`, and `frontend/src/services/auth.service.ts` to persist role tokens across refreshes with sliding `expiresAt`, restore valid JWT sessions immediately on mount, never log out on transient network errors, and respect cross-tab signout safely.
+  2. Redesigned `#countdown` in `frontend/src/app/page.tsx` with clean institutional spacing, readable row titles, crisp date badges, and a focused right-hand spotlight card; replaced undecided transit/helpdesk boxes on `frontend/src/app/venue/page.tsx` with an embedded `"Meet Us Here!"` Google Maps iframe and added `https://maps.google.com https://www.google.com` to `frame-src` CSP in `frontend/next.config.js`.
+  3. Added `DELETE /api/delegates/:id` (`DelegatesController.deleteDelegate`, `SUPER_ADMIN` only, requiring exact `DELETE <email>` confirmation phrase + transactional cleanup + `audit_logs` record) in `backend/src/controllers/delegates.controller.ts` & `backend/src/routes/delegates.routes.ts`.
+  4. Built `/admin/settings/participants` (`frontend/src/app/admin/settings/participants/page.tsx`) with live participant directory, search, and re-type confirmation modal (with paste blocked); wired Multi-Factor Authentication (TOTP) QR setup/enable/disable and clarified Factory Reset Browser Store wording in `frontend/src/app/admin/settings/page.tsx`.
+- **Files Modified / Created:**
+  - `backend/src/controllers/delegates.controller.ts`, `backend/src/routes/delegates.routes.ts`
+  - `frontend/next.config.js`, `frontend/src/services/delegate.service.ts`, `frontend/src/services/auth.service.ts`, `frontend/src/context/DelegateAuthProvider.tsx`
+  - `frontend/src/app/page.tsx`, `frontend/src/app/venue/page.tsx`, `frontend/src/app/admin/settings/page.tsx`, `frontend/src/app/admin/settings/participants/page.tsx` (new), `PROGRESS.md`, `PROCESS.md`
+- **Verification & Test Steps:**
+  1. `cd backend; npm run build` (`npx tsc`) + `cd frontend; npm run build` (`next build`).
+  2. Isolated `test_etims` schema test (`scratch/test_delete_delegate.js`) testing wrong phrase rejection (`400`), exact `DELETE <email>` cascade removal (`200`), and `DELETE_PARTICIPANT_PERMANENT` audit logging, then dropping `test_etims`.
+
 ### 2026-12-22 — Virtual ID Photo Toggle, Volunteer Admin Tools, Public Page Polish, Official Inquiries & PostgreSQL Staff RBAC
 - **Problem Identified:**
   1. Participant Virtual ID cards on `/participant` needed direct photo upload/toggle alongside the stylized avatar options.

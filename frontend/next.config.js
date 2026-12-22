@@ -32,7 +32,7 @@ const nextConfig = {
               "default-src 'self'",
               "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.google.com https://www.gstatic.com",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-              "frame-src 'self' blob:",
+              "frame-src 'self' blob: https://maps.google.com https://www.google.com",
               "object-src 'self' blob:",
               "img-src 'self' data: https: blob:",
               "font-src 'self' https://fonts.gstatic.com",

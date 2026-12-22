@@ -656,4 +656,83 @@ export class DelegatesController {
       res.status(500).json({ success: false, message: error.message || 'Failed to save accommodation decision.' });
     }
   }
+
+  /**
+   * SUPER_ADMIN ONLY: Permanently delete a participant account + cascaded records after typed phrase verification
+   */
+  static async deleteDelegate(req: AuthRequest, res: Response) {
+    const targetId = String(req.params.id || '').trim();
+    const confirmPhrase = String(req.body?.confirmPhrase || req.query?.confirmPhrase || '').trim();
+
+    if (!targetId) {
+      return res.status(400).json({ success: false, message: 'Participant ID is required.' });
+    }
+
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      const userRes = await client.query(
+        `SELECT u.id, u.email, u.name, u.role, dp.participant_code
+         FROM users u
+         LEFT JOIN delegate_profiles dp ON u.id = dp.delegate_id
+         WHERE u.id = $1`,
+        [targetId]
+      );
+      const target = userRes.rows[0];
+      if (!target) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ success: false, message: 'Participant record not found.' });
+      }
+      if (String(target.role).toUpperCase() !== 'DELEGATE') {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ success: false, message: 'Only participant accounts can be deleted from this console.' });
+      }
+
+      const expectedPhrase = `DELETE ${String(target.email || '').trim()}`.toUpperCase();
+      if (!confirmPhrase || confirmPhrase.toUpperCase() !== expectedPhrase) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          success: false,
+          message: `Security verification failed. You must type exactly: DELETE ${target.email}`,
+        });
+      }
+
+      // Clean non-cascaded child references safely before deleting user
+      await client.query('UPDATE delegate_inquiries SET delegate_id = NULL WHERE delegate_id = $1', [targetId]);
+      await client.query('DELETE FROM meal_logs WHERE delegate_id = $1', [targetId]);
+      if (target.email) {
+        await client.query('DELETE FROM issued_certificates WHERE LOWER(recipient_email) = LOWER($1)', [target.email]);
+      }
+
+      await client.query(`DELETE FROM users WHERE id = $1 AND UPPER(role) = 'DELEGATE'`, [targetId]);
+
+      const now = new Date().toISOString();
+      await client.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'DELETE_PARTICIPANT_PERMANENT', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          now,
+          req.user?.userId || 'SUPER_ADMIN',
+          req.user?.name || 'Super Admin',
+          req.user?.role || 'SUPER_ADMIN',
+          `Permanently deleted participant ${target.name} (${target.email}, Code: ${target.participant_code || 'N/A'}, ID: ${targetId}) and associated records.`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      await client.query('COMMIT');
+      res.json({
+        success: true,
+        message: `Participant ${target.name} (${target.email}) permanently deleted from database.`,
+        deletedId: targetId,
+      });
+    } catch (error: any) {
+      await client.query('ROLLBACK').catch(() => {});
+      console.error('[Delete Participant Error]', error);
+      res.status(500).json({ success: false, message: error?.message || 'Failed to delete participant.' });
+    } finally {
+      client.release();
+    }
+  }
 }

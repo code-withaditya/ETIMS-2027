@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useAdminAuth } from '@/context/AdminAuthProvider';
-import { Shield, Key, Trash2, AlertTriangle, CheckCircle2, Lock, Unlock, Users, Award, Plus, Edit2, Check, X } from 'lucide-react';
+import { Shield, Key, Trash2, AlertTriangle, CheckCircle2, Lock, Unlock, Users, Award, Plus, Edit2, Check, X, ArrowRight } from 'lucide-react';
 import { AuthService } from '@/services/auth.service';
 import { SponsorsService, SponsorItem } from '@/components/home/SponsorsSection';
 import { CmsService } from '@/services/cms.service';
+import { api } from '@/services/apiClient';
 
 export default function AdminSettingsPage() {
   const { session, logout } = useAdminAuth();
@@ -36,6 +38,14 @@ export default function AdminSettingsPage() {
   const [spActive, setSpActive] = useState(true);
   const [showOptionalFields, setShowOptionalFields] = useState(false);
   const [editingSpId, setEditingSpId] = useState<string | null>(null);
+
+  // Real TOTP 2FA state
+  const [totpEnabled, setTotpEnabled] = useState(false);
+  const [totpLoading, setTotpLoading] = useState(true);
+  const [totpSetupData, setTotpSetupData] = useState<{ secret: string; qrCodeUrl: string } | null>(null);
+  const [totpCodeInput, setTotpCodeInput] = useState('');
+  const [totpMsg, setTotpMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [totpBusy, setTotpBusy] = useState(false);
 
   useEffect(() => {
     const storedOpen = localStorage.getItem('etims_reg_open');
@@ -80,6 +90,11 @@ export default function AdminSettingsPage() {
     SponsorsService.fetchAll()
       .then((list) => setSponsors(list))
       .catch(() => {});
+
+    api.get<{ success: boolean; totpEnabled: boolean }>('/auth/totp/status')
+      .then((res) => setTotpEnabled(Boolean(res?.totpEnabled)))
+      .catch(() => {})
+      .finally(() => setTotpLoading(false));
   }, []);
 
   const handleSaveRegistrationSettings = async (e: React.FormEvent) => {
@@ -224,12 +239,61 @@ export default function AdminSettingsPage() {
     }
 
     localStorage.clear();
+    sessionStorage.clear();
     setResetDone(true);
-    AuthService.logAudit('SUPER_ADMIN', session?.name || 'Super Admin', 'FACTORY_RESET', 'Cleared all session storage and mock databases.');
+    AuthService.logAudit('SUPER_ADMIN', session?.name || 'Super Admin', 'FACTORY_RESET_BROWSER', 'Cleared local browser cache and session storage (PostgreSQL preserved).');
     setTimeout(() => {
       logout();
       window.location.href = '/admin/login';
     }, 1500);
+  };
+
+  const handleStartTotpSetup = async () => {
+    setTotpBusy(true);
+    setTotpMsg(null);
+    try {
+      const res = await api.post<{ success: boolean; secret: string; qrCodeUrl: string }>('/auth/totp/setup', {});
+      setTotpSetupData({ secret: res.secret, qrCodeUrl: res.qrCodeUrl });
+      setTotpCodeInput('');
+    } catch (err: any) {
+      setTotpMsg({ kind: 'error', text: err?.message || 'Could not initialize authenticator setup.' });
+    } finally {
+      setTotpBusy(false);
+    }
+  };
+
+  const handleVerifyEnableTotp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!totpCodeInput.trim() || totpBusy) return;
+    setTotpBusy(true);
+    setTotpMsg(null);
+    try {
+      await api.post('/auth/totp/enable', { token: totpCodeInput.trim() });
+      setTotpEnabled(true);
+      setTotpSetupData(null);
+      setTotpCodeInput('');
+      setTotpMsg({ kind: 'success', text: 'Multi-Factor Authentication (TOTP) is now ACTIVE for your admin login.' });
+    } catch (err: any) {
+      setTotpMsg({ kind: 'error', text: err?.message || 'Invalid 6-digit authenticator code.' });
+    } finally {
+      setTotpBusy(false);
+    }
+  };
+
+  const handleDisableTotp = async () => {
+    if (!confirm('Disable Two-Factor Authenticator (TOTP) for your admin account?')) return;
+    setTotpBusy(true);
+    setTotpMsg(null);
+    try {
+      await api.post('/auth/totp/disable', {});
+      setTotpEnabled(false);
+      setTotpSetupData(null);
+      setTotpMsg({ kind: 'success', text: 'TOTP Multi-Factor Authentication disabled for your account.' });
+    } catch (err: any) {
+      setTotpMsg({ kind: 'error', text: err?.message || 'Failed to disable TOTP.' });
+    } finally {
+      setTotpBusy(false);
+    }
   };
 
   return (
@@ -717,7 +781,7 @@ export default function AdminSettingsPage() {
         </div>
       </div>
 
-      {/* MFA Security Setting */}
+      {/* MFA Security Setting (Live TOTP Authenticator) */}
       <div className="card-academic mb-4" style={{ padding: '2rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
           <div className="icon-tile icon-tile-purple">
@@ -728,29 +792,127 @@ export default function AdminSettingsPage() {
               Multi-Factor Authentication (TOTP)
             </h3>
             <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-              Hardware token / Authenticator app integration
+              2FA Google Authenticator / Authy protection for your Staff Admin login
             </span>
           </div>
         </div>
 
-        <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1rem', borderRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        {totpMsg && (
+          <div
+            style={{
+              backgroundColor: totpMsg.kind === 'success' ? 'var(--green-50)' : 'var(--red-50)',
+              color: totpMsg.kind === 'success' ? 'var(--green-700)' : 'var(--red-600)',
+              padding: '0.7rem 0.9rem',
+              borderRadius: 'var(--radius-md)',
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              marginBottom: '1rem',
+            }}
+          >
+            {totpMsg.text}
+          </div>
+        )}
+
+        <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1rem 1.25rem', borderRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
             <div style={{ fontWeight: 700, color: 'var(--navy-900)', fontSize: '0.875rem' }}>
-              Enforce TOTP for Staff Logins
+              Authenticator Status: {totpLoading ? 'Checking…' : totpEnabled ? 'ENABLED (Protected)' : 'Not Enabled'}
             </div>
             <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-              Coming in Release 2 (Backend NestJS / RFC 6238 TOTP)
+              Requires a 6-digit authenticator app code at login when enabled.
             </div>
           </div>
 
-          <label style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px' }}>
-            <input type="checkbox" disabled style={{ opacity: 0, width: 0, height: 0 }} />
-            <span style={{ position: 'absolute', cursor: 'not-allowed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'var(--border-strong)', borderRadius: '24px' }} />
-          </label>
+          {!totpLoading && (
+            totpEnabled ? (
+              <button
+                type="button"
+                onClick={handleDisableTotp}
+                disabled={totpBusy}
+                style={{ padding: '0.45rem 0.95rem', fontSize: '0.8rem', fontWeight: 700, backgroundColor: 'var(--red-50)', color: 'var(--red-600)', border: '1px solid #FECACA', borderRadius: '8px', cursor: 'pointer' }}
+              >
+                {totpBusy ? 'Updating…' : 'Disable TOTP'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleStartTotpSetup}
+                disabled={totpBusy}
+                className="btn-primary"
+                style={{ padding: '0.45rem 1rem', fontSize: '0.8rem' }}
+              >
+                {totpBusy ? 'Initializing…' : 'Enable TOTP 2FA'}
+              </button>
+            )
+          )}
         </div>
+
+        {totpSetupData && (
+          <form onSubmit={handleVerifyEnableTotp} style={{ marginTop: '1.25rem', padding: '1.25rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', backgroundColor: 'var(--surface)' }}>
+            <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              <img src={totpSetupData.qrCodeUrl} alt="TOTP Authenticator QR Code" style={{ width: '130px', height: '130px', borderRadius: '8px', border: '1px solid var(--border)' }} />
+              <div style={{ flex: 1, minWidth: '220px' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--navy-900)', marginBottom: '0.35rem' }}>
+                  1. Scan QR code in Google Authenticator / Authy
+                </div>
+                <div style={{ fontSize: '0.74rem', color: 'var(--muted)', fontFamily: 'var(--font-mono)', marginBottom: '0.75rem' }}>
+                  Manual Key: {totpSetupData.secret}
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <input
+                    type="text"
+                    required
+                    maxLength={6}
+                    value={totpCodeInput}
+                    onChange={(e) => setTotpCodeInput(e.target.value.replace(/\D/g, ''))}
+                    placeholder="Enter 6-digit code"
+                    className="form-control-custom"
+                    style={{ width: '165px', fontFamily: 'var(--font-mono)' }}
+                  />
+                  <button type="submit" disabled={totpBusy || totpCodeInput.length < 6} className="btn-primary" style={{ padding: '0.45rem 1rem', fontSize: '0.82rem' }}>
+                    {totpBusy ? 'Verifying…' : 'Verify & Activate'}
+                  </button>
+                  <button type="button" onClick={() => setTotpSetupData(null)} className="btn-secondary" style={{ padding: '0.45rem 0.9rem', fontSize: '0.82rem' }}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          </form>
+        )}
       </div>
 
-      {/* Factory Reset / Clear Data */}
+      {/* High-Security Database Participant Directory & Deletion Launcher */}
+      {session?.role === 'SUPER_ADMIN' && (
+        <div className="card-academic mb-4" style={{ padding: '2rem', border: '1px solid #FECACA', backgroundColor: 'var(--surface)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.9rem' }}>
+            <div className="icon-tile" style={{ backgroundColor: 'var(--red-50)', color: 'var(--red-600)' }}>
+              <Users size={20} />
+            </div>
+            <div>
+              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--burgundy)', margin: 0 }}>
+                Participant Directory &amp; Secure Database Deletion
+              </h3>
+              <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+                Super Admin Only — view every participant profile in PostgreSQL and safely remove test/duplicate entries using typed confirmation
+              </span>
+            </div>
+          </div>
+          <p style={{ fontSize: '0.82rem', color: 'var(--muted)', lineHeight: 1.5, marginBottom: '1.15rem' }}>
+            Opens the dedicated Participants Cleanup Console displaying full names, emails, participant codes, payment status, and paper counts. Each deletion requires manually re-typing a strict security phrase so no database record can ever be removed by accident.
+          </p>
+          <Link
+            href="/admin/settings/participants"
+            className="btn-primary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', textDecoration: 'none' }}
+          >
+            <span>Open Participant Management &amp; Deletion</span>
+            <ArrowRight size={16} />
+          </Link>
+        </div>
+      )}
+
+      {/* Factory Reset Browser Store (Local Cache Only) */}
       <div className="card-academic" style={{ padding: '2rem', border: '1px solid #FECACA' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
           <div className="icon-tile" style={{ backgroundColor: 'var(--red-50)', color: 'var(--red-600)' }}>
@@ -758,16 +920,16 @@ export default function AdminSettingsPage() {
           </div>
           <div>
             <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--red-700)', margin: 0 }}>
-              Factory Reset Browser Store
+              Factory Reset Browser Store (Local Cache Only)
             </h3>
             <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-              Destructive action: removes all local registrations, mock payments, and test submissions
+              Clears only this browser’s localStorage / sessionStorage cache and signs out your active tab — PostgreSQL database records remain completely untouched
             </span>
           </div>
         </div>
 
         <p style={{ fontSize: '0.8125rem', color: 'var(--muted)', marginBottom: '1.25rem', lineHeight: 1.5 }}>
-          To confirm reset of all demo data, type <code>RESET ETIMS</code> below and click the confirmation button.
+          Use this to reset UI preferences or cached browser state on this device. To proceed, type <code>RESET ETIMS</code> below and click confirm.
         </p>
 
         {resetDone ? (

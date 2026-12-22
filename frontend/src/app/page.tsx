@@ -735,18 +735,30 @@ export default function HomePage() {
       {/* ==========================================================================
           INTERACTIVE MILESTONE COUNTDOWN SWITCHER (#countdown)
           ========================================================================== */}
-      <section id="countdown" style={{ padding: '3.75rem 1rem', background: 'var(--bg-blush)', borderBottom: '1px solid var(--border)' }}>
+      <section id="countdown" style={{ padding: '4.5rem 1rem', background: 'var(--bg-blush)', borderBottom: '1px solid var(--border)' }}>
         <ScrollReveal>
-          <div style={{ maxWidth: '1140px', margin: '0 auto' }}>
+          <div style={{ maxWidth: '1120px', margin: '0 auto' }}>
             <BrochureSectionHeader
-              eyebrow="UNIFIED CONFERENCE SCHEDULE & ROADMAP"
-              title="Important Dates, Roadmap & Live Countdown"
-              subtitle="Click any milestone on the left to inspect its submission details, provisional schedule, and live countdown timer."
+              eyebrow="KEY DATES & ACADEMIC ROADMAP"
+              title="Conference Dates & Milestone Tracker"
+              subtitle="Select any conference milestone below to review its timeline details and live countdown."
             />
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', alignItems: 'stretch', marginBottom: '1.25rem' }}>
-              {/* Left: Unified Numbered Interactive Milestones + Roadmap */}
-              <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '20px', padding: '1.15rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.5rem', boxShadow: 'var(--shadow-sm)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.75rem', alignItems: 'stretch' }}>
+              {/* Left: Clean Executive Milestone Selector */}
+              <div
+                style={{
+                  background: 'var(--surface)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '22px',
+                  padding: '1.25rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '0.6rem',
+                  boxShadow: 'var(--shadow-sm)',
+                }}
+              >
                 {countdownMilestones.map((m, idx) => {
                   const isActive = activeCountdownTarget.label === m.label;
                   const roadmapMatch = milestonesList[idx];
@@ -763,29 +775,34 @@ export default function HomePage() {
                         width: '100%',
                         textAlign: 'left',
                         background: isActive
-                          ? (isConferenceNode ? 'linear-gradient(90deg, var(--teal-soft) 0%, var(--bg-cream) 100%)' : 'var(--brand-rose-soft)')
-                          : 'var(--bg-blush)',
+                          ? (isConferenceNode ? 'linear-gradient(90deg, rgba(13, 148, 136, 0.08) 0%, var(--bg-cream) 100%)' : 'var(--brand-rose-soft)')
+                          : 'transparent',
                         color: isActive ? 'var(--burgundy)' : 'var(--text)',
                         border: isActive
                           ? `1.5px solid ${isConferenceNode ? 'var(--gold-bright)' : 'var(--brand-rose)'}`
                           : '1px solid var(--border)',
-                        borderRadius: '12px',
-                        padding: '0.68rem 0.9rem',
+                        borderRadius: '14px',
+                        padding: '0.85rem 1.1rem',
                         cursor: 'pointer',
-                        transition: 'all 0.15s ease',
-                        boxShadow: isActive ? '0 4px 12px rgba(190, 24, 93, 0.14)' : 'none',
-                        gap: '0.75rem',
+                        transition: 'all 0.18s ease',
+                        boxShadow: isActive ? '0 4px 14px rgba(190, 24, 93, 0.1)' : 'none',
+                        gap: '0.85rem',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', minWidth: 0, flex: 1 }}>
                         <span
                           style={{
-                            width: '22px',
-                            height: '22px',
+                            width: '26px',
+                            height: '26px',
                             borderRadius: '50%',
-                            background: isConferenceNode ? 'linear-gradient(135deg, #FBBF24, #B45309)' : isActive ? 'var(--brand-rose)' : 'var(--burgundy)',
-                            color: '#FFFFFF',
-                            fontSize: '0.68rem',
+                            background: isConferenceNode
+                              ? 'linear-gradient(135deg, #FBBF24, #B45309)'
+                              : isActive
+                              ? 'var(--brand-rose)'
+                              : 'var(--bg-cream)',
+                            border: isActive || isConferenceNode ? 'none' : '1px solid var(--border-strong)',
+                            color: isActive || isConferenceNode ? '#FFFFFF' : 'var(--burgundy)',
+                            fontSize: '0.75rem',
                             fontWeight: 800,
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -794,73 +811,92 @@ export default function HomePage() {
                             fontFamily: 'var(--font-sans)',
                           }}
                         >
-                          {idx + 1}
+                          {String(idx + 1).padStart(2, '0')}
                         </span>
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontFamily: 'var(--font-sans)', fontSize: '0.88rem', fontWeight: isActive ? 800 : 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {m.label}
-                          </div>
-                          {roadmapMatch?.desc && (
-                            <div style={{ fontSize: '0.72rem', color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {roadmapMatch.desc}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0 }}>
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', fontWeight: 800, color: isActive ? 'var(--brand-rose)' : 'var(--accent-gold)' }}>
-                          {roadmapMatch?.date || m.date.split('T')[0].split('-').reverse().join(' ')}
-                        </span>
-                        <span style={{ fontSize: '0.6rem', fontWeight: 700, color: 'var(--info-blue)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                          {roadmapMatch?.badge || 'PROVISIONAL'}
+                        <span
+                          style={{
+                            fontFamily: 'var(--font-sans)',
+                            fontSize: '0.96rem',
+                            fontWeight: isActive ? 800 : 600,
+                            color: isActive ? 'var(--burgundy)' : 'var(--text)',
+                            lineHeight: 1.3,
+                          }}
+                        >
+                          {m.label}
                         </span>
                       </div>
+
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: '0.82rem',
+                          fontWeight: 700,
+                          color: isActive ? 'var(--brand-rose)' : 'var(--accent-gold)',
+                          background: isActive ? 'var(--surface)' : 'var(--bg-blush)',
+                          border: '1px solid var(--border)',
+                          padding: '0.25rem 0.65rem',
+                          borderRadius: '999px',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {roadmapMatch?.date || m.date.split('T')[0].split('-').reverse().join(' ')}
+                      </span>
                     </button>
                   );
                 })}
               </div>
 
-              {/* Right: Bright Live Countdown Card + Quick Roadmap Summary */}
+              {/* Right: Institutional Spotlight & Live Countdown Card */}
               <LiveCard
                 style={{
                   background: 'var(--surface)',
                   borderTop: '4px solid var(--gold-bright)',
-                  borderRadius: '20px',
-                  padding: '1.85rem',
+                  borderRadius: '22px',
+                  padding: '2.15rem',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
                 }}
               >
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.65rem' }}>
-                    <span style={{ display: 'inline-block', background: 'var(--info-blue-soft)', border: '1px solid var(--blue-200)', borderRadius: '999px', padding: '0.18rem 0.8rem', fontSize: '0.68rem', fontWeight: 800, color: 'var(--info-blue)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase' }}>
-                      Active Milestone Target
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
+                    <span style={{ display: 'inline-block', background: 'var(--info-blue-soft)', border: '1px solid var(--blue-200)', borderRadius: '999px', padding: '0.24rem 0.85rem', fontSize: '0.72rem', fontWeight: 800, color: 'var(--info-blue)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Selected Milestone
                     </span>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--burgundy)', background: 'var(--bg-blush)', padding: '0.18rem 0.7rem', borderRadius: '999px', border: '1px solid var(--border)' }}>
+                    <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--burgundy)', background: 'var(--bg-blush)', padding: '0.24rem 0.8rem', borderRadius: '999px', border: '1px solid var(--border)' }}>
                       NSIT Bihta • Physical Mode
                     </span>
                   </div>
-                  <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.45rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.25rem' }}>
+
+                  <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.75rem', fontWeight: 700, color: 'var(--burgundy)', marginBottom: '0.35rem', lineHeight: 1.2 }}>
                     {activeCountdownTarget.label}
                   </h4>
-                  <p style={{ fontFamily: 'var(--font-body)', fontSize: '0.96rem', color: 'var(--accent-gold)', fontStyle: 'italic', marginBottom: '1.25rem', fontWeight: 600 }}>
+                  <p style={{ fontFamily: 'var(--font-body)', fontSize: '1.05rem', color: 'var(--accent-gold)', fontStyle: 'italic', marginBottom: '0.5rem', fontWeight: 600 }}>
                     {activeCountdownTarget.subtitle}
                   </p>
+                  {(() => {
+                    const activeIdx = countdownMilestones.findIndex((x) => x.label === activeCountdownTarget.label);
+                    const detailDesc = activeIdx >= 0 ? milestonesList[activeIdx]?.desc : null;
+                    return detailDesc ? (
+                      <p style={{ fontFamily: 'var(--font-sans)', fontSize: '0.9rem', color: 'var(--muted)', lineHeight: 1.55, marginBottom: '1.5rem' }}>
+                        {detailDesc}
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(52px, 1fr))', gap: '0.6rem', marginBottom: '1.35rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(58px, 1fr))', gap: '0.75rem', marginBottom: '1.5rem' }}>
                   {[
                     { label: 'Days', val: timeLeft.days, accent: 'var(--brand-rose)' },
                     { label: 'Hours', val: timeLeft.hours, accent: 'var(--accent-gold)' },
                     { label: 'Mins', val: timeLeft.minutes, accent: 'var(--brand-rose)' },
                     { label: 'Secs', val: timeLeft.seconds, accent: 'var(--info-blue)' },
                   ].map((item) => (
-                    <div key={item.label} style={{ background: 'var(--bg-blush)', border: '1px solid var(--border-strong)', borderRadius: '12px', padding: '0.8rem 0.25rem', textAlign: 'center' }}>
-                      <div style={{ fontSize: '1.5rem', fontWeight: 800, color: item.accent, fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>
+                    <div key={item.label} style={{ background: 'var(--bg-blush)', border: '1px solid var(--border-strong)', borderRadius: '14px', padding: '1rem 0.35rem', textAlign: 'center' }}>
+                      <div style={{ fontSize: '1.75rem', fontWeight: 800, color: item.accent, fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>
                         {item.val}
                       </div>
-                      <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--muted)', fontFamily: 'var(--font-sans)', marginTop: '0.25rem', fontWeight: 700 }}>
+                      <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', color: 'var(--muted)', fontFamily: 'var(--font-sans)', marginTop: '0.35rem', fontWeight: 700, letterSpacing: '0.05em' }}>
                         {item.label}
                       </div>
                     </div>
@@ -868,24 +904,19 @@ export default function HomePage() {
                 </div>
 
                 <div>
-                  <div style={{ background: 'var(--bg-ivory)', border: '1px solid var(--border)', borderRadius: '12px', padding: '0.75rem 1rem', marginBottom: '1rem', fontSize: '0.82rem', color: 'var(--muted)', fontFamily: 'var(--font-sans)', display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                    <Calendar size={16} style={{ color: 'var(--accent-gold)', flexShrink: 0 }} />
-                    <span>Early registration closes <strong style={{ color: 'var(--burgundy)' }}>20 June 2027</strong> · Final registration closes <strong style={{ color: 'var(--burgundy)' }}>10 July 2027</strong>.</span>
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
-                    <Link href="/participant/signup" className="btn-gold" style={{ padding: '0.55rem 1.25rem', fontSize: '0.82rem' }}>
-                      Register Early
+                  <div style={{ display: 'flex', justifyContent: 'center', gap: '0.7rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                    <Link href="/participant/signup" className="btn-gold" style={{ padding: '0.62rem 1.35rem', fontSize: '0.86rem' }}>
+                      Register Now
                     </Link>
-                    <Link href="/important-dates" className="btn-secondary" style={{ padding: '0.55rem 1.15rem', fontSize: '0.82rem' }}>
+                    <Link href="/important-dates" className="btn-secondary" style={{ padding: '0.62rem 1.25rem', fontSize: '0.86rem' }}>
                       All Important Dates
                     </Link>
-                    <Link href="/schedule" className="btn-secondary" style={{ padding: '0.55rem 1.15rem', fontSize: '0.82rem' }}>
+                    <Link href="/schedule" className="btn-secondary" style={{ padding: '0.62rem 1.25rem', fontSize: '0.86rem' }}>
                       Day Timetable
                     </Link>
                   </div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--muted)', fontFamily: 'var(--font-body)', borderTop: '1px solid var(--border)', paddingTop: '0.55rem', textAlign: 'center', fontStyle: 'italic' }}>
-                    *Dates are tentative &amp; provisional; subject to institutional and publisher approval.
+                  <div style={{ fontSize: '0.78rem', color: 'var(--muted)', fontFamily: 'var(--font-body)', borderTop: '1px solid var(--border)', paddingTop: '0.7rem', textAlign: 'center', fontStyle: 'italic' }}>
+                    *Provisional academic schedule; subject to institutional and publisher approval.
                   </div>
                 </div>
               </LiveCard>

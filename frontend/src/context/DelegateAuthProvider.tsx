@@ -70,7 +70,10 @@ export const DelegateAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
 
     const currentSession = DelegateService.getSession();
-    const fallbackToken = typeof window !== 'undefined' ? localStorage.getItem('etims.jwt_token') : null;
+    const fallbackToken =
+      typeof window !== 'undefined'
+        ? sessionStorage.getItem('etims.jwt_token') || localStorage.getItem('etims.jwt_token')
+        : null;
     const activeToken = currentSession?.token || fallbackToken;
 
     if (!activeToken || isJwtLocallyExpired(activeToken)) {
@@ -83,6 +86,22 @@ export const DelegateAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     if (currentSession) {
       setSession(currentSession);
+    } else {
+      // Reconstruct immediate session from valid JWT payload while /auth/me hydrates
+      try {
+        const parts = activeToken.split('.');
+        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+        if (payload?.userId) {
+          const restored = DelegateService.createSession(
+            { id: payload.userId, email: payload.email || '', mobile: '' },
+            payload.name || '',
+            activeToken
+          );
+          setSession(restored);
+        }
+      } catch {
+        // wait for /auth/me
+      }
     }
 
     const run = (async () => {
@@ -108,7 +127,7 @@ export const DelegateAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
           setProfile(res.profile || null);
         }
       } catch (err: any) {
-        if (err?.status === 401 || err?.status === 404) {
+        if (err?.status === 401) {
           DelegateService.clearSession();
           setSession(null);
           setAccount(null);
@@ -126,6 +145,23 @@ export const DelegateAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
   useEffect(() => {
     refreshProfile().finally(() => setIsLoading(false));
   }, [refreshProfile]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'etims_auth_signout' || (e.key === 'etims.jwt_token' && !e.newValue)) {
+        const stillHasToken = localStorage.getItem('etims.jwt_token') || sessionStorage.getItem('etims.jwt_token');
+        if (!stillHasToken) {
+          DelegateService.clearSession();
+          setSession(null);
+          setAccount(null);
+          setProfile(null);
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const loginWithToken = (token: string, user: ApiUser, initialProfile?: DelegateProfile | null) => {
     const displayName = initialProfile?.fullName || user.name;

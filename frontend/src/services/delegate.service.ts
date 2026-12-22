@@ -16,47 +16,66 @@ export interface DelegateSession {
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days (matches JWT_EXPIRES_IN)
 
 export const DelegateService = {
-  // Session token persistence only (no passwords or user registries stored in localStorage)
+  // Session persistence (survives page refresh across sessionStorage + localStorage; isolated per role at login)
   saveSession(session: DelegateSession): DelegateSession {
     StorageService.set(STORE_KEYS.DELEGATE_SESSION, session);
-    if (typeof window !== 'undefined' && session.token) {
-      sessionStorage.setItem('etims.jwt_token', session.token);
-      localStorage.removeItem('etims.jwt_token');
-      localStorage.removeItem(STORE_KEYS.DELEGATE_SESSION);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(STORE_KEYS.DELEGATE_SESSION, JSON.stringify(session));
+      } catch {
+        // ignore storage quota errors
+      }
+      if (session.token) {
+        sessionStorage.setItem('etims.jwt_token', session.token);
+        try {
+          localStorage.setItem('etims.jwt_token', session.token);
+        } catch {
+          // ignore
+        }
+      }
     }
     return session;
   },
 
   createSession(account: Pick<DelegateAccount, 'id' | 'email' | 'mobile'>, name?: string, token?: string): DelegateSession {
+    const now = Date.now();
     const session: DelegateSession = {
       delegateId: account.id,
       email: account.email,
       mobile: account.mobile,
       name,
       token,
-      loginTime: Date.now(),
-      expiresAt: Date.now() + 30 * 60 * 1000, // 30 min inactivity timeout
+      loginTime: now,
+      expiresAt: now + SESSION_DURATION_MS,
     };
     return this.saveSession(session);
   },
 
   getSession(): DelegateSession | null {
-    const session = StorageService.get<DelegateSession | null>(STORE_KEYS.DELEGATE_SESSION, null);
-    if (!session) {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem(STORE_KEYS.DELEGATE_SESSION);
-        localStorage.removeItem('etims.jwt_token');
+    let session = StorageService.get<DelegateSession | null>(STORE_KEYS.DELEGATE_SESSION, null);
+    if (!session && typeof window !== 'undefined') {
+      try {
+        const rawLocal = localStorage.getItem(STORE_KEYS.DELEGATE_SESSION);
+        if (rawLocal) {
+          session = JSON.parse(rawLocal) as DelegateSession;
+        }
+      } catch {
+        session = null;
       }
+    }
+    if (!session) {
       return null;
     }
-    const INACTIVITY_LIMIT_MS = 30 * 60 * 1000; // 30 minutes
-    if (Date.now() > session.expiresAt || (session.loginTime && Date.now() - session.loginTime > INACTIVITY_LIMIT_MS)) {
+    if (typeof window !== 'undefined' && !session.token) {
+      session.token = sessionStorage.getItem('etims.jwt_token') || localStorage.getItem('etims.jwt_token') || undefined;
+    }
+    if (session.expiresAt && Date.now() > session.expiresAt) {
       this.clearSession();
       return null;
     }
-    // Refresh activity timestamp on session retrieval
-    session.expiresAt = Date.now() + INACTIVITY_LIMIT_MS;
-    StorageService.set(STORE_KEYS.DELEGATE_SESSION, session);
+    // Slide expiration forward on active retrieval (do not kill session based on initial loginTime)
+    session.expiresAt = Date.now() + SESSION_DURATION_MS;
+    this.saveSession(session);
     return session;
   },
 

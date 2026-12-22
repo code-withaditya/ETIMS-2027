@@ -296,3 +296,14 @@
 - **PostgreSQL Staff Admin RBAC & Super Admin Consolidation (`databasePg.ts`, `seedPg.ts`, `mail.service.ts`, `auth.controller.ts`, `auth.routes.ts`, `AdminAuthProvider.tsx`, `admin/staff/page.tsx`):**
   - Added `allowed_routes_json` to `users` (`schema_version` bumped to `5`), eliminated duplicate `SUPER_ADMIN` seeding in `seedPg.ts` when `ADMIN_EMAIL` is set, built `GET/POST/PATCH/DELETE /api/auth/staff` and `PUT /api/auth/super-credentials`, and emailed newly created/reset Staff Admins via `'staff_admin_created'` template without logging raw passwords in `email_logs`.
 - **Verification:** `backend` (`npx tsc` exit `0`), `frontend` (`next build` `85/85` static pages, exit `0`), and isolated `test_etims` schema E2E script (`scratch/verify_updates.js` exit `0`, real Gmail SMTP delivery confirmed, `test_etims` dropped cleanly).
+
+---
+
+## SESSION REFRESH FIX, CLEAN ROADMAP, VENUE MAP, TOTP WIRING & SECURE PARTICIPANT DELETION *(Done)*
+- **Session Refresh Persistence (`delegate.service.ts`, `DelegateAuthProvider.tsx`, `auth.service.ts`):**
+  - Removed non-refreshed `loginTime` expiry checks and ensured `etims.jwt_token` + session metadata persist cleanly across page reloads without accidental logout (still isolated per role at login).
+- **Institutional Roadmap Redesign & Venue Interactive Map (`page.tsx`, `venue/page.tsx`, `next.config.js`):**
+  - Streamlined `#countdown` with larger readable rows, crisp single date badges, and cleaner typography; replaced undecided transit/helpdesk boxes on `/venue` with an embedded `"Meet Us Here!"` Google Map iframe (allowed via `frame-src` CSP).
+- **High-Security Participant Deletion, Live TOTP 2FA & Browser Reset Clarification (`delegates.controller.ts`, `delegates.routes.ts`, `admin/settings/page.tsx`, `admin/settings/participants/page.tsx`):**
+  - Added `DELETE /api/delegates/:id` (`SUPER_ADMIN` only, requiring `confirmPhrase === "DELETE <email>"` + transactional cascade + `audit_logs`) and `/admin/settings/participants` directory console linked from `/admin/settings`.
+  - Wired `/admin/settings` TOTP 2FA card directly to `/api/auth/totp/*` and clarified that Factory Reset Browser Store only clears local browser cache/session storage without touching PostgreSQL.

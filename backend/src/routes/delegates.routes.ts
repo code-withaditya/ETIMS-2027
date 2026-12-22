@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { DelegatesController } from '../controllers/delegates.controller';
-import { requireAuth, requireStaff } from '../middleware/auth.middleware';
+import { requireAuth, requireRole, requireStaff } from '../middleware/auth.middleware';
 
 const router = Router();
 
@@ -14,5 +14,6 @@ router.get('/accommodation', requireAuth, requireStaff, DelegatesController.list
 router.post('/:id/accommodation', requireAuth, requireStaff, DelegatesController.decideAccommodation);
 router.get('/export', requireAuth, requireStaff, DelegatesController.exportCsv);
 router.get('/:id', requireAuth, requireStaff, DelegatesController.getDelegateDetails);
+router.delete('/:id', requireAuth, requireRole('SUPER_ADMIN'), DelegatesController.deleteDelegate);
 
 export default router;
