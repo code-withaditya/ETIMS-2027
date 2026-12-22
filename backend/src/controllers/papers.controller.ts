@@ -352,6 +352,13 @@ export class PapersController {
         'SELECT * FROM paper_authors WHERE paper_id = $1 ORDER BY author_order ASC',
         [paperId]
       );
+      const feeRegRes = await db.query(
+        `SELECT payment_status FROM registrations_visible
+         WHERE delegate_id = $1 AND payment_status IN ('VERIFIED','SUCCESS','PAID')
+         LIMIT 1`,
+        [delegateId]
+      );
+      const paymentVerified = feeRegRes.rows.length > 0;
 
       let mailResult: { success: boolean; error?: string } = { success: false };
       if (authorEmail) {
@@ -362,6 +369,7 @@ export class PapersController {
           paperTitle: cleanTitle,
           trackId: cleanTrackId,
           trackName,
+          paymentVerified,
           submittedDate: new Date(now).toLocaleDateString('en-IN', { dateStyle: 'medium' }),
           dedupeKey: `paper_submitted:${paperId}`,
         });

@@ -34,6 +34,7 @@ export default function AdminSubmissionsPage() {
   const [activeModalPaper, setActiveModalPaper] = useState<PaperSubmission | null>(null);
   const [newStatus, setNewStatus] = useState<PaperStatus>('under_screening');
   const [statusNote, setStatusNote] = useState('');
+  const [deepLinkPaperId, setDeepLinkPaperId] = useState<string | null>(null);
 
   const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [emailStatusMsg, setEmailStatusMsg] = useState<string | null>(null);
@@ -121,6 +122,17 @@ export default function AdminSubmissionsPage() {
   };
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      const qPaper = sp.get('paperId');
+      const qSearch = sp.get('search');
+      if (qPaper) {
+        setDeepLinkPaperId(qPaper);
+        setSearch(qPaper);
+      } else if (qSearch) {
+        setSearch(qSearch);
+      }
+    }
     refreshPapers();
     const storedAi = localStorage.getItem('etims_ai_paper_review_enabled');
     if (storedAi !== null) {
@@ -134,6 +146,18 @@ export default function AdminSubmissionsPage() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!deepLinkPaperId || papers.length === 0) return;
+    const match = papers.find((p) => p.id.toLowerCase() === deepLinkPaperId.toLowerCase());
+    if (match) {
+      setActiveModalPaper(match);
+      setNewStatus(match.status);
+      setStatusNote(match.statusNote || '');
+      setShowPdfPreview(true);
+      setDeepLinkPaperId(null);
+    }
+  }, [deepLinkPaperId, papers]);
 
   const handleToggleAiReview = () => {
     const nextState = !aiReviewEnabled;

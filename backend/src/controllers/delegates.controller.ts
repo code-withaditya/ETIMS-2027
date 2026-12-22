@@ -207,11 +207,28 @@ export class DelegatesController {
       ]);
 
       const savedRes = await db.query('SELECT * FROM delegate_profiles WHERE delegate_id = $1', [delegateId]);
+      const mappedProfile = mapProfileRow(savedRes.rows[0]);
+
+      // Send Registration Completed confirmation email (deduplicated per delegateId)
+      if (mappedProfile?.email) {
+        sendMail('registration_success', {
+          to: mappedProfile.email,
+          name: mappedProfile.fullName,
+          delegateId: mappedProfile.participantCode || delegateId,
+          email: mappedProfile.email,
+          mobile: mappedProfile.mobile,
+          category: mappedProfile.delegateType,
+          institution: mappedProfile.institution,
+          dedupeKey: `profile_completed:${delegateId}`,
+        }).catch((mailErr) => {
+          console.error('[Profile Registration Success Mail Error]:', mailErr);
+        });
+      }
 
       res.json({
         success: true,
         message: 'Profile saved successfully.',
-        profile: mapProfileRow(savedRes.rows[0]),
+        profile: mappedProfile,
       });
     } catch (error: any) {
       console.error('[Save Profile Error]', error);
@@ -231,11 +248,25 @@ export class DelegatesController {
                COALESCE(dp.delegate_type, 'student') as delegate_type,
                COALESCE(dp.institution, 'ETIMS Participant') as institution,
                dp.full_name, dp.department, dp.designation, dp.city, dp.state, dp.country,
-               dp.fee_category_code, dp.is_complete, dp.participant_code, dp.profile_json,
-               r.id as registration_id, r.payment_status, r.amount_paid, r.receipt_number
+               dp.fee_category_code, dp.is_complete, dp.participant_code, dp.dietary_preference, dp.profile_json,
+               r.id as registration_id, r.payment_status, r.amount_paid, r.receipt_number,
+               COALESCE(r.bank_ref_no, r.phonepe_txn_id) as transaction_id,
+               r.qr_payload, r.is_checked_in, r.paid_at
         FROM users u
         LEFT JOIN delegate_profiles dp ON u.id = dp.delegate_id
-        LEFT JOIN registrations_visible r ON u.id = r.delegate_id AND r.payment_status NOT IN ('REJECTED','CANCELLED','DUPLICATE')
+        LEFT JOIN LATERAL (
+          SELECT * FROM registrations_visible rv
+          WHERE rv.delegate_id = u.id
+          ORDER BY
+            CASE
+              WHEN rv.payment_status IN ('VERIFIED','SUCCESS','PAID') THEN 0
+              WHEN rv.payment_status = 'PENDING_VERIFICATION' THEN 1
+              WHEN rv.payment_status = 'PENDING' THEN 2
+              ELSE 3
+            END ASC,
+            rv.created_at DESC
+          LIMIT 1
+        ) r ON true
         WHERE UPPER(u.role) = 'DELEGATE'
           AND (u.is_hidden = false OR u.is_hidden IS NULL)
       `;
@@ -260,20 +291,58 @@ export class DelegatesController {
 
       query += ' ORDER BY u.created_at DESC';
 
-      const result = await db.query(query, params);
-       const delegates = result.rows.map((row: any) => ({
-         ...mapProfileRow({
-           ...row,
-           delegate_id: row.id,
-           full_name: row.full_name || row.name,
-         }),
-         id: row.id,
-         participantCode: row.participant_code || '-',
-         registrationId: row.registration_id || null,
-         paymentStatus: row.payment_status || 'UNPAID',
-         amountPaid: row.amount_paid ? Number(row.amount_paid) : 0,
-         receiptNumber: row.receipt_number || '',
-       }));
+      const [result, papersRes] = await Promise.all([
+        db.query(query, params),
+        db.query(
+          `SELECT id, delegate_id, title, track_id, track_name, status, screening_notes, file_name, created_at, updated_at
+           FROM papers_visible
+           ORDER BY created_at DESC`
+        ),
+      ]);
+
+      const papersByDelegate = new Map<string, any[]>();
+      for (const p of papersRes.rows) {
+        const list = papersByDelegate.get(p.delegate_id) || [];
+        list.push({
+          id: p.id,
+          title: p.title,
+          trackId: p.track_id,
+          trackName: p.track_name,
+          status: p.status,
+          screeningNotes: p.screening_notes || '',
+          fileName: p.file_name || '',
+          createdAt: p.created_at,
+          updatedAt: p.updated_at,
+        });
+        papersByDelegate.set(p.delegate_id, list);
+      }
+
+      const delegates = result.rows.map((row: any) => {
+        const pStatus = String(row.payment_status || 'UNPAID').toUpperCase();
+        const passIssued = ['VERIFIED', 'SUCCESS', 'PAID'].includes(pStatus);
+        const delegatePapers = papersByDelegate.get(row.id) || [];
+        return {
+          ...mapProfileRow({
+            ...row,
+            delegate_id: row.id,
+            full_name: row.full_name || row.name,
+          }),
+          id: row.id,
+          participantCode: row.participant_code || '-',
+          profileComplete: Boolean(row.is_complete),
+          registrationId: row.registration_id || null,
+          paymentStatus: pStatus,
+          passIssued,
+          transactionId: row.transaction_id || '',
+          amountPaid: row.amount_paid ? Number(row.amount_paid) : 0,
+          receiptNumber: row.receipt_number || '',
+          qrPayload: row.qr_payload || '',
+          isCheckedIn: Boolean(row.is_checked_in),
+          paidAt: row.paid_at || null,
+          paperCount: delegatePapers.length,
+          papers: delegatePapers,
+        };
+      });
 
       res.json({
         success: true,

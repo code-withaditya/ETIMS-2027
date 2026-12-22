@@ -87,6 +87,15 @@ export default function AdminIdCardsPage() {
   };
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      const qSearch = sp.get('search');
+      const qFilter = sp.get('filter');
+      if (qSearch) setSearch(qSearch);
+      if (qFilter === 'all' || qFilter === 'submitted' || qFilter === 'verified') {
+        setPaymentFilter(qFilter);
+      }
+    }
     loadAllData();
   }, []);
 

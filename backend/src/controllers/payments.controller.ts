@@ -8,6 +8,7 @@ import { ENV } from '../config/env';
 import { uploadFile } from '../services/storage.service';
 import { sendMail } from '../services/mail.service';
 import { generateReceiptPdfBuffer } from '../utils/receiptPdf';
+import { generatePassPdfBuffer } from '../utils/passPdf';
 
 export class PaymentsController {
   /**
@@ -331,15 +332,22 @@ export class PaymentsController {
       const recipientEmail = user?.email || user?.profile_email;
       const recipientName = user?.name || user?.profile_name || 'Delegate';
 
-       // Fire-and-forget email with attached PDF receipt: do not wait for delivery before responding.
+       // Fire-and-forget email with attached Official PDF Receipt AND Entry Pass PDF: do not wait for delivery before responding.
       const mailPromise = (async () => {
         if (!recipientEmail) return { success: false };
         try {
-          let pdfBuffer: Buffer | undefined;
+          const attachments: Array<{ filename: string; content: Buffer }> = [];
           try {
-            pdfBuffer = await generateReceiptPdfBuffer(registrationId);
+            const pdfBuffer = await generateReceiptPdfBuffer(registrationId);
+            attachments.push({ filename: `ETIMS2027_Invoice_Receipt_${registrationId}.pdf`, content: pdfBuffer });
           } catch (pdfErr) {
-            console.error('[Verify Email PDF Generation Error]:', pdfErr);
+            console.error('[Verify Email Receipt PDF Error]:', pdfErr);
+          }
+          try {
+            const passBuffer = await generatePassPdfBuffer(registrationId);
+            attachments.push({ filename: `ETIMS2027_Participant_Pass_${registrationId}.pdf`, content: passBuffer });
+          } catch (passErr) {
+            console.error('[Verify Email Pass PDF Error]:', passErr);
           }
 
           return await sendMail('payment_approved', {
@@ -354,7 +362,7 @@ export class PaymentsController {
             paymentDate: new Date(now).toLocaleDateString('en-IN', { dateStyle: 'medium' }),
             note: note || undefined,
             dedupeKey: `payment_approved:${registrationId}`,
-            attachments: pdfBuffer ? [{ filename: `ETIMS2027_Receipt_${registrationId}.pdf`, content: pdfBuffer }] : undefined,
+            attachments: attachments.length > 0 ? attachments : undefined,
           });
         } catch (err) {
           console.error('[Payment Email Background Error]:', err);

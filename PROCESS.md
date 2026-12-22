@@ -12,6 +12,25 @@
 
 ## Session Log
 
+### 2026-12-22 — Unified Admin Participant Tracker, Automated Lifecycle Emails, Photo on Pass & Track Paper Status Redesign
+- **Problem Identified:**
+  1. `/admin/delegates` only showed basic payment status and lacked paper counts, paper review statuses, direct links to verify submitted papers/payments or view ID cards, while sidebar/tabs still labeled the payment page "Registrations & PhonePe".
+  2. Lifecycle emails needed complete coverage: registration completion confirmation, BOTH official Invoice Receipt PDF + Participant Pass PDF attached on payment verification, distinct paid vs. fee-pending warnings on paper submission, and decision updates on paper review.
+  3. The Participant Pass (on `/participant/fees` and downloaded PDF) lacked the participant's portrait photo (with initials fallback), and `/papers/status` needed a clearer, richer paper review tracker.
+- **Fix Implemented:**
+  1. Expanded `DelegatesController.listDelegates` (`backend/src/controllers/delegates.controller.ts`) with `passIssued`, `paymentStatus`, `transactionId`, `receiptNumber`, `paperCount`, and `papers[]`; redesigned `frontend/src/app/admin/delegates/page.tsx` with interactive KPI filters, 1-click jump to `/admin/submissions?paperId=...` and `/admin/registrations?search=...&open=1`, and `ID Card` jump; updated deep-link auto-open support in `admin/submissions/page.tsx`, `admin/registrations/page.tsx`, and `admin/id-cards/page.tsx`, and renamed menu labels to `Registrations & Payments` in `AdminSidebar.tsx`, `AdminTabs.tsx`, and `admin/staff/page.tsx`.
+  2. Added registration completion email trigger in `delegates.controller.ts`, created `backend/src/utils/passPdf.ts` and attached both Pass PDF + Invoice Receipt PDF in `payments.controller.ts`, and added paid/unpaid fee branching in `papers.controller.ts` + `mail.service.ts`.
+  3. Added optional portrait photo + initials fallback to `frontend/src/utils/passPdf.ts`, `frontend/src/app/participant/fees/page.tsx`, and `frontend/src/app/participant/page.tsx`, and rebuilt `frontend/src/app/papers/status/page.tsx`.
+- **Files Modified / Created:**
+  - `backend/src/utils/passPdf.ts` (new), `backend/src/controllers/delegates.controller.ts`, `backend/src/controllers/payments.controller.ts`, `backend/src/controllers/papers.controller.ts`, `backend/src/services/mail.service.ts`
+  - `frontend/src/app/admin/delegates/page.tsx`, `frontend/src/app/admin/submissions/page.tsx`, `frontend/src/app/admin/registrations/page.tsx`, `frontend/src/app/admin/id-cards/page.tsx`, `frontend/src/app/admin/staff/page.tsx`
+  - `frontend/src/components/admin/AdminSidebar.tsx`, `frontend/src/components/admin/AdminTabs.tsx`
+  - `frontend/src/utils/passPdf.ts`, `frontend/src/app/participant/fees/page.tsx`, `frontend/src/app/participant/page.tsx`, `frontend/src/app/papers/status/page.tsx`, `PROGRESS.md`, `PROCESS.md`
+- **Verification & Test Steps:**
+  1. `cd backend; npm run build` (`npx tsc`) exited with code `0`.
+  2. `cd frontend; npm run build` (`next build`, `85/85` static pages) exited with code `0`.
+  3. Isolated `test_etims` schema E2E test (`scratch/test_delegates_mail_lifecycle.js`) passed (`ALL_LIFECYCLE_TESTS_PASSED`: `registration_success`, unpaid vs. paid `paper_submitted`, `payment_approved` with both Receipt + Pass PDF attachments, `ACCEPTED` review mail, and unified `GET /api/delegates` fields), then dropped `test_etims`.
+
 ### 2026-12-22 — Food Pass ID Card Badge (Default YES) & Admin Hostel Accommodation Allotment Module
 - **Problem Identified:**
   1. Relying strictly on a Meal QR scanner can cause operational friction at food counters; ID cards and passes needed a built-in visual Food Icon (`YES` / `NO`) badge, with Food preference defaulting to **Yes**.

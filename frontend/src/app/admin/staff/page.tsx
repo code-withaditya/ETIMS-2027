@@ -14,7 +14,7 @@ const ALL_FEATURES = [
   { route: '/admin/notice', label: 'Notice Manager' },
   { route: '/admin/staff', label: 'Staff Admins' },
   { route: '/admin/submissions', label: 'Submissions Review' },
-  { route: '/admin/registrations', label: 'Registrations & PhonePe' },
+  { route: '/admin/registrations', label: 'Registrations & Payments' },
   { route: '/admin/scan', label: 'Check-in Scanner' },
   { route: '/admin/volunteers', label: 'Student Volunteers' },
   { route: '/admin/accommodation', label: 'Hostel Accommodation' },

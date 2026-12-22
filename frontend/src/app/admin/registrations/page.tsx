@@ -71,8 +71,33 @@ export default function AdminRegistrationsPage() {
   };
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      const qSearch = sp.get('search') || sp.get('regId');
+      if (qSearch) {
+        setSearch(qSearch);
+        setStatusFilter('all');
+      }
+    }
     refreshList();
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || loading || registrations.length === 0) return;
+    const sp = new URLSearchParams(window.location.search);
+    const shouldOpen = sp.get('open') === '1';
+    const qReg = sp.get('regId') || sp.get('search');
+    if (shouldOpen && qReg && !activeModalReg) {
+      const qLower = qReg.toLowerCase();
+      const hit = registrations.find(
+        (r) =>
+          r.id.toLowerCase() === qLower ||
+          r.delegateEmail.toLowerCase() === qLower ||
+          (r.transactionId && r.transactionId.toLowerCase() === qLower)
+      );
+      if (hit) setActiveModalReg(hit);
+    }
+  }, [loading, registrations, activeModalReg]);
 
   const handleCsvUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

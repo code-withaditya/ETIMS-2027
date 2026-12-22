@@ -34,7 +34,7 @@ export const AdminTabs: React.FC = () => {
     { href: '/admin/certificates', label: 'Certificates Manager' },
     { href: '/admin/dates-fees', label: 'Dates & Fees Editor' },
     { href: '/admin/submissions', label: `Submissions Review (${paperCount})` },
-    { href: '/admin/registrations', label: `Registrations & PhonePe (${regCount})` },
+    { href: '/admin/registrations', label: `Registrations & Payments (${regCount})` },
     { href: '/admin/scan', label: 'Check-in Scanner' },
     { href: '/admin/ai-knowledge', label: 'AI Knowledge Base' },
     { href: '/admin/audit-log', label: `Audit Logs (${auditCount})` },

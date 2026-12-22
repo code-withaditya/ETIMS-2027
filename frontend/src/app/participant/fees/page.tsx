@@ -98,6 +98,9 @@ function DelegateFeesContent() {
         paidAt: activeReg.paidAt,
         amountInr: activeReg.amountInr,
         passTheme,
+        foodIncluded: profile?.mealNeeded !== false,
+        mealPreference: profile?.mealPreference || 'Vegetarian',
+        photoUrl: profile?.photoUrl,
       });
     } catch (err: any) {
       setPassDownloadError(err?.message || 'Failed to generate Pass PDF.');
@@ -501,11 +504,43 @@ function DelegateFeesContent() {
                   <div className="col-lg-8">
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                       
-                      {/* Name */}
-                      <div style={{ borderBottom: '1px solid rgba(190, 24, 93, 0.15)', paddingBottom: '0.75rem' }}>
-                        <span style={{ color: '#6B5B62', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, display: 'block', marginBottom: '0.2rem' }}>Delegate Full Name</span>
-                        <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#1F1A1C', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
-                          {activeReg.delegateName}
+                      {/* Name & Portrait Photo */}
+                      <div style={{ borderBottom: '1px solid rgba(190, 24, 93, 0.15)', paddingBottom: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <span style={{ color: '#6B5B62', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, display: 'block', marginBottom: '0.2rem' }}>Participant Full Name</span>
+                          <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#1F1A1C', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                            {activeReg.delegateName}
+                          </div>
+                        </div>
+                        <div
+                          style={{
+                            width: '62px',
+                            height: '62px',
+                            borderRadius: '14px',
+                            overflow: 'hidden',
+                            border: '2px solid #B45309',
+                            backgroundColor: '#FCE7F3',
+                            color: '#7A1F3D',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontWeight: 800,
+                            fontSize: '1.2rem',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {profile?.photoUrl ? (
+                            <img src={profile.photoUrl} alt={activeReg.delegateName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          ) : (
+                            <span>
+                              {(activeReg.delegateName || 'P')
+                                .split(' ')
+                                .map((n: string) => n[0])
+                                .join('')
+                                .slice(0, 2)
+                                .toUpperCase()}
+                            </span>
+                          )}
                         </div>
                       </div>
 

@@ -200,6 +200,7 @@ function DelegateDashboardContent() {
         passTheme: 'navy',
         foodIncluded: profile?.mealNeeded !== false,
         mealPreference: profile?.mealPreference || 'Vegetarian',
+        photoUrl: profile?.photoUrl,
       });
     } finally {
       setDownloadingPass(false);

@@ -58,7 +58,7 @@ export const AdminSidebar: React.FC = () => {
       items: [
         { href: '/admin/delegates', label: 'Participants', icon: Users },
         { href: '/admin/submissions', label: 'Submissions Review', icon: FileText, count: paperCount },
-        { href: '/admin/registrations', label: 'Registrations & PhonePe', icon: CreditCard, count: regCount, highlight: true },
+        { href: '/admin/registrations', label: 'Registrations & Payments', icon: CreditCard, count: regCount, highlight: true },
         { href: '/admin/scan', label: 'Check-in Scanner', icon: QrCode },
         { href: '/admin/volunteers', label: 'Student Volunteers', icon: UserCheck, count: volCount, highlight: volCount > 0 },
         { href: '/admin/accommodation', label: 'Hostel Accommodation', icon: Building2 },

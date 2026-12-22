@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import { createQrPassPayload } from './qrPayload';
 import { downloadBlobSafely } from './downloadBlob';
+import { getInitials } from './imageCompress';
 
 export interface PassPdfInput {
   registrationId: string;
@@ -17,6 +18,35 @@ export interface PassPdfInput {
   passTheme?: 'navy' | 'crest' | 'minimal';
   foodIncluded?: boolean;
   mealPreference?: string;
+  photoUrl?: string;
+}
+
+async function resolvePortraitJpeg(src?: string): Promise<string | null> {
+  if (!src) return null;
+  try {
+    if (src.startsWith('data:image/jpeg') || src.startsWith('data:image/jpg')) return src;
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.crossOrigin = 'anonymous';
+      i.onload = () => resolve(i);
+      i.onerror = () => reject(new Error('Image load failed'));
+      i.src = src;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = 240;
+    canvas.height = 240;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, 240, 240);
+    const scale = Math.max(240 / img.width, 240 / img.height);
+    const dw = img.width * scale;
+    const dh = img.height * scale;
+    ctx.drawImage(img, (240 - dw) / 2, Math.min(0, (240 - dh) * 0.2), dw, dh);
+    return canvas.toDataURL('image/jpeg', 0.85);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -112,9 +142,26 @@ export async function generateAndDownloadPassPdf(input: PassPdfInput): Promise<v
     130
   );
 
-  // Participant Details (right column)
+  // Participant Details + Optional Portrait Photo (right column)
   const colX = 86;
-  const maxW = pageWidth - colX - 22;
+  const photoBoxSize = 24;
+  const photoBoxX = pageWidth - 22 - photoBoxSize;
+  const photoBoxY = 56;
+  const maxW = photoBoxX - colX - 5;
+
+  const portraitJpeg = await resolvePortraitJpeg(input.photoUrl);
+  doc.setFillColor(252, 231, 240);
+  doc.setDrawColor(180, 83, 9);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(photoBoxX, photoBoxY, photoBoxSize, photoBoxSize, 2.5, 2.5, 'FD');
+  if (portraitJpeg) {
+    doc.addImage(portraitJpeg, 'JPEG', photoBoxX + 0.6, photoBoxY + 0.6, photoBoxSize - 1.2, photoBoxSize - 1.2);
+  } else {
+    doc.setTextColor(122, 31, 61);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text(getInitials(input.participantName), photoBoxX + photoBoxSize / 2, photoBoxY + photoBoxSize / 2 + 1.8, { align: 'center' });
+  }
 
   doc.setTextColor(180, 83, 9);
   doc.setFont('helvetica', 'bold');
@@ -123,11 +170,11 @@ export async function generateAndDownloadPassPdf(input: PassPdfInput): Promise<v
 
   doc.setTextColor(31, 26, 28);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14);
+  doc.setFontSize(13.5);
   const nameLines = doc.splitTextToSize(input.participantName || 'Participant', maxW);
   doc.text(nameLines, colX, 66.5);
 
-  const afterNameY = 66.5 + nameLines.length * 6;
+  const afterNameY = Math.max(66.5 + nameLines.length * 5.8, photoBoxY + photoBoxSize + 1);
 
   const rows: Array<[string, string]> = [
     ['PARTICIPANT ID', input.participantCode || input.registrationId],

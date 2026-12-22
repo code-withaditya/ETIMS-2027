@@ -70,6 +70,7 @@ export interface MailTemplateData {
   submittedDate?: string;
   reviewStatus?: string;
   decision?: string;
+  paymentVerified?: boolean;
   // Accommodation
   hostelBlock?: string;
   roomNumber?: string;
@@ -240,11 +241,11 @@ function buildMailPayload(type: MailTemplateType, data: MailTemplateData): { sub
             </div>
 
             <div style="background-color: #f8fafc; padding: 14px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 16px;">
-              <h4 style="margin: 0 0 8px 0; color: #7A1F3D;">Next Steps for Conference Attendance</h4>
+              <h4 style="margin: 0 0 8px 0; color: #7A1F3D;">Your Official Pass &amp; Fee Receipt Are Attached</h4>
               <ol style="margin: 0; padding-left: 20px; font-size: 13.5px; color: #334155; line-height: 1.65;">
-                <li>Open your <a href="${escapeHtml(passUrl)}">Fee &amp; QR Pass Portal</a> to download or print your QR Participant Pass and payment receipt.</li>
-                <li>Bring your QR Pass (digital or printed) and institutional ID card to the registration desk at <strong>NSIT Bihta, Patna</strong> on <strong>23–24 July 2027</strong>.</li>
-                <li>Track presentation schedules and notices on your Participant Dashboard.</li>
+                <li>Both your <strong>Official QR Participant Entry Pass PDF</strong> and <strong>Official Payment Receipt / Invoice PDF</strong> are attached to this email.</li>
+                <li>You can also open your <a href="${escapeHtml(passUrl)}">Fee &amp; QR Pass Portal</a> anytime to view or download them.</li>
+                <li>Carry your QR Pass (digital or printed) and institutional ID card to the registration desk at <strong>NSIT Bihta, Patna</strong> on <strong>23–24 July 2027</strong>.</li>
               </ol>
             </div>
 
@@ -262,15 +263,24 @@ function buildMailPayload(type: MailTemplateType, data: MailTemplateData): { sub
         ? `${data.trackId}${data.trackName ? ` — ${data.trackName}` : ''}`
         : data.trackName || 'Assigned Track';
       const submittedDate = data.submittedDate || new Date().toLocaleDateString('en-IN', { dateStyle: 'medium' });
-      const statusUrl = `${portalUrl}/participant/status`;
+      const statusUrl = `${portalUrl}/papers/status?id=${encodeURIComponent(paperId)}`;
+      const feesUrl = `${portalUrl}/participant/fees`;
+      const isFeeVerified = data.paymentVerified === true;
+      const feeStatusBlockText = isFeeVerified
+        ? 'Registration Fee Status: VERIFIED & APPROVED — Your paper submission and registration are complete.'
+        : `IMPORTANT — Registration Fee Pending: You have submitted your paper, however you have NOT yet paid / got approval for your registration fee. Please pay your registration fee at ${feesUrl} for further evaluation and review.`;
       return {
-        subject: `ETIMS 2027: Paper Received – ${paperId} (${trackLabel})`,
-        text: `Dear ${name},\n\nWe have received your manuscript submission for ETIMS 2027 at NSIT Bihta, Patna.\n\nSubmission Receipt:\n- Paper ID: ${paperId}\n- Track: ${trackLabel}\n- Paper Title: ${paperTitle}\n- Received On: ${submittedDate}\n- Current Status: Received / Under Technical Screening\n\nPlease retain your Paper ID (${paperId}) for all future correspondence. You can track screening and review progress in your Participant Portal (${statusUrl}).\n\nBest regards,\nETIMS 2027 Technical Program Committee\nNSIT Bihta, Patna`,
+        subject: isFeeVerified
+          ? `ETIMS 2027: Paper Submission Completed (${paperId})`
+          : `ETIMS 2027: Paper Received – Fee Payment Pending (${paperId})`,
+        text: `Dear ${name},\n\nWe have received your manuscript submission for ETIMS 2027 at NSIT Bihta, Patna.\n\nSubmission Receipt:\n- Paper ID: ${paperId}\n- Track: ${trackLabel}\n- Paper Title: ${paperTitle}\n- Received On: ${submittedDate}\n- Current Status: Received / Under Technical Screening\n\n${feeStatusBlockText}\n\nTrack your paper review progress anytime at: ${statusUrl}\n\nBest regards,\nETIMS 2027 Technical Program Committee\nNSIT Bihta, Patna`,
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 22px; border: 1px solid #e2e8f0; border-radius: 10px; background: #ffffff;">
-            <h2 style="color: #1e40af; margin-top: 0;">Paper Received — Submission Confirmed</h2>
+            <h2 style="color: ${isFeeVerified ? '#065f46' : '#1e40af'}; margin-top: 0;">
+              ${isFeeVerified ? 'Paper Submission Completed' : 'Paper Received — Registration Fee Pending'}
+            </h2>
             <p>Dear <strong>${escapeHtml(name)}</strong>,</p>
-            <p>Thank you for submitting your research paper to <strong>ETIMS 2027</strong>. Your manuscript has been received and queued for technical screening.</p>
+            <p>Thank you for submitting your research paper to <strong>ETIMS 2027</strong>. Your manuscript has been recorded for technical screening.</p>
 
             <div style="background-color: #eff6ff; padding: 15px; border-radius: 8px; margin: 16px 0; border: 1px solid #bfdbfe;">
               <h4 style="margin: 0 0 10px 0; color: #1e40af;">Submission Summary</h4>
@@ -283,7 +293,17 @@ function buildMailPayload(type: MailTemplateType, data: MailTemplateData): { sub
               </ul>
             </div>
 
-            <p style="font-size: 14px; color: #334155;">Please quote your Paper ID (<strong>${escapeHtml(paperId)}</strong>) in any correspondence. You can monitor status updates anytime at <a href="${escapeHtml(statusUrl)}">${escapeHtml(statusUrl)}</a>.</p>
+            ${
+              isFeeVerified
+                ? `<div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; padding: 13px; border-radius: 8px; margin-bottom: 16px; color: #166534; font-size: 13.5px;">
+                    <strong>Registration Fee Verified:</strong> Your payment is already approved and your paper submission is complete.
+                   </div>`
+                : `<div style="background-color: #fffbeb; border: 1px solid #fde68a; padding: 13px; border-radius: 8px; margin-bottom: 16px; color: #92400e; font-size: 13.5px;">
+                    <strong>Action Required — Registration Fee Not Verified:</strong> You have submitted your paper, but your conference registration fee is not yet paid or approved. Please <a href="${escapeHtml(feesUrl)}" style="color: #7A1F3D; font-weight: bold;">pay your registration fee</a> for further evaluation and review.
+                   </div>`
+            }
+
+            <p style="font-size: 14px; color: #334155;">Track your paper review status anytime at <a href="${escapeHtml(statusUrl)}">${escapeHtml(statusUrl)}</a>.</p>
             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
             <p style="font-size: 12px; color: #94a3b8; margin: 0;">ETIMS 2027 Technical Program Committee<br/>NSIT Bihta, Patna</p>
           </div>
