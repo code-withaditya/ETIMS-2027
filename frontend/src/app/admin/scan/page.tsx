@@ -544,6 +544,135 @@ export default function AdminScanPage() {
         </div>
       )}
 
+      <MealQrScannerCard />
+
+    </div>
+  );
+}
+
+function MealQrScannerCard() {
+  const [mealQrEnabled, setMealQrEnabled] = React.useState(false);
+  const [mealSlots, setMealSlots] = React.useState<string[]>(['Day 1 Lunch', 'Day 1 High Tea', 'Day 2 Lunch', 'Day 2 High Tea']);
+  const [selectedSlot, setSelectedSlot] = React.useState('Day 1 Lunch');
+  const [mealCode, setMealCode] = React.useState('');
+  const [mealLogs, setMealLogs] = React.useState<any[]>([]);
+  const [mealSummary, setMealSummary] = React.useState<any[]>([]);
+  const [mealResult, setMealResult] = React.useState<{ status: 'GREEN' | 'AMBER' | 'RED'; message: string; participant?: any } | null>(null);
+  const [scanning, setScanning] = React.useState(false);
+
+  const loadMealState = React.useCallback(async () => {
+    const data = await CheckinService.fetchMealConfigRemote();
+    setMealQrEnabled(data.mealQrEnabled);
+    if (data.mealSlots.length > 0) {
+      setMealSlots(data.mealSlots);
+      setSelectedSlot((prev) => (data.mealSlots.includes(prev) ? prev : data.mealSlots[0]));
+    }
+    setMealSummary(data.summary || []);
+    setMealLogs(data.recentLogs || []);
+  }, []);
+
+  React.useEffect(() => {
+    loadMealState();
+  }, [loadMealState]);
+
+  const handleMealScan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mealCode.trim() || scanning) return;
+    setScanning(true);
+    const res = await CheckinService.processMealScanRemote(mealCode.trim(), selectedSlot);
+    setMealResult(res);
+    setScanning(false);
+    setMealCode('');
+    loadMealState();
+  };
+
+  if (!mealQrEnabled) {
+    return (
+      <div className="card-academic" style={{ marginTop: '1.5rem', padding: '1.25rem 1.5rem', fontSize: '0.84rem', color: 'var(--muted)' }}>
+        <strong style={{ color: 'var(--navy-900)' }}>Meal Pass QR Scanner:</strong> Currently disabled by Admin/Faculty. Enable it anytime in <code>Registration &amp; Meal CMS</code>.
+      </div>
+    );
+  }
+
+  return (
+    <div className="card-academic" style={{ marginTop: '2rem', padding: '1.5rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+        <div>
+          <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0F766E', margin: 0 }}>
+            Meal Pass QR Scanner (Active)
+          </h3>
+          <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+            Scan or enter Participant ID / Meal QR to prevent duplicate meal claims
+          </span>
+        </div>
+        <select
+          value={selectedSlot}
+          onChange={(e) => setSelectedSlot(e.target.value)}
+          className="form-control-custom"
+          style={{ width: 'auto', minWidth: '180px' }}
+        >
+          {mealSlots.map((slot) => (
+            <option key={slot} value={slot}>{slot}</option>
+          ))}
+        </select>
+      </div>
+
+      <form onSubmit={handleMealScan} style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+        <input
+          type="text"
+          value={mealCode}
+          onChange={(e) => setMealCode(e.target.value)}
+          placeholder="Paste ETIMS27|MEAL|... or Participant Code"
+          className="form-control-custom"
+          style={{ flex: 1, minWidth: '220px', fontFamily: 'var(--font-mono)' }}
+          required
+        />
+        <button
+          type="submit"
+          disabled={scanning || !mealCode.trim()}
+          className="btn-primary"
+          style={{ backgroundColor: '#0F766E', borderColor: '#0F766E' }}
+        >
+          {scanning ? 'Checking...' : 'Verify Meal QR'}
+        </button>
+      </form>
+
+      {mealResult && (
+        <div
+          style={{
+            padding: '1rem',
+            borderRadius: '10px',
+            marginBottom: '1rem',
+            border: `2px solid ${mealResult.status === 'GREEN' ? '#10B981' : mealResult.status === 'AMBER' ? '#F59E0B' : '#EF4444'}`,
+            backgroundColor: mealResult.status === 'GREEN' ? '#ECFDF5' : mealResult.status === 'AMBER' ? '#FFFBEB' : '#FEF2F2',
+          }}
+        >
+          <div style={{ fontWeight: 800, color: mealResult.status === 'GREEN' ? '#065F46' : mealResult.status === 'AMBER' ? '#92400E' : '#991B1B' }}>
+            {mealResult.message}
+          </div>
+          {mealResult.participant && (
+            <div style={{ fontSize: '0.8rem', marginTop: '0.35rem', color: 'var(--text)' }}>
+              <strong>{mealResult.participant.name}</strong> • Menu: {mealResult.participant.mealPreference} • Slot: {mealResult.participant.mealSlot}
+            </div>
+          )}
+        </div>
+      )}
+
+      {mealSummary.length > 0 && (
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+          {mealSummary.map((row: any, idx: number) => (
+            <span key={idx} className="badge-pill" style={{ margin: 0 }}>
+              {row.meal_slot} • {row.meal_preference}: <strong>{row.served_count}</strong>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {mealLogs.length > 0 && (
+        <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+          Latest meal scans: {mealLogs.slice(0, 5).map((l: any) => `${l.participant_name} (${l.meal_slot})`).join(' • ')}
+        </div>
+      )}
     </div>
   );
 }

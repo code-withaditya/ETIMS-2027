@@ -53,11 +53,24 @@ export interface DelegateProfile {
   roleAtConference: ConferenceRole;
   tracksOfInterest: string[];
   accommodationNeeded: boolean;
+  accommodationStatus?: 'PENDING' | 'APPROVED' | 'NOT_ALLOTTED';
+  accommodationAllotment?: {
+    hostelBlock: string;
+    roomNumber: string;
+    fromDate: string;
+    toDate: string;
+    note?: string;
+    approvedBy?: string;
+    approvedAt?: string;
+  };
+  accommodationNote?: string;
   gender?: 'male' | 'female' | 'prefer_not_say';
   arrivalDate?: string;
   departureDate?: string;
-  mealPreference: MealPreference;
+  mealPreference: MealPreference | string;
+  mealNeeded?: boolean;
   accessibilityNeeds?: string;
+  customFields?: Record<string, string>;
   emergencyContact?: string;
   studentDetails?: StudentProfileFields;
   teacherDetails?: TeacherProfileFields;

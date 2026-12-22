@@ -7,10 +7,12 @@ import { DelegateGate } from '@/components/delegate/DelegateGate';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 import {
   User, CheckCircle2, FileText, Calendar, CreditCard,
-  Clock, MapPin, ArrowRight, ShieldCheck, Download, Award, Sparkles, Lock, QrCode
+  Clock, MapPin, ArrowRight, ShieldCheck, Download, Award, Sparkles, Lock, QrCode, UtensilsCrossed
 } from 'lucide-react';
 import { PaperService } from '@/services/paper.service';
 import { PaymentService } from '@/services/payment.service';
+import { CmsService } from '@/services/cms.service';
+import { DEFAULT_REGISTRATION_FORM_CONFIG, mergeRegistrationFormConfig, RegistrationFormConfig } from '@/data/registrationFormData';
 import { api } from '@/services/apiClient';
 import { downloadBlobSafely } from '@/utils/downloadBlob';
 import { generateAndDownloadPassPdf } from '@/utils/passPdf';
@@ -29,6 +31,17 @@ function DelegateDashboardContent() {
   const [remotePapers, setRemotePapers] = useState<any[] | null>(null);
   const [remoteReg, setRemoteReg] = useState<any | null>(null);
   const [downloadingPass, setDownloadingPass] = useState(false);
+  const [regFormConfig, setRegFormConfig] = useState<RegistrationFormConfig>(DEFAULT_REGISTRATION_FORM_CONFIG);
+
+  useEffect(() => {
+    CmsService.fetchPublicSettings()
+      .then(({ settings }) => {
+        if (settings?.registration_form_config) {
+          setRegFormConfig(mergeRegistrationFormConfig(settings.registration_form_config));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!session?.delegateId) return;
@@ -185,6 +198,8 @@ function DelegateDashboardContent() {
         paidAt: userRegistration.paidAt,
         amountInr: userRegistration.amountInr,
         passTheme: 'navy',
+        foodIncluded: profile?.mealNeeded !== false,
+        mealPreference: profile?.mealPreference || 'Vegetarian',
       });
     } finally {
       setDownloadingPass(false);
@@ -480,6 +495,113 @@ function DelegateDashboardContent() {
                     </div>
                   </div>
 
+                  {/* Food / Meal Pass Visual Indicator Badge */}
+                  <div
+                    style={{
+                      marginTop: '0.85rem',
+                      padding: '0.5rem 0.7rem',
+                      borderRadius: '10px',
+                      border: `1.5px solid ${profile?.mealNeeded !== false ? '#10B981' : '#EF4444'}`,
+                      backgroundColor: profile?.mealNeeded !== false ? '#ECFDF5' : '#FEF2F2',
+                      color: profile?.mealNeeded !== false ? '#065F46' : '#991B1B',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.45rem',
+                      fontSize: '0.74rem',
+                      fontWeight: 800,
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <span
+                        style={{
+                          width: '22px',
+                          height: '22px',
+                          borderRadius: '50%',
+                          backgroundColor: profile?.mealNeeded !== false ? '#10B981' : '#EF4444',
+                          color: '#FFFFFF',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <UtensilsCrossed size={12} />
+                      </span>
+                      <span>
+                        {profile?.mealNeeded !== false
+                          ? `FOOD: YES (${profile?.mealPreference && profile.mealPreference !== 'no_meal' ? profile.mealPreference : 'Vegetarian'})`
+                          : 'FOOD: NO (OPTED OUT)'}
+                      </span>
+                    </span>
+                    <span
+                      style={{
+                        padding: '0.12rem 0.45rem',
+                        borderRadius: '999px',
+                        backgroundColor: profile?.mealNeeded !== false ? '#059669' : '#DC2626',
+                        color: '#FFFFFF',
+                        fontSize: '0.62rem',
+                      }}
+                    >
+                      {profile?.mealNeeded !== false ? 'ALLOW' : 'NO MEAL'}
+                    </span>
+                  </div>
+
+                  {/* Hostel Accommodation Allotment Status Banner */}
+                  {(profile?.accommodationNeeded || profile?.accommodationStatus) && (
+                    <div
+                      style={{
+                        marginTop: '0.65rem',
+                        padding: '0.65rem 0.75rem',
+                        borderRadius: '10px',
+                        border: `1px solid ${
+                          profile?.accommodationStatus === 'APPROVED'
+                            ? '#86EFAC'
+                            : profile?.accommodationStatus === 'NOT_ALLOTTED'
+                            ? '#FECACA'
+                            : '#FDE68A'
+                        }`,
+                        backgroundColor:
+                          profile?.accommodationStatus === 'APPROVED'
+                            ? '#F0FDF4'
+                            : profile?.accommodationStatus === 'NOT_ALLOTTED'
+                            ? '#FEF2F2'
+                            : '#FFFBEB',
+                        fontSize: '0.73rem',
+                        color: '#1E293B',
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      <div style={{ fontWeight: 800, color: profile?.accommodationStatus === 'APPROVED' ? '#166534' : profile?.accommodationStatus === 'NOT_ALLOTTED' ? '#991B1B' : '#92400E', marginBottom: '0.2rem' }}>
+                        Hostel Accommodation:{' '}
+                        {profile?.accommodationStatus === 'APPROVED'
+                          ? 'ALLOTTED'
+                          : profile?.accommodationStatus === 'NOT_ALLOTTED'
+                          ? 'NOT ALLOTTED'
+                          : 'PENDING ADMIN REVIEW'}
+                      </div>
+                      {profile?.accommodationStatus === 'APPROVED' && profile?.accommodationAllotment ? (
+                        <div>
+                          <div>
+                            <strong>Ward / Hostel:</strong> {profile.accommodationAllotment.hostelBlock} •{' '}
+                            <strong>Room:</strong> {profile.accommodationAllotment.roomNumber}
+                          </div>
+                          <div>
+                            <strong>Dates:</strong> {profile.accommodationAllotment.fromDate} to {profile.accommodationAllotment.toDate}
+                          </div>
+                        </div>
+                      ) : profile?.accommodationStatus === 'NOT_ALLOTTED' ? (
+                        <div style={{ color: '#991B1B' }}>
+                          {profile?.accommodationNote || 'You have not been allotted hostel accommodation for this event.'}
+                        </div>
+                      ) : (
+                        <div style={{ color: '#92400E' }}>
+                          Your hostel request is queued for allotment by the Admin desk.
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Avatar Picker & Color Dots inside ID Card */}
                   <div style={{ marginTop: '1.15rem', paddingTop: '1rem', borderTop: '1px dashed #CBD5E1' }}>
                     <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '0.4rem', textAlign: 'center' }}>
@@ -583,6 +705,39 @@ function DelegateDashboardContent() {
                       {dashReceiptError && (
                         <div style={{ fontSize: '0.68rem', color: '#DC2626', marginTop: '0.25rem', fontWeight: 600 }}>
                           {dashReceiptError}
+                        </div>
+                      )}
+
+                      {/* Optional Admin-Controlled Meal QR Pass */}
+                      {regFormConfig.meal.mealQrEnabled && (
+                        <div style={{ marginTop: '0.8rem', paddingTop: '0.75rem', borderTop: '1px dashed #86EFAC' }}>
+                          {profile?.mealNeeded !== false ? (
+                            <div style={{ backgroundColor: '#FFFFFF', borderRadius: '8px', padding: '0.65rem', border: '1px solid #99F6E4' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.7rem', fontWeight: 800, color: '#0F766E', textTransform: 'uppercase', marginBottom: '0.45rem' }}>
+                                <UtensilsCrossed size={12} /> {regFormConfig.meal.mealQrTitle}
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                                <QRCodeSVG
+                                  value={`ETIMS27|MEAL|${participantCode || session?.delegateId}|${profile?.mealPreference || 'Vegetarian'}`}
+                                  size={58}
+                                  level="M"
+                                  includeMargin={false}
+                                />
+                                <div style={{ fontSize: '0.72rem', color: '#1E293B', lineHeight: 1.4 }}>
+                                  <div style={{ fontWeight: 700, color: '#0F766E' }}>
+                                    Menu: {profile?.mealPreference || 'Vegetarian'}
+                                  </div>
+                                  <div style={{ fontSize: '0.68rem', color: '#475569' }}>
+                                    Show at food counter during meal slots
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <div style={{ fontSize: '0.72rem', color: '#475569', backgroundColor: '#F8FAFC', padding: '0.5rem 0.65rem', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                              <strong>Meal Preference:</strong> Opted Out (No Meal QR required)
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>

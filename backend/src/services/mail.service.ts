@@ -25,6 +25,8 @@ export type MailTemplateType =
   | 'paper_submitted'
   | 'paper_review'
   | 'paper_accepted'
+  | 'accommodation_approved'
+  | 'accommodation_not_allotted'
   | 'broadcast'
   | 'inquiry_reply'
   | 'custom';
@@ -68,6 +70,11 @@ export interface MailTemplateData {
   submittedDate?: string;
   reviewStatus?: string;
   decision?: string;
+  // Accommodation
+  hostelBlock?: string;
+  roomNumber?: string;
+  fromDate?: string;
+  toDate?: string;
   // Dedupe key: if set, email is never sent twice for the same key
   dedupeKey?: string;
   // Generic metadata
@@ -332,6 +339,62 @@ function buildMailPayload(type: MailTemplateType, data: MailTemplateData): { sub
             </p>
             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
             <p style="font-size: 12px; color: #94a3b8; margin: 0;">ETIMS 2027 Technical Program Committee<br/>NSIT Bihta, Patna</p>
+          </div>
+        `,
+      };
+    }
+
+    case 'accommodation_approved': {
+      const hostelBlock = data.hostelBlock || 'NSIT Conference Hostel';
+      const roomNumber = data.roomNumber || 'To Be Assigned';
+      const fromDate = data.fromDate || '2027-07-22';
+      const toDate = data.toDate || '2027-07-24';
+      const note = (data.note || '').trim();
+      const dashUrl = `${portalUrl}/participant`;
+      return {
+        subject: `ETIMS 2027: Hostel Accommodation Approved – ${hostelBlock} (Room ${roomNumber})`,
+        text: `Dear ${name},\n\nYour hostel accommodation request for ETIMS 2027 at NSIT Bihta, Patna has been APPROVED.\n\nAllotment Details:\n- Hostel / Ward: ${hostelBlock}\n- Room Number: ${roomNumber}\n- Allotted From: ${fromDate}\n- Allotted To: ${toDate}${note ? `\n- Note: ${note}` : ''}\n\nPlease bring your Participant ID card and verified QR pass at the hostel reception desk.\nView details in your Participant Portal: ${dashUrl}\n\nBest regards,\nETIMS 2027 Accommodation Committee\nNSIT Bihta, Patna`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 22px; border: 1px solid #e2e8f0; border-radius: 10px; background: #ffffff;">
+            <h2 style="color: #065f46; margin-top: 0;">Hostel Accommodation Approved</h2>
+            <p>Dear <strong>${escapeHtml(name)}</strong>,</p>
+            <p>We are pleased to confirm your hostel accommodation allotment for <strong>ETIMS 2027</strong> at NSIT Bihta, Patna.</p>
+            <div style="background-color: #f0fdf4; padding: 15px; border-radius: 8px; margin: 16px 0; border: 1px solid #bbf7d0;">
+              <h4 style="margin: 0 0 10px 0; color: #065f46;">Room &amp; Ward Allotment Details</h4>
+              <ul style="margin: 0; padding-left: 20px; font-size: 14px; color: #166534; line-height: 1.75;">
+                <li><strong>Hostel / Ward Name:</strong> ${escapeHtml(hostelBlock)}</li>
+                <li><strong>Room Number:</strong> ${escapeHtml(roomNumber)}</li>
+                <li><strong>Allotted From:</strong> ${escapeHtml(fromDate)}</li>
+                <li><strong>Allotted To:</strong> ${escapeHtml(toDate)}</li>
+                ${note ? `<li><strong>Instructions / Note:</strong> ${escapeHtml(note)}</li>` : ''}
+              </ul>
+            </div>
+            <p style="font-size: 13.5px; color: #334155;">You can also view these allotment details anytime on your <a href="${escapeHtml(dashUrl)}">Participant Dashboard</a>.</p>
+            <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
+            <p style="font-size: 12px; color: #94a3b8; margin: 0;">ETIMS 2027 Accommodation &amp; Hospitality Committee<br/>NSIT Bihta, Patna</p>
+          </div>
+        `,
+      };
+    }
+
+    case 'accommodation_not_allotted': {
+      const reason = (data.note || '').trim() || 'You were not allotted hostel accommodation for this event due to limited room availability.';
+      const dashUrl = `${portalUrl}/participant`;
+      return {
+        subject: 'ETIMS 2027: Hostel Accommodation Update (Not Allotted)',
+        text: `Dear ${name},\n\nThank you for your interest in ETIMS 2027 at NSIT Bihta, Patna.\n\nHostel Accommodation Status: NOT ALLOTTED\nMessage from Admin Committee:\n${reason}\n\nPlease make your own stay arrangements near Bihta / Patna for the conference days (23-24 July 2027).\n\nView your dashboard: ${dashUrl}\n\nBest regards,\nETIMS 2027 Accommodation Committee\nNSIT Bihta, Patna`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 22px; border: 1px solid #e2e8f0; border-radius: 10px; background: #ffffff;">
+            <h2 style="color: #991b1b; margin-top: 0;">Hostel Accommodation Not Allotted</h2>
+            <p>Dear <strong>${escapeHtml(name)}</strong>,</p>
+            <p>Regarding your hostel accommodation request for <strong>ETIMS 2027</strong> at NSIT Bihta, Patna:</p>
+            <div style="background-color: #fef2f2; padding: 15px; border-radius: 8px; margin: 16px 0; border: 1px solid #fecaca; color: #7f1d1d; font-size: 14px; line-height: 1.65;">
+              <strong>Status:</strong> Not Allotted<br/>
+              <strong>Message:</strong> ${escapeHtml(reason)}
+            </div>
+            <p style="font-size: 13.5px; color: #334155;">We kindly request you to arrange your own accommodation near Bihta / Patna for the conference dates. For assistance, contact <a href="mailto:etims2027@nsiterp.in">etims2027@nsiterp.in</a>.</p>
+            <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
+            <p style="font-size: 12px; color: #94a3b8; margin: 0;">ETIMS 2027 Accommodation &amp; Hospitality Committee<br/>NSIT Bihta, Patna</p>
           </div>
         `,
       };

@@ -1,13 +1,19 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { DelegateGate } from '@/components/delegate/DelegateGate';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 import { DelegateService } from '@/services/delegate.service';
 import { PaymentService } from '@/services/payment.service';
+import { CmsService } from '@/services/cms.service';
+import {
+  DEFAULT_REGISTRATION_FORM_CONFIG,
+  mergeRegistrationFormConfig,
+  RegistrationFormConfig,
+} from '@/data/registrationFormData';
 import { compressPortraitPhoto, getInitials } from '@/utils/imageCompress';
-import { User, CheckCircle2, ArrowLeft, Save, AlertCircle, Lock, Upload, X } from 'lucide-react';
+import { User, CheckCircle2, ArrowLeft, Save, AlertCircle, Lock, Upload, X, UtensilsCrossed } from 'lucide-react';
 
 export default function DelegateProfilePage() {
   return (
@@ -27,8 +33,23 @@ function DelegateProfileEditor() {
   const [city, setCity] = useState(profile?.city || '');
   const [stateName, setStateName] = useState(profile?.state || '');
   const [country, setCountry] = useState(profile?.country || 'India');
-  const [mealPreference, setMealPreference] = useState(profile?.mealPreference || 'veg');
+  const [mealNeeded, setMealNeeded] = useState<boolean>(profile?.mealNeeded !== false);
+  const [mealPreference, setMealPreference] = useState<string>(profile?.mealPreference || 'Vegetarian');
   const [accommodationNeeded, setAccommodationNeeded] = useState(profile?.accommodationNeeded || false);
+  const [gender, setGender] = useState<'male' | 'female' | 'prefer_not_say'>(profile?.gender || 'prefer_not_say');
+  const [arrivalDate, setArrivalDate] = useState(profile?.arrivalDate || '2027-07-22');
+  const [departureDate, setDepartureDate] = useState(profile?.departureDate || '2027-07-24');
+  const [formConfig, setFormConfig] = useState<RegistrationFormConfig>(DEFAULT_REGISTRATION_FORM_CONFIG);
+
+  useEffect(() => {
+    CmsService.fetchPublicSettings()
+      .then(({ settings }) => {
+        if (settings?.registration_form_config) {
+          setFormConfig(mergeRegistrationFormConfig(settings.registration_form_config));
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [photoUrl, setPhotoUrl] = useState(profile?.photoUrl || '');
   const [photoError, setPhotoError] = useState('');
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -44,8 +65,12 @@ function DelegateProfileEditor() {
       city: city.trim(),
       state: stateName.trim(),
       country: country.trim(),
-      mealPreference,
-      accommodationNeeded,
+      mealNeeded,
+      mealPreference: mealNeeded ? mealPreference : 'no_meal',
+      accommodationNeeded: formConfig.hostel.available ? accommodationNeeded : false,
+      gender: formConfig.hostel.available && accommodationNeeded ? gender : undefined,
+      arrivalDate: formConfig.hostel.available && accommodationNeeded ? arrivalDate : undefined,
+      departureDate: formConfig.hostel.available && accommodationNeeded ? departureDate : undefined,
       photoUrl: photoUrl || '',
       updatedAt: new Date().toISOString()
     };
@@ -205,27 +230,119 @@ function DelegateProfileEditor() {
               </div>
 
               <div className="col-md-6">
-                <label className="form-label">Meal Preference</label>
-                <select
-                  value={mealPreference}
-                  onChange={e => setMealPreference(e.target.value as any)}
-                  className="form-control-custom"
-                >
-                  <option value="veg">Vegetarian</option>
-                  <option value="non_veg">Non-Vegetarian</option>
-                </select>
+                <div style={{ backgroundColor: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '0.9rem' }}>
+                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <UtensilsCrossed size={14} style={{ color: 'var(--burgundy)' }} />
+                    <span>{formConfig.meal.mealNeededLabel}</span>
+                  </label>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginBottom: '0.5rem' }}>
+                    {formConfig.meal.wastageHint}
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.65rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMealNeeded(true);
+                        if (!mealPreference || mealPreference === 'no_meal') {
+                          setMealPreference(formConfig.meal.menuOptions[0] || 'Vegetarian');
+                        }
+                      }}
+                      style={{
+                        flex: 1,
+                        padding: '0.45rem',
+                        borderRadius: '8px',
+                        fontSize: '0.8rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        border: mealNeeded ? '2px solid var(--burgundy)' : '1px solid var(--border)',
+                        backgroundColor: mealNeeded ? 'var(--brand-rose-soft)' : 'var(--surface)',
+                        color: mealNeeded ? 'var(--burgundy)' : 'var(--text)',
+                      }}
+                    >
+                      Yes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMealNeeded(false)}
+                      style={{
+                        flex: 1,
+                        padding: '0.45rem',
+                        borderRadius: '8px',
+                        fontSize: '0.8rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        border: !mealNeeded ? '2px solid var(--blue-600)' : '1px solid var(--border)',
+                        backgroundColor: !mealNeeded ? 'var(--blue-50)' : 'var(--surface)',
+                        color: !mealNeeded ? 'var(--blue-700)' : 'var(--text)',
+                      }}
+                    >
+                      No (Opt Out)
+                    </button>
+                  </div>
+                  {mealNeeded ? (
+                    <>
+                      <label className="form-label" style={{ fontSize: '0.78rem' }}>{formConfig.meal.menuLabel}</label>
+                      <select
+                        value={mealPreference}
+                        onChange={e => setMealPreference(e.target.value)}
+                        className="form-control-custom"
+                      >
+                        {formConfig.meal.menuOptions.map((opt, idx) => (
+                          <option key={idx} value={opt}>{opt}</option>
+                        ))}
+                      </select>
+                    </>
+                  ) : (
+                    <div style={{ fontSize: '0.78rem', color: 'var(--blue-700)', fontWeight: 600 }}>
+                      {formConfig.meal.noLabel}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="col-md-6">
-                <label className="form-label">Accommodation at NSIT Bihta</label>
-                <select
-                  value={accommodationNeeded ? 'yes' : 'no'}
-                  onChange={e => setAccommodationNeeded(e.target.value === 'yes')}
-                  className="form-control-custom"
-                >
-                  <option value="no">Self-Arranged Travel / Stay</option>
-                  <option value="yes">Hostel Stay Requested</option>
-                </select>
+                <div style={{ backgroundColor: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '0.9rem' }}>
+                  <label className="form-label">{formConfig.hostel.label}</label>
+                  {formConfig.hostel.available ? (
+                    <>
+                      <select
+                        value={accommodationNeeded ? 'yes' : 'no'}
+                        onChange={e => setAccommodationNeeded(e.target.value === 'yes')}
+                        className="form-control-custom"
+                      >
+                        <option value="no">{formConfig.hostel.noLabel}</option>
+                        <option value="yes">{formConfig.hostel.yesLabel}</option>
+                      </select>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginTop: '0.45rem' }}>
+                        {formConfig.hostel.shortNoteAvailable}
+                      </div>
+                      {accommodationNeeded && (
+                        <div className="row g-2 mt-2">
+                          <div className="col-12">
+                            <label className="form-label" style={{ fontSize: '0.75rem' }}>Gender (for Room)</label>
+                            <select value={gender} onChange={e => setGender(e.target.value as any)} className="form-control-custom">
+                              <option value="male">Male</option>
+                              <option value="female">Female</option>
+                              <option value="prefer_not_say">Prefer not to say</option>
+                            </select>
+                          </div>
+                          <div className="col-6">
+                            <label className="form-label" style={{ fontSize: '0.75rem' }}>Arrival</label>
+                            <input type="date" value={arrivalDate} onChange={e => setArrivalDate(e.target.value)} className="form-control-custom" />
+                          </div>
+                          <div className="col-6">
+                            <label className="form-label" style={{ fontSize: '0.75rem' }}>Departure</label>
+                            <input type="date" value={departureDate} onChange={e => setDepartureDate(e.target.value)} className="form-control-custom" />
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div style={{ backgroundColor: 'var(--amber-50)', border: '1px solid var(--amber-200)', borderRadius: '8px', padding: '0.6rem 0.75rem', fontSize: '0.78rem', color: '#92400E' }}>
+                      <strong>Hostel Unavailable:</strong> {formConfig.hostel.shortNoteUnavailable}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="col-12">

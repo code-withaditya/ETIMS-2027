@@ -10,6 +10,8 @@ router.post('/profile', requireAuth, DelegatesController.saveProfile);
 
 // Staff Admin routes
 router.get('/', requireAuth, requireStaff, DelegatesController.listDelegates);
+router.get('/accommodation', requireAuth, requireStaff, DelegatesController.listAccommodationRequests);
+router.post('/:id/accommodation', requireAuth, requireStaff, DelegatesController.decideAccommodation);
 router.get('/export', requireAuth, requireStaff, DelegatesController.exportCsv);
 router.get('/:id', requireAuth, requireStaff, DelegatesController.getDelegateDetails);
 

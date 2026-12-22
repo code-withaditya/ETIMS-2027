@@ -229,3 +229,34 @@
   - Added optional photo uploader with compression (`frontend/src/utils/imageCompress.ts`) in registration and profile; not compulsory (falls back automatically to avatar/initials on Digital ID Card and Admin ID Card Generator).
   - Updated `backend/src/controllers/delegates.controller.ts` (`mapProfileRow`) and `payments.controller.ts` (`listRegistrations`) to return `photoUrl` / `photo_url`.
 - **Verification:** `backend` (`npx tsc` exit `0`), `frontend` (`next build` `83/83` pages exit `0`), and isolated DB test (`scratch/test_idcards_and_committees.js` -> profile with/without photo, payments `photo_url`, `committees_config`, `manual_id_cards`, approved volunteers, exit `0`) passed.
+
+---
+
+## DYNAMIC REGISTRATION FORM CMS, HOSTEL ACCOMMODATION, MEAL PREFERENCE & MEAL QR SYSTEM *(Done)*
+- **Admin Registration & Meal CMS (`/admin/registration-form` + `frontend/src/data/registrationFormData.ts`, linked in `AdminSidebar`, `AdminTabs`, `roles.ts`, `admin/staff/page.tsx`):**
+  - Built 3-tab Admin CMS editor backed by PostgreSQL `site_settings` (`registration_form_config`):
+    1. **Hostel Accommodation, Food Menu & Meal QR:** Switch Hostel `available` vs `unavailable` + concise explanation notes (`shortNoteAvailable` / `shortNoteUnavailable`), toggle Meal Yes/No food-wastage prompt + edit Food Menu options (`menuOptions`), and toggle `mealQrEnabled` + customize Meal Slots (`mealSlots`).
+    2. **Form Fields (Optional / Required / Add New):** Toggle any field `visible`, `required` (making any field optional), edit labels/placeholders/dropdown options, or add custom fields (`customFields`).
+    3. **Categories, Headings & Sentences:** Enable/disable/rename all 3 categories (`student`, `teacher`, `industry`) and edit wizard titles, section headings, CTA labels, and consent sentences.
+- **Participant Registration Wizard, Profile & Meal Pass QR (`/participant/register`, `/participant/profile`, `/participant`):**
+  - Wired `/participant/register` and `/participant/profile` to load `registration_form_config` via `CmsService.fetchPublicSettings()`, apply dynamic headings/sentences/categories, respect `visible` & `required` flags, display Hostel availability + concise note, show Meal **Yes / No** (prevent food wastage) + dynamic menu options when `Yes`, and store `mealNeeded` and `customFields` in PostgreSQL `delegate_profiles.profile_json`.
+  - Updated `/participant` Digital ID Card block to display the **Meal Pass QR** (`ETIMS27|MEAL|<participantCode|delegateId>|<mealPreference>`) when `mealQrEnabled` is ON and `profile.mealNeeded !== false` (or show an opted-out badge when `mealNeeded === false`).
+- **Meal QR Scanner & Duplicate Prevention (`backend/src/controllers/checkin.controller.ts`, `checkin.routes.ts`, `databasePg.ts`, `checkin.service.ts`, `QrScannerWidget.tsx`, `admin/scan/page.tsx`):**
+  - Bumped `schema_version` to `4` in `databasePg.ts` and added `meal_logs` table.
+  - Added `CheckinController.scanMealQr` (`POST /api/checkin/meal-scan`) and `CheckinController.getMealStats` (`GET /api/checkin/meal-stats`), enforcing `mealQrEnabled === true` (returns `403 DISABLED` when off), rejecting opted-out participants (`400 OPTED_OUT`), preventing duplicate claims per `mealSlot` (`DUPLICATE`), and logging served meals (`SERVED`) in `meal_logs` & `audit_logs`.
+  - Added Gate Pass vs Meal QR Mode toggle + slot selector in Volunteer `QrScannerWidget.tsx` and `MealQrScannerCard` in `/admin/scan`.
+- **Verification:** `backend` (`npx tsc` exit `0`), `frontend` (`next build` `84/84` static pages, exit `0`), and isolated `test_etims` schema E2E test (`scratch/test_reg_meal.js` -> `ALL_E2E_TESTS_PASSED`: config saved/loaded, optional & custom fields persisted, `403 DISABLED` when Meal QR off, `400 OPTED_OUT` when `mealNeeded=false`, `200 SERVED` + `200 DUPLICATE` guard, and `/checkin/meal-stats` count `1`, `test_etims` dropped cleanly).
+
+---
+
+## FOOD ID PASS BADGE (DEFAULT YES) & ADMIN HOSTEL ACCOMMODATION ALLOTMENT PORTAL *(Done)*
+- **Visual Food Pass Verification on ID Cards & Default YES:**
+  - Ensured `mealNeeded` defaults to `true` (Yes) and `dietaryPreference` / `mealPreference` defaults to `'Vegetarian'` in `backend/src/controllers/delegates.controller.ts` (`mapProfileRow` & `saveProfile`) whenever not explicitly opted out.
+  - Added visual **Food Icon / Pass Badge** (`FOOD PASS: YES` in green / `FOOD PASS: NO (OPTED OUT)` in red) on `frontend/src/utils/idCardPdf.ts` (multi-up & single A4 ID card PDFs), `frontend/src/app/admin/id-cards/page.tsx` (screen preview + print), `frontend/src/utils/passPdf.ts` (Participant Entry Pass PDF), and `frontend/src/app/participant/page.tsx` (Digital ID Card) so volunteers/counters can verify food eligibility directly from any ID card without relying on a Meal QR scan.
+- **Hostel Accommodation Allotment Portal (`/admin/accommodation`) & Email Notifications:**
+  - Added `accommodationStatus` (`PENDING` | `APPROVED` | `NOT_ALLOTTED`), `accommodationAllotment` (`hostelBlock`, `roomNumber`, `fromDate`, `toDate`, `note`), and `accommodationNote` to `frontend/src/types/index.ts` and preserved admin allotment decisions when participants edit their profile in `backend/src/controllers/delegates.controller.ts`.
+  - Added `GET /api/delegates/accommodation` (`listAccommodationRequests`) and `POST /api/delegates/:id/accommodation` (`decideAccommodation`) in `backend/src/controllers/delegates.controller.ts` and `backend/src/routes/delegates.routes.ts` (guarded by `requireStaff`, writes `audit_logs`, and sends automatic emails).
+  - Added `'accommodation_approved'` (Hostel / Ward Name, Room Number, From Date – To Date, note) and `'accommodation_not_allotted'` templates to `backend/src/services/mail.service.ts`.
+  - Built `/admin/accommodation` (`frontend/src/app/admin/accommodation/page.tsx`) and wired it into `AdminSidebar.tsx`, `AdminTabs.tsx`, `roles.ts`, and `admin/staff/page.tsx`.
+  - Updated `/participant` Digital ID Card, `/participant/status`, and `/participant/profile` to show live Hostel Allotment details or the Not Allotted message, and let participants edit Gender / Arrival / Departure stay dates.
+- **Verification:** `backend` (`npx tsc` exit `0`), `frontend` (`next build` `85/85` static pages, exit `0`), and isolated `test_etims` schema E2E test (`scratch/test_food_and_accommodation.js` -> `ALL_ACCOMMODATION_AND_FOOD_TESTS_PASSED`: default `mealNeeded: true`, RBAC `403` for non-staff, `APPROVED` with Hostel/Ward + Room + From/To dates, `NOT_ALLOTTED` message, and both emails logged `SENT` in `email_logs`; `test_etims` dropped cleanly).

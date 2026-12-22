@@ -12,7 +12,7 @@ import { DEFAULT_COMMITTEES_CONFIG, mergeCommitteesConfig } from '@/data/committ
 import { EtimsLogo } from '@/components/EtimsLogo';
 import {
   BadgeCheck, Users, UserCheck, GraduationCap, Download, Printer,
-  Search, Plus, Trash2, Edit3, Upload, X, CheckCircle2, RefreshCw
+  Search, Plus, Trash2, Edit3, Upload, X, CheckCircle2, RefreshCw, UtensilsCrossed
 } from 'lucide-react';
 
 interface ManualFacultyCard {
@@ -113,6 +113,8 @@ export default function AdminIdCardsPage() {
       const pInst = d.institution || r.delegate_institution || 'NSIT Bihta';
       const pPhoto = r.photo_url || d.photoUrl || '';
       const isVerified = ['VERIFIED', 'SUCCESS', 'PAID'].includes(status);
+      const foodIncluded = d.mealNeeded !== false;
+      const mealPref = d.mealPreference && d.mealPreference !== 'no_meal' ? d.mealPreference : 'Vegetarian';
 
       cards.push({
         id: r.id,
@@ -125,6 +127,8 @@ export default function AdminIdCardsPage() {
         codeValue: pCode,
         photoUrl: pPhoto,
         qrSourceId: isVerified ? r.id : undefined,
+        foodIncluded,
+        mealPreference: mealPref,
         paymentStatus: status,
         extraLines: [
           { label: 'Registration ID', value: r.id },
@@ -149,6 +153,8 @@ export default function AdminIdCardsPage() {
           codeLabel: 'Participant ID',
           codeValue: d.participantCode || dId,
           photoUrl: d.photoUrl || '',
+          foodIncluded: d.mealNeeded !== false,
+          mealPreference: d.mealPreference && d.mealPreference !== 'no_meal' ? d.mealPreference : 'Vegetarian',
           paymentStatus: d.paymentStatus || 'UNPAID',
           extraLines: [
             { label: 'Type', value: String(d.delegateType || 'student').toUpperCase() },
@@ -682,6 +688,60 @@ export default function AdminIdCardsPage() {
                       </div>
                     )}
                   </div>
+
+                  {/* Food / Meal Pass Visual Indicator (works independently of QR) */}
+                  {card.foodIncluded !== undefined && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.5rem',
+                        padding: '0.45rem 0.7rem',
+                        borderRadius: '10px',
+                        border: `1.5px solid ${card.foodIncluded ? '#10B981' : '#EF4444'}`,
+                        backgroundColor: card.foodIncluded ? '#ECFDF5' : '#FEF2F2',
+                        color: card.foodIncluded ? '#065F46' : '#991B1B',
+                        fontSize: '0.74rem',
+                        fontWeight: 800,
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <span
+                          style={{
+                            width: '22px',
+                            height: '22px',
+                            borderRadius: '50%',
+                            backgroundColor: card.foodIncluded ? '#10B981' : '#EF4444',
+                            color: '#FFFFFF',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <UtensilsCrossed size={12} />
+                        </span>
+                        <span>
+                          {card.foodIncluded
+                            ? `FOOD PASS: YES (${card.mealPreference || 'Vegetarian'})`
+                            : 'FOOD PASS: NO (OPTED OUT)'}
+                        </span>
+                      </span>
+                      <span
+                        style={{
+                          padding: '0.12rem 0.45rem',
+                          borderRadius: '999px',
+                          backgroundColor: card.foodIncluded ? '#059669' : '#DC2626',
+                          color: '#FFFFFF',
+                          fontSize: '0.62rem',
+                          letterSpacing: '0.04em',
+                        }}
+                      >
+                        {card.foodIncluded ? 'ALLOW' : 'NO MEAL'}
+                      </span>
+                    </div>
+                  )}
 
                   {/* Card Footer */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px dashed #CBD5E1', paddingTop: '0.5rem', fontSize: '0.68rem', fontWeight: 700, color: '#7A1F3D' }}>

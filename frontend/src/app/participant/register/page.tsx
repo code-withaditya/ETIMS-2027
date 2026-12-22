@@ -5,21 +5,40 @@ import { useRouter } from 'next/navigation';
 import { DelegateGate } from '@/components/delegate/DelegateGate';
 import { useDelegateAuth } from '@/context/DelegateAuthProvider';
 import { DelegateService } from '@/services/delegate.service';
+import { CmsService } from '@/services/cms.service';
+import {
+  DEFAULT_REGISTRATION_FORM_CONFIG,
+  mergeRegistrationFormConfig,
+  RegistrationFormConfig,
+  FormFieldConfig,
+} from '@/data/registrationFormData';
 import { DelegateProfile, DelegateType, ConferenceRole, StudentLevel, OrgType, MealPreference } from '@/types';
 import { BROCHURE_DATA } from '@/data/brochureData';
 import { resolveFeeCategory } from '@/utils/feeCategory';
 import { compressPortraitPhoto } from '@/utils/imageCompress';
-import { CheckCircle2, User, GraduationCap, Briefcase, Building, ArrowRight, ArrowLeft, Save, AlertCircle, Upload, X } from 'lucide-react';
+import { CheckCircle2, User, GraduationCap, Briefcase, Building, ArrowRight, ArrowLeft, Save, AlertCircle, Upload, X, UtensilsCrossed, QrCode } from 'lucide-react';
 
 export default function DelegateRegisterPage() {
   const [regOpen, setRegOpen] = useState(true);
   const [maxLimit, setMaxLimit] = useState(500);
+  const [formConfig, setFormConfig] = useState<RegistrationFormConfig>(DEFAULT_REGISTRATION_FORM_CONFIG);
 
   useEffect(() => {
     const storedOpen = localStorage.getItem('etims_reg_open');
     if (storedOpen !== null) setRegOpen(storedOpen === 'true');
     const storedLimit = localStorage.getItem('etims_reg_limit');
     if (storedLimit !== null) setMaxLimit(parseInt(storedLimit, 10) || 500);
+    CmsService.fetchPublicSettings()
+      .then(({ settings }) => {
+        if (settings?.registration_controls) {
+          setRegOpen(settings.registration_controls.isOpen ?? true);
+          setMaxLimit(Number(settings.registration_controls.maxLimit) || 500);
+        }
+        if (settings?.registration_form_config) {
+          setFormConfig(mergeRegistrationFormConfig(settings.registration_form_config));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   if (!regOpen) {
@@ -35,10 +54,10 @@ export default function DelegateRegisterPage() {
                 Registration Currently Closed
               </h2>
                <p style={{ fontSize: '0.9375rem', color: 'var(--muted)', lineHeight: 1.6, marginBottom: '2rem' }}>
-                 The Admin has temporarily suspended or closed new delegate registrations. Please check back later or contact the conference secretariat at <strong>support@nsiterp.in</strong> for inquiries.
+                 The Admin has temporarily suspended or closed new participant registrations. Please check back later or contact the conference secretariat at <strong>support@nsiterp.in</strong> for inquiries.
                </p>
                <a href="/participant/status" className="btn-primary" style={{ display: 'inline-block', textDecoration: 'none' }}>
-                Return to Delegate Dashboard
+                Return to Participant Dashboard
               </a>
             </div>
           </div>
@@ -49,12 +68,12 @@ export default function DelegateRegisterPage() {
 
   return (
     <DelegateGate>
-      <DelegateRegisterWizard />
+      <DelegateRegisterWizard formConfig={formConfig} />
     </DelegateGate>
   );
 }
 
-function DelegateRegisterWizard() {
+function DelegateRegisterWizard({ formConfig }: { formConfig: RegistrationFormConfig }) {
   const router = useRouter();
   const { session, profile, setProfileState, refreshProfile } = useDelegateAuth();
 
@@ -78,7 +97,11 @@ function DelegateRegisterWizard() {
   const [gender, setGender] = useState<'male' | 'female' | 'prefer_not_say'>('prefer_not_say');
   const [arrivalDate, setArrivalDate] = useState('2027-07-22');
   const [departureDate, setDepartureDate] = useState('2027-07-24');
-  const [mealPreference, setMealPreference] = useState<MealPreference>('veg');
+  const [mealNeeded, setMealNeeded] = useState<boolean>(profile?.mealNeeded !== false);
+  const [mealPreference, setMealPreference] = useState<MealPreference | string>(
+    profile?.mealPreference || formConfig.meal.menuOptions[0] || 'Vegetarian'
+  );
+  const [customFields, setCustomFields] = useState<Record<string, string>>(profile?.customFields || {});
   const [accessibilityNeeds, setAccessibilityNeeds] = useState('');
   const [emergencyContact, setEmergencyContact] = useState('');
 
@@ -129,14 +152,139 @@ function DelegateRegisterWizard() {
     }
   };
 
+  const enabledCategories = formConfig.categories.filter((c) => c.enabled);
+  const activeCategories = enabledCategories.length > 0 ? enabledCategories : formConfig.categories;
+  const currentCategoryConfig = activeCategories.find((c) => c.id === delegateType) || activeCategories[0];
+
+  useEffect(() => {
+    if (activeCategories.length > 0 && !activeCategories.some((c) => c.id === delegateType)) {
+      setDelegateType(activeCategories[0].id);
+    }
+  }, [activeCategories, delegateType]);
+
+  useEffect(() => {
+    if (!formConfig.hostel.available && accommodationNeeded) {
+      setAccommodationNeeded(false);
+    }
+  }, [formConfig.hostel.available, accommodationNeeded]);
+
+  useEffect(() => {
+    if (formConfig.meal.menuOptions.length > 0 && !mealPreference) {
+      setMealPreference(formConfig.meal.menuOptions[0]);
+    }
+  }, [formConfig.meal.menuOptions, mealPreference]);
+
+  const fieldMap = new Map(formConfig.fields.map((f) => [f.id, f]));
+  const isFieldVisible = (id: string) => {
+    const f = fieldMap.get(id);
+    return f ? f.visible : true;
+  };
+  const isFieldRequired = (id: string) => {
+    const f = fieldMap.get(id);
+    return f ? f.visible && f.required : false;
+  };
+  const getFieldMeta = (id: string, fallbackLabel: string, fallbackPlaceholder = '') => {
+    const f = fieldMap.get(id);
+    return {
+      label: f?.label || fallbackLabel,
+      placeholder: f?.placeholder || fallbackPlaceholder,
+      required: f ? f.visible && f.required : false,
+      visible: f ? f.visible : true,
+      options: f?.options || [],
+    };
+  };
+
+  const getCustomFieldsForSection = (section: FormFieldConfig['section']) =>
+    formConfig.fields.filter((f) => f.isCustom && f.visible && f.section === section);
+
+  const renderCustomSectionFields = (section: FormFieldConfig['section']) => {
+    const customList = getCustomFieldsForSection(section);
+    if (customList.length === 0) return null;
+    return customList.map((f) => (
+      <div key={f.id} className={f.type === 'textarea' ? 'col-12' : 'col-md-6'}>
+        <label className="form-label">
+          {f.label} {f.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+        </label>
+        {f.type === 'select' ? (
+          <select
+            value={customFields[f.id] || ''}
+            required={f.required}
+            onChange={(e) => setCustomFields((prev) => ({ ...prev, [f.id]: e.target.value }))}
+            className="form-control-custom"
+          >
+            <option value="">{f.placeholder || 'Select an option'}</option>
+            {(f.options || []).map((opt, idx) => (
+              <option key={idx} value={opt}>{opt}</option>
+            ))}
+          </select>
+        ) : f.type === 'textarea' ? (
+          <textarea
+            rows={2}
+            value={customFields[f.id] || ''}
+            required={f.required}
+            onChange={(e) => setCustomFields((prev) => ({ ...prev, [f.id]: e.target.value }))}
+            placeholder={f.placeholder}
+            className="form-control-custom"
+          />
+        ) : (
+          <input
+            type="text"
+            value={customFields[f.id] || ''}
+            required={f.required}
+            onChange={(e) => setCustomFields((prev) => ({ ...prev, [f.id]: e.target.value }))}
+            placeholder={f.placeholder}
+            className="form-control-custom"
+          />
+        )}
+        {errors[f.id] && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors[f.id]}</div>}
+      </div>
+    ));
+  };
+
+  const renderSelectOption = (raw: string): { value: string; label: string } => {
+    const colonIdx = raw.indexOf(':');
+    if (colonIdx > 0 && !raw.slice(0, colonIdx).includes(' ')) {
+      return { value: raw.slice(0, colonIdx).trim(), label: raw.slice(colonIdx + 1).trim() };
+    }
+    if (raw.toLowerCase().startsWith('presenting')) return { value: 'presenting', label: raw };
+    if (raw.toLowerCase().includes('co-author')) return { value: 'co_author', label: raw };
+    if (raw.toLowerCase().startsWith('attendee')) return { value: 'attendee', label: raw };
+    return { value: raw, label: raw };
+  };
+
   const validateStep2 = () => {
     const errs: Record<string, string> = {};
-    if (!fullName.trim()) errs.fullName = 'Full Name is required for certificate generation.';
-    if (!institution.trim()) errs.institution = 'Institution / Organisation is required.';
-    if (!city.trim()) errs.city = 'City is required.';
-    if (delegateType === 'student' && !rollNumber.trim()) {
-      errs.rollNumber = 'Student Roll / Enrolment Number is required.';
+    const builtinValues: Record<string, string> = {
+      fullName,
+      roleAtConference,
+      institution,
+      city,
+      state: stateName,
+      country,
+      studentLevel,
+      programmeBranch,
+      yearSemester,
+      rollNumber,
+      guideName,
+      teacherDesignation,
+      teacherDepartment,
+      highestQualification,
+      employeeId,
+      orgType,
+      industryDesignation,
+    };
+
+    for (const f of formConfig.fields) {
+      if (!f.visible || !f.required) continue;
+      if (f.section === 'student' && delegateType !== 'student') continue;
+      if (f.section === 'teacher' && delegateType !== 'teacher') continue;
+      if (f.section === 'industry' && delegateType !== 'industry') continue;
+      const val = f.isCustom ? (customFields[f.id] || '') : (builtinValues[f.id] || '');
+      if (!String(val).trim()) {
+        errs[f.id] = `${f.label} is required.`;
+      }
     }
+
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -166,11 +314,13 @@ function DelegateRegisterWizard() {
       country,
       roleAtConference,
       tracksOfInterest: selectedTracks,
-      accommodationNeeded,
-      gender: accommodationNeeded ? gender : undefined,
-      arrivalDate: accommodationNeeded ? arrivalDate : undefined,
-      departureDate: accommodationNeeded ? departureDate : undefined,
-      mealPreference,
+      accommodationNeeded: formConfig.hostel.visible && formConfig.hostel.available ? accommodationNeeded : false,
+      gender: formConfig.hostel.visible && formConfig.hostel.available && accommodationNeeded ? gender : undefined,
+      arrivalDate: formConfig.hostel.visible && formConfig.hostel.available && accommodationNeeded ? arrivalDate : undefined,
+      departureDate: formConfig.hostel.visible && formConfig.hostel.available && accommodationNeeded ? departureDate : undefined,
+      mealNeeded,
+      mealPreference: mealNeeded ? (mealPreference as MealPreference) : 'no_meal',
+      customFields: Object.keys(customFields).length > 0 ? customFields : undefined,
       accessibilityNeeds: accessibilityNeeds.trim() || undefined,
       emergencyContact: emergencyContact.trim() || undefined,
       studentDetails: delegateType === 'student' ? {
@@ -221,7 +371,7 @@ function DelegateRegisterWizard() {
           <div style={{ marginBottom: '2.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'relative' }}>
               {[
-                { num: 1, label: 'Delegate Type' },
+                { num: 1, label: 'Participant Category' },
                 { num: 2, label: 'Profile Details' },
                 { num: 3, label: 'Review & Submit' }
               ].map(st => {
@@ -256,93 +406,52 @@ function DelegateRegisterWizard() {
           </div>
         )}
 
-        {/* STEP 1: Delegate Type Cards */}
+        {/* STEP 1: Participant Category Cards */}
         {wizardStep === 1 && (
           <div className="card-academic" style={{ padding: '2.5rem' }}>
             <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
               <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--navy-900)' }}>
-                Select Your Delegate Category
+                {formConfig.step1Title}
               </h2>
               <p style={{ color: 'var(--muted)', fontSize: '0.875rem', margin: '0.25rem 0 0 0' }}>
-                Your category determines specific profile requirements and applicable brochure fee slabs.
+                {formConfig.step1Subtitle}
               </p>
             </div>
 
             <div className="row g-3 mb-4">
-              <div className="col-md-4">
-                <div
-                  onClick={() => setDelegateType('student')}
-                  style={{
-                    border: delegateType === 'student' ? '2px solid var(--blue-600)' : '1px solid var(--border)',
-                    backgroundColor: delegateType === 'student' ? 'var(--blue-50)' : 'var(--surface)',
-                    borderRadius: 'var(--radius-lg)',
-                    padding: '1.75rem 1.25rem',
-                    textAlign: 'center',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  <div className="icon-tile icon-tile-blue" style={{ margin: '0 auto 1rem auto' }}>
-                    <GraduationCap size={22} />
+              {activeCategories.map((cat) => {
+                const isSel = delegateType === cat.id;
+                const IconComp = cat.id === 'student' ? GraduationCap : cat.id === 'teacher' ? User : Briefcase;
+                const tileCls = cat.id === 'student' ? 'icon-tile-blue' : cat.id === 'teacher' ? 'icon-tile-green' : 'icon-tile-purple';
+                const colCls = activeCategories.length === 1 ? 'col-12' : activeCategories.length === 2 ? 'col-md-6' : 'col-md-4';
+                return (
+                  <div key={cat.id} className={colCls}>
+                    <div
+                      onClick={() => setDelegateType(cat.id)}
+                      style={{
+                        border: isSel ? '2px solid var(--blue-600)' : '1px solid var(--border)',
+                        backgroundColor: isSel ? 'var(--blue-50)' : 'var(--surface)',
+                        borderRadius: 'var(--radius-lg)',
+                        padding: '1.75rem 1.25rem',
+                        textAlign: 'center',
+                        cursor: 'pointer',
+                        height: '100%',
+                        transition: 'all 0.2s ease'
+                      }}
+                    >
+                      <div className={`icon-tile ${tileCls}`} style={{ margin: '0 auto 1rem auto' }}>
+                        <IconComp size={22} />
+                      </div>
+                      <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '0.35rem' }}>
+                        {cat.label}
+                      </h3>
+                      <p style={{ fontSize: '0.8125rem', color: 'var(--muted)', margin: 0, lineHeight: 1.4 }}>
+                        {cat.description}
+                      </p>
+                    </div>
                   </div>
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '0.35rem' }}>
-                    Student
-                  </h3>
-                  <p style={{ fontSize: '0.8125rem', color: 'var(--muted)', margin: 0, lineHeight: 1.4 }}>
-                    Diploma, UG, PG scholars, and Ph.D. research candidates.
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-md-4">
-                <div
-                  onClick={() => setDelegateType('teacher')}
-                  style={{
-                    border: delegateType === 'teacher' ? '2px solid var(--blue-600)' : '1px solid var(--border)',
-                    backgroundColor: delegateType === 'teacher' ? 'var(--blue-50)' : 'var(--surface)',
-                    borderRadius: 'var(--radius-lg)',
-                    padding: '1.75rem 1.25rem',
-                    textAlign: 'center',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  <div className="icon-tile icon-tile-green" style={{ margin: '0 auto 1rem auto' }}>
-                    <User size={22} />
-                  </div>
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '0.35rem' }}>
-                    Teacher / Faculty
-                  </h3>
-                  <p style={{ fontSize: '0.8125rem', color: 'var(--muted)', margin: 0, lineHeight: 1.4 }}>
-                    Faculty members and academicians from colleges or universities.
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-md-4">
-                <div
-                  onClick={() => setDelegateType('industry')}
-                  style={{
-                    border: delegateType === 'industry' ? '2px solid var(--blue-600)' : '1px solid var(--border)',
-                    backgroundColor: delegateType === 'industry' ? 'var(--blue-50)' : 'var(--surface)',
-                    borderRadius: 'var(--radius-lg)',
-                    padding: '1.75rem 1.25rem',
-                    textAlign: 'center',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  <div className="icon-tile icon-tile-purple" style={{ margin: '0 auto 1rem auto' }}>
-                    <Briefcase size={22} />
-                  </div>
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--navy-900)', marginBottom: '0.35rem' }}>
-                    Industry / Other
-                  </h3>
-                  <p style={{ fontSize: '0.8125rem', color: 'var(--muted)', margin: 0, lineHeight: 1.4 }}>
-                    Corporate executives, PSU representatives, and R&D practitioners.
-                  </p>
-                </div>
-              </div>
+                );
+              })}
             </div>
 
             <div style={{ textAlign: 'right' }}>
@@ -352,7 +461,7 @@ function DelegateRegisterWizard() {
                 className="btn-primary"
                 style={{ padding: '0.65rem 1.75rem' }}
               >
-                <span>Continue to Profile Details</span>
+                <span>{formConfig.step1ButtonText}</span>
                 <ArrowRight size={16} />
               </button>
             </div>
@@ -365,10 +474,10 @@ function DelegateRegisterWizard() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.75rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
               <div>
                 <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
-                  Delegate Profile Form
+                  {formConfig.step2Title}
                 </h2>
                 <span style={{ fontSize: '0.8125rem', color: 'var(--muted)' }}>
-                  Category: <strong style={{ color: 'var(--blue-600)', textTransform: 'capitalize' }}>{delegateType}</strong>
+                  Category: <strong style={{ color: 'var(--blue-600)' }}>{currentCategoryConfig?.label || delegateType}</strong>
                 </span>
               </div>
               <button
@@ -390,40 +499,57 @@ function DelegateRegisterWizard() {
               {/* Section 1: Personal & Contact */}
               <div>
                 <h4 style={{ fontSize: '0.9375rem', fontWeight: 800, color: 'var(--navy-900)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '1rem' }}>
-                  1. Personal & Contact (Pre-Verified)
+                  {formConfig.personalSectionTitle}
                 </h4>
 
                 <div className="row g-3">
-                  <div className="col-md-6">
-                    <label className="form-label" htmlFor="full-name">
-                      Full Name (as to appear on certificate) <span style={{ color: 'var(--red-600)' }}>*</span>
-                    </label>
-                    <input
-                      id="full-name"
-                      type="text"
-                      required
-                      value={fullName}
-                      onChange={e => setFullName(e.target.value)}
-                      placeholder="Enter full name as on certificate"
-                      className="form-control-custom"
-                    />
-                    {errors.fullName && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.fullName}</div>}
-                  </div>
+                  {isFieldVisible('fullName') && (() => {
+                    const meta = getFieldMeta('fullName', 'Full Name (as to appear on certificate)', 'Enter full name as on certificate');
+                    return (
+                      <div className="col-md-6">
+                        <label className="form-label" htmlFor="full-name">
+                          {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                        </label>
+                        <input
+                          id="full-name"
+                          type="text"
+                          required={meta.required}
+                          value={fullName}
+                          onChange={e => setFullName(e.target.value)}
+                          placeholder={meta.placeholder}
+                          className="form-control-custom"
+                        />
+                        {errors.fullName && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.fullName}</div>}
+                      </div>
+                    );
+                  })()}
 
-                  <div className="col-md-6">
-                    <label className="form-label">
-                      Role at Conference <span style={{ color: 'var(--red-600)' }}>*</span>
-                    </label>
-                    <select
-                      value={roleAtConference}
-                      onChange={e => setRoleAtConference(e.target.value as ConferenceRole)}
-                      className="form-control-custom"
-                    >
-                      <option value="presenting">Presenting Author (Oral / Poster)</option>
-                      <option value="co_author">Non-Presenting Co-Author</option>
-                      <option value="attendee">Attendee Only</option>
-                    </select>
-                  </div>
+                  {isFieldVisible('roleAtConference') && (() => {
+                    const meta = getFieldMeta('roleAtConference', 'Role at Conference');
+                    const opts = meta.options.length > 0
+                      ? meta.options
+                      : ['Presenting Author (Oral / Poster)', 'Non-Presenting Co-Author', 'Attendee Only'];
+                    return (
+                      <div className="col-md-6">
+                        <label className="form-label">
+                          {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                        </label>
+                        <select
+                          value={roleAtConference}
+                          required={meta.required}
+                          onChange={e => setRoleAtConference(e.target.value as ConferenceRole)}
+                          className="form-control-custom"
+                        >
+                          {opts.map((raw, idx) => {
+                            const parsed = renderSelectOption(raw);
+                            return <option key={idx} value={parsed.value}>{parsed.label}</option>;
+                          })}
+                        </select>
+                        {errors.roleAtConference && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.roleAtConference}</div>}
+                      </div>
+                    );
+                  })()}
+                  {renderCustomSectionFields('personal')}
 
                   <div className="col-md-6">
                     <label className="form-label">Verified Email (Locked)</label>
@@ -500,209 +626,345 @@ function DelegateRegisterWizard() {
               {/* Section 2: Institution & Location */}
               <div>
                 <h4 style={{ fontSize: '0.9375rem', fontWeight: 800, color: 'var(--navy-900)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '1rem' }}>
-                  2. Institutional Affiliation
+                  {formConfig.institutionSectionTitle}
                 </h4>
 
                 <div className="row g-3">
-                  <div className="col-12">
-                    <label className="form-label" htmlFor="inst-name">
-                      Institution / College / Organisation <span style={{ color: 'var(--red-600)' }}>*</span>
-                    </label>
-                    <input
-                      id="inst-name"
-                      type="text"
-                      required
-                      value={institution}
-                      onChange={e => setInstitution(e.target.value)}
-                      placeholder="e.g. Netaji Subhas Institute of Technology, Bihta"
-                      className="form-control-custom"
-                    />
-                    {errors.institution && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.institution}</div>}
-                  </div>
+                  {isFieldVisible('institution') && (() => {
+                    const meta = getFieldMeta('institution', 'Institution / College / Organisation', 'e.g. Netaji Subhas Institute of Technology, Bihta');
+                    return (
+                      <div className="col-12">
+                        <label className="form-label" htmlFor="inst-name">
+                          {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                        </label>
+                        <input
+                          id="inst-name"
+                          type="text"
+                          required={meta.required}
+                          value={institution}
+                          onChange={e => setInstitution(e.target.value)}
+                          placeholder={meta.placeholder}
+                          className="form-control-custom"
+                        />
+                        {errors.institution && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.institution}</div>}
+                      </div>
+                    );
+                  })()}
 
-                  <div className="col-md-4">
-                    <label className="form-label" htmlFor="city-name">City <span style={{ color: 'var(--red-600)' }}>*</span></label>
-                    <input
-                      id="city-name"
-                      type="text"
-                      required
-                      value={city}
-                      onChange={e => setCity(e.target.value)}
-                      placeholder="e.g. Patna"
-                      className="form-control-custom"
-                    />
-                  </div>
+                  {isFieldVisible('city') && (() => {
+                    const meta = getFieldMeta('city', 'City', 'e.g. Patna');
+                    return (
+                      <div className="col-md-4">
+                        <label className="form-label" htmlFor="city-name">
+                          {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                        </label>
+                        <input
+                          id="city-name"
+                          type="text"
+                          required={meta.required}
+                          value={city}
+                          onChange={e => setCity(e.target.value)}
+                          placeholder={meta.placeholder}
+                          className="form-control-custom"
+                        />
+                        {errors.city && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.city}</div>}
+                      </div>
+                    );
+                  })()}
 
-                  <div className="col-md-4">
-                    <label className="form-label" htmlFor="state-name">State / UT</label>
-                    <input
-                      id="state-name"
-                      type="text"
-                      value={stateName}
-                      onChange={e => setStateName(e.target.value)}
-                      className="form-control-custom"
-                    />
-                  </div>
+                  {isFieldVisible('state') && (() => {
+                    const meta = getFieldMeta('state', 'State / UT', 'Bihar');
+                    return (
+                      <div className="col-md-4">
+                        <label className="form-label" htmlFor="state-name">
+                          {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                        </label>
+                        <input
+                          id="state-name"
+                          type="text"
+                          required={meta.required}
+                          value={stateName}
+                          onChange={e => setStateName(e.target.value)}
+                          placeholder={meta.placeholder}
+                          className="form-control-custom"
+                        />
+                        {errors.state && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.state}</div>}
+                      </div>
+                    );
+                  })()}
 
-                  <div className="col-md-4">
-                    <label className="form-label" htmlFor="country-name">Country</label>
-                    <input
-                      id="country-name"
-                      type="text"
-                      value={country}
-                      onChange={e => setCountry(e.target.value)}
-                      className="form-control-custom"
-                    />
-                  </div>
+                  {isFieldVisible('country') && (() => {
+                    const meta = getFieldMeta('country', 'Country', 'India');
+                    return (
+                      <div className="col-md-4">
+                        <label className="form-label" htmlFor="country-name">
+                          {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                        </label>
+                        <input
+                          id="country-name"
+                          type="text"
+                          required={meta.required}
+                          value={country}
+                          onChange={e => setCountry(e.target.value)}
+                          placeholder={meta.placeholder}
+                          className="form-control-custom"
+                        />
+                        {errors.country && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.country}</div>}
+                      </div>
+                    );
+                  })()}
+                  {renderCustomSectionFields('institution')}
                 </div>
               </div>
 
               {/* Section 3: Type-Specific Fields */}
               <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1.5rem', borderRadius: 'var(--radius-lg)' }}>
                 <h4 style={{ fontSize: '0.9375rem', fontWeight: 800, color: 'var(--navy-900)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '1rem' }}>
-                  3. {delegateType.toUpperCase()} Specific Information
+                  {currentCategoryConfig?.sectionHeading || `3. ${delegateType.toUpperCase()} Specific Information`}
                 </h4>
 
                 {delegateType === 'student' && (
                   <div className="row g-3">
-                    <div className="col-md-6">
-                      <label className="form-label">Programme Level</label>
-                      <select
-                        value={studentLevel}
-                        onChange={e => setStudentLevel(e.target.value as StudentLevel)}
-                        className="form-control-custom"
-                      >
-                        <option value="ug">Undergraduate (B.Tech, BBA, BCA, B.Sc)</option>
-                        <option value="diploma">Polytechnic Diploma</option>
-                        <option value="pg">Post-Graduate (M.Tech, MBA, M.Sc)</option>
-                        <option value="phd">Research Scholar (Ph.D.)</option>
-                      </select>
-                    </div>
+                    {isFieldVisible('studentLevel') && (() => {
+                      const meta = getFieldMeta('studentLevel', 'Programme Level');
+                      const opts = meta.options.length > 0
+                        ? meta.options
+                        : ['ug:Undergraduate (B.Tech, BBA, BCA, B.Sc)', 'diploma:Polytechnic Diploma', 'pg:Post-Graduate (M.Tech, MBA, M.Sc)', 'phd:Research Scholar (Ph.D.)'];
+                      return (
+                        <div className="col-md-6">
+                          <label className="form-label">
+                            {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                          </label>
+                          <select
+                            value={studentLevel}
+                            required={meta.required}
+                            onChange={e => setStudentLevel(e.target.value as StudentLevel)}
+                            className="form-control-custom"
+                          >
+                            {opts.map((raw, idx) => {
+                              const parsed = renderSelectOption(raw);
+                              return <option key={idx} value={parsed.value}>{parsed.label}</option>;
+                            })}
+                          </select>
+                        </div>
+                      );
+                    })()}
 
-                    <div className="col-md-6">
-                      <label className="form-label">Programme & Branch</label>
-                      <input
-                        type="text"
-                        value={programmeBranch}
-                        onChange={e => setProgrammeBranch(e.target.value)}
-                        placeholder="e.g. B.Tech Computer Science"
-                        className="form-control-custom"
-                      />
-                    </div>
+                    {isFieldVisible('programmeBranch') && (() => {
+                      const meta = getFieldMeta('programmeBranch', 'Programme & Branch', 'e.g. B.Tech Computer Science');
+                      return (
+                        <div className="col-md-6">
+                          <label className="form-label">
+                            {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                          </label>
+                          <input
+                            type="text"
+                            required={meta.required}
+                            value={programmeBranch}
+                            onChange={e => setProgrammeBranch(e.target.value)}
+                            placeholder={meta.placeholder}
+                            className="form-control-custom"
+                          />
+                          {errors.programmeBranch && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.programmeBranch}</div>}
+                        </div>
+                      );
+                    })()}
 
-                    <div className="col-md-6">
-                      <label className="form-label">Year / Semester</label>
-                      <input
-                        type="text"
-                        value={yearSemester}
-                        onChange={e => setYearSemester(e.target.value)}
-                        placeholder="e.g. 4th Year / 7th Sem"
-                        className="form-control-custom"
-                      />
-                    </div>
+                    {isFieldVisible('yearSemester') && (() => {
+                      const meta = getFieldMeta('yearSemester', 'Year / Semester', 'e.g. 4th Year / 7th Sem');
+                      return (
+                        <div className="col-md-6">
+                          <label className="form-label">
+                            {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                          </label>
+                          <input
+                            type="text"
+                            required={meta.required}
+                            value={yearSemester}
+                            onChange={e => setYearSemester(e.target.value)}
+                            placeholder={meta.placeholder}
+                            className="form-control-custom"
+                          />
+                          {errors.yearSemester && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.yearSemester}</div>}
+                        </div>
+                      );
+                    })()}
 
-                    <div className="col-md-6">
-                      <label className="form-label">Roll / Enrolment Number <span style={{ color: 'var(--red-600)' }}>*</span></label>
-                      <input
-                        type="text"
-                        required
-                        value={rollNumber}
-                        onChange={e => setRollNumber(e.target.value)}
-                        placeholder="e.g. 23NSIT0482"
-                        className="form-control-custom"
-                      />
-                      {errors.rollNumber && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.rollNumber}</div>}
-                    </div>
+                    {isFieldVisible('rollNumber') && (() => {
+                      const meta = getFieldMeta('rollNumber', 'Roll / Enrolment Number', 'e.g. 23NSIT0482');
+                      return (
+                        <div className="col-md-6">
+                          <label className="form-label">
+                            {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                          </label>
+                          <input
+                            type="text"
+                            required={meta.required}
+                            value={rollNumber}
+                            onChange={e => setRollNumber(e.target.value)}
+                            placeholder={meta.placeholder}
+                            className="form-control-custom"
+                          />
+                          {errors.rollNumber && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.rollNumber}</div>}
+                        </div>
+                      );
+                    })()}
 
-                    {(studentLevel === 'pg' || studentLevel === 'phd') && (
-                      <div className="col-12">
-                        <label className="form-label">Research Guide / Supervisor Name</label>
-                        <input
-                          type="text"
-                          value={guideName}
-                          onChange={e => setGuideName(e.target.value)}
-                          placeholder="e.g. Prof. R. K. Sharma"
-                          className="form-control-custom"
-                        />
-                      </div>
-                    )}
+                    {isFieldVisible('guideName') && (studentLevel === 'pg' || studentLevel === 'phd' || isFieldRequired('guideName')) && (() => {
+                      const meta = getFieldMeta('guideName', 'Research Guide / Supervisor Name', 'e.g. Prof. R. K. Sharma');
+                      return (
+                        <div className="col-12">
+                          <label className="form-label">
+                            {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                          </label>
+                          <input
+                            type="text"
+                            required={meta.required}
+                            value={guideName}
+                            onChange={e => setGuideName(e.target.value)}
+                            placeholder={meta.placeholder}
+                            className="form-control-custom"
+                          />
+                          {errors.guideName && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.guideName}</div>}
+                        </div>
+                      );
+                    })()}
+                    {renderCustomSectionFields('student')}
                   </div>
                 )}
 
                 {delegateType === 'teacher' && (
                   <div className="row g-3">
-                    <div className="col-md-6">
-                      <label className="form-label">Designation</label>
-                      <input
-                        type="text"
-                        value={teacherDesignation}
-                        onChange={e => setTeacherDesignation(e.target.value)}
-                        placeholder="e.g. Assistant Professor"
-                        className="form-control-custom"
-                      />
-                    </div>
+                    {isFieldVisible('teacherDesignation') && (() => {
+                      const meta = getFieldMeta('teacherDesignation', 'Designation', 'e.g. Assistant Professor');
+                      return (
+                        <div className="col-md-6">
+                          <label className="form-label">
+                            {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                          </label>
+                          <input
+                            type="text"
+                            required={meta.required}
+                            value={teacherDesignation}
+                            onChange={e => setTeacherDesignation(e.target.value)}
+                            placeholder={meta.placeholder}
+                            className="form-control-custom"
+                          />
+                          {errors.teacherDesignation && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.teacherDesignation}</div>}
+                        </div>
+                      );
+                    })()}
 
-                    <div className="col-md-6">
-                      <label className="form-label">Department</label>
-                      <input
-                        type="text"
-                        value={teacherDepartment}
-                        onChange={e => setTeacherDepartment(e.target.value)}
-                        placeholder="e.g. Civil Engineering"
-                        className="form-control-custom"
-                      />
-                    </div>
+                    {isFieldVisible('teacherDepartment') && (() => {
+                      const meta = getFieldMeta('teacherDepartment', 'Department', 'e.g. Civil Engineering');
+                      return (
+                        <div className="col-md-6">
+                          <label className="form-label">
+                            {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                          </label>
+                          <input
+                            type="text"
+                            required={meta.required}
+                            value={teacherDepartment}
+                            onChange={e => setTeacherDepartment(e.target.value)}
+                            placeholder={meta.placeholder}
+                            className="form-control-custom"
+                          />
+                          {errors.teacherDepartment && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.teacherDepartment}</div>}
+                        </div>
+                      );
+                    })()}
 
-                    <div className="col-md-6">
-                      <label className="form-label">Highest Qualification</label>
-                      <input
-                        type="text"
-                        value={highestQualification}
-                        onChange={e => setHighestQualification(e.target.value)}
-                        placeholder="e.g. Ph.D / M.Tech"
-                        className="form-control-custom"
-                      />
-                    </div>
+                    {isFieldVisible('highestQualification') && (() => {
+                      const meta = getFieldMeta('highestQualification', 'Highest Qualification', 'e.g. Ph.D / M.Tech');
+                      return (
+                        <div className="col-md-6">
+                          <label className="form-label">
+                            {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                          </label>
+                          <input
+                            type="text"
+                            required={meta.required}
+                            value={highestQualification}
+                            onChange={e => setHighestQualification(e.target.value)}
+                            placeholder={meta.placeholder}
+                            className="form-control-custom"
+                          />
+                          {errors.highestQualification && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.highestQualification}</div>}
+                        </div>
+                      );
+                    })()}
 
-                    <div className="col-md-6">
-                      <label className="form-label">Employee / Staff ID (Optional)</label>
-                      <input
-                        type="text"
-                        value={employeeId}
-                        onChange={e => setEmployeeId(e.target.value)}
-                        placeholder="e.g. EMP-2018-49"
-                        className="form-control-custom"
-                      />
-                    </div>
+                    {isFieldVisible('employeeId') && (() => {
+                      const meta = getFieldMeta('employeeId', 'Employee / Staff ID (Optional)', 'e.g. EMP-2018-49');
+                      return (
+                        <div className="col-md-6">
+                          <label className="form-label">
+                            {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                          </label>
+                          <input
+                            type="text"
+                            required={meta.required}
+                            value={employeeId}
+                            onChange={e => setEmployeeId(e.target.value)}
+                            placeholder={meta.placeholder}
+                            className="form-control-custom"
+                          />
+                          {errors.employeeId && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.employeeId}</div>}
+                        </div>
+                      );
+                    })()}
+                    {renderCustomSectionFields('teacher')}
                   </div>
                 )}
 
                 {delegateType === 'industry' && (
                   <div className="row g-3">
-                    <div className="col-md-6">
-                      <label className="form-label">Organisation Type</label>
-                      <select
-                        value={orgType}
-                        onChange={e => setOrgType(e.target.value as OrgType)}
-                        className="form-control-custom"
-                      >
-                        <option value="industry">Corporate / Private Industry</option>
-                        <option value="psu_govt">Public Sector Undertaking (PSU) / Govt</option>
-                        <option value="research_org">National R&D Laboratory / Research Body</option>
-                        <option value="other">Other Professional Body</option>
-                      </select>
-                    </div>
+                    {isFieldVisible('orgType') && (() => {
+                      const meta = getFieldMeta('orgType', 'Organisation Type');
+                      const opts = meta.options.length > 0
+                        ? meta.options
+                        : ['industry:Corporate / Private Industry', 'psu_govt:Public Sector Undertaking (PSU) / Govt', 'research_org:National R&D Laboratory / Research Body', 'other:Other Professional Body'];
+                      return (
+                        <div className="col-md-6">
+                          <label className="form-label">
+                            {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                          </label>
+                          <select
+                            value={orgType}
+                            required={meta.required}
+                            onChange={e => setOrgType(e.target.value as OrgType)}
+                            className="form-control-custom"
+                          >
+                            {opts.map((raw, idx) => {
+                              const parsed = renderSelectOption(raw);
+                              return <option key={idx} value={parsed.value}>{parsed.label}</option>;
+                            })}
+                          </select>
+                        </div>
+                      );
+                    })()}
 
-                    <div className="col-md-6">
-                      <label className="form-label">Professional Designation</label>
-                      <input
-                        type="text"
-                        value={industryDesignation}
-                        onChange={e => setIndustryDesignation(e.target.value)}
-                        placeholder="e.g. Lead Engineer"
-                        className="form-control-custom"
-                      />
-                    </div>
+                    {isFieldVisible('industryDesignation') && (() => {
+                      const meta = getFieldMeta('industryDesignation', 'Professional Designation', 'e.g. Lead Engineer');
+                      return (
+                        <div className="col-md-6">
+                          <label className="form-label">
+                            {meta.label} {meta.required && <span style={{ color: 'var(--red-600)' }}>*</span>}
+                          </label>
+                          <input
+                            type="text"
+                            required={meta.required}
+                            value={industryDesignation}
+                            onChange={e => setIndustryDesignation(e.target.value)}
+                            placeholder={meta.placeholder}
+                            className="form-control-custom"
+                          />
+                          {errors.industryDesignation && <div style={{ color: 'var(--red-600)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.industryDesignation}</div>}
+                        </div>
+                      );
+                    })()}
+                    {renderCustomSectionFields('industry')}
                   </div>
                 )}
               </div>
@@ -710,7 +972,7 @@ function DelegateRegisterWizard() {
               {/* Section 4: Tracks of Interest Multi-select */}
               <div>
                 <label className="form-label">
-                  Tracks of Interest (Multi-select)
+                  {formConfig.tracksLabel}
                 </label>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                   {BROCHURE_DATA.tracks.map(t => {
@@ -741,35 +1003,123 @@ function DelegateRegisterWizard() {
               {/* Section 5: Logistics Preferences */}
               <div>
                 <h4 style={{ fontSize: '0.9375rem', fontWeight: 800, color: 'var(--navy-900)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '1rem' }}>
-                  4. Conference Logistics
+                  {formConfig.logisticsSectionTitle}
                 </h4>
 
                 <div className="row g-3">
+                  {/* Meal Preference (Yes/No always + Menu when Yes) */}
                   <div className="col-md-6">
-                    <label className="form-label">Meal Preference</label>
-                    <select
-                      value={mealPreference}
-                      onChange={e => setMealPreference(e.target.value as MealPreference)}
-                      className="form-control-custom"
-                    >
-                      <option value="veg">Vegetarian</option>
-                      <option value="non_veg">Non-Vegetarian</option>
-                    </select>
+                    <div style={{ backgroundColor: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '1rem', height: '100%' }}>
+                      <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <UtensilsCrossed size={14} style={{ color: 'var(--burgundy)' }} />
+                        <span>{formConfig.meal.mealNeededLabel}</span>
+                      </label>
+                      <p style={{ fontSize: '0.75rem', color: 'var(--muted)', margin: '0 0 0.65rem 0', lineHeight: 1.4 }}>
+                        {formConfig.meal.wastageHint}
+                      </p>
+
+                      {formConfig.meal.askMealNeeded && (
+                        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMealNeeded(true);
+                              if (!mealPreference || mealPreference === 'no_meal') {
+                                setMealPreference(formConfig.meal.menuOptions[0] || 'Vegetarian');
+                              }
+                            }}
+                            style={{
+                              flex: 1,
+                              padding: '0.5rem 0.75rem',
+                              borderRadius: '8px',
+                              fontSize: '0.8rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              border: mealNeeded ? '2px solid var(--burgundy)' : '1px solid var(--border)',
+                              backgroundColor: mealNeeded ? 'var(--brand-rose-soft)' : 'var(--surface)',
+                              color: mealNeeded ? 'var(--burgundy)' : 'var(--text)',
+                            }}
+                          >
+                            Yes
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setMealNeeded(false)}
+                            style={{
+                              flex: 1,
+                              padding: '0.5rem 0.75rem',
+                              borderRadius: '8px',
+                              fontSize: '0.8rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              border: !mealNeeded ? '2px solid var(--blue-600)' : '1px solid var(--border)',
+                              backgroundColor: !mealNeeded ? 'var(--blue-50)' : 'var(--surface)',
+                              color: !mealNeeded ? 'var(--blue-700)' : 'var(--text)',
+                            }}
+                          >
+                            No (Opt Out)
+                          </button>
+                        </div>
+                      )}
+
+                      {mealNeeded || !formConfig.meal.askMealNeeded ? (
+                        <div>
+                          <label className="form-label" style={{ fontSize: '0.78rem' }}>{formConfig.meal.menuLabel}</label>
+                          <select
+                            value={mealPreference}
+                            onChange={e => setMealPreference(e.target.value)}
+                            className="form-control-custom"
+                          >
+                            {formConfig.meal.menuOptions.map((opt, idx) => (
+                              <option key={idx} value={opt}>{opt}</option>
+                            ))}
+                          </select>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginTop: '0.4rem' }}>
+                            {formConfig.meal.foodMenuNote}
+                          </div>
+                          {formConfig.meal.mealQrEnabled && (
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.5rem', fontSize: '0.72rem', fontWeight: 700, color: '#0F766E', backgroundColor: '#F0FDFA', border: '1px solid #99F6E4', padding: '0.25rem 0.55rem', borderRadius: '999px' }}>
+                              <QrCode size={12} /> Meal QR Pass will appear on your Dashboard after payment
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: '0.78rem', color: 'var(--blue-700)', backgroundColor: 'var(--blue-50)', padding: '0.5rem 0.7rem', borderRadius: '8px', fontWeight: 600 }}>
+                          {formConfig.meal.noLabel} — helps avoid food wastage.
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="col-md-6">
-                    <label className="form-label">Accommodation Needed at NSIT?</label>
-                    <select
-                      value={accommodationNeeded ? 'yes' : 'no'}
-                      onChange={e => setAccommodationNeeded(e.target.value === 'yes')}
-                      className="form-control-custom"
-                    >
-                      <option value="no">No, will arrange self travel/stay</option>
-                      <option value="yes">Yes, request hostel stay (subject to availability)</option>
-                    </select>
-                  </div>
+                  {/* Hostel Accommodation */}
+                  {formConfig.hostel.visible && (
+                    <div className="col-md-6">
+                      <div style={{ backgroundColor: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '1rem', height: '100%' }}>
+                        <label className="form-label">{formConfig.hostel.label}</label>
+                        {formConfig.hostel.available ? (
+                          <>
+                            <select
+                              value={accommodationNeeded ? 'yes' : 'no'}
+                              onChange={e => setAccommodationNeeded(e.target.value === 'yes')}
+                              className="form-control-custom"
+                            >
+                              <option value="no">{formConfig.hostel.noLabel}</option>
+                              <option value="yes">{formConfig.hostel.yesLabel}</option>
+                            </select>
+                            <p style={{ fontSize: '0.75rem', color: 'var(--muted)', margin: '0.45rem 0 0 0', lineHeight: 1.4 }}>
+                              {formConfig.hostel.shortNoteAvailable}
+                            </p>
+                          </>
+                        ) : (
+                          <div style={{ backgroundColor: 'var(--amber-50)', border: '1px solid var(--amber-200)', borderRadius: '8px', padding: '0.65rem 0.8rem', fontSize: '0.8rem', color: '#92400E', lineHeight: 1.45 }}>
+                            <strong>Hostel Unavailable:</strong> {formConfig.hostel.shortNoteUnavailable}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
-                  {accommodationNeeded && (
+                  {formConfig.hostel.visible && formConfig.hostel.available && accommodationNeeded && formConfig.hostel.showExtraStayFields && (
                     <>
                       <div className="col-md-4">
                         <label className="form-label">Gender (for room allocation)</label>
@@ -805,6 +1155,7 @@ function DelegateRegisterWizard() {
                       </div>
                     </>
                   )}
+                  {renderCustomSectionFields('logistics')}
                 </div>
               </div>
 
@@ -836,10 +1187,10 @@ function DelegateRegisterWizard() {
           <div className="card-academic" style={{ padding: '2.5rem' }}>
             <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
               <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--navy-900)' }}>
-                Review Registration Profile
+                {formConfig.step3Title}
               </h2>
               <p style={{ color: 'var(--muted)', fontSize: '0.875rem' }}>
-                Please check all parameters carefully before confirming your profile.
+                {formConfig.step3Subtitle}
               </p>
             </div>
 
@@ -847,13 +1198,13 @@ function DelegateRegisterWizard() {
             <div style={{ backgroundColor: 'var(--surface-alt)', padding: '1.75rem', borderRadius: 'var(--radius-lg)', marginBottom: '2rem' }}>
               <div className="row gy-3" style={{ fontSize: '0.875rem' }}>
                 <div className="col-sm-6">
-                  <span style={{ color: 'var(--muted)' }}>Delegate Name:</span>
+                  <span style={{ color: 'var(--muted)' }}>Participant Name:</span>
                   <div style={{ fontWeight: 700, color: 'var(--navy-900)' }}>{fullName}</div>
                 </div>
                 <div className="col-sm-6">
-                  <span style={{ color: 'var(--muted)' }}>Category & Role:</span>
+                  <span style={{ color: 'var(--muted)' }}>Category &amp; Role:</span>
                   <div style={{ fontWeight: 700, color: 'var(--navy-900)', textTransform: 'capitalize' }}>
-                    {delegateType} • {roleAtConference.replace('_', ' ')}
+                    {currentCategoryConfig?.label || delegateType} • {roleAtConference.replace('_', ' ')}
                   </div>
                 </div>
                 <div className="col-sm-6">
@@ -861,19 +1212,28 @@ function DelegateRegisterWizard() {
                   <div style={{ fontWeight: 700, color: 'var(--navy-900)' }}>{institution}</div>
                 </div>
                 <div className="col-sm-6">
-                  <span style={{ color: 'var(--muted)' }}>City & State:</span>
-                  <div style={{ fontWeight: 700, color: 'var(--navy-900)' }}>{city}, {stateName}</div>
+                  <span style={{ color: 'var(--muted)' }}>City &amp; State:</span>
+                  <div style={{ fontWeight: 700, color: 'var(--navy-900)' }}>{[city, stateName].filter(Boolean).join(', ') || country}</div>
                 </div>
                 <div className="col-sm-6">
                   <span style={{ color: 'var(--muted)' }}>Contact:</span>
                   <div style={{ fontWeight: 700, color: 'var(--navy-900)' }}>{session?.email} • +91 {session?.mobile}</div>
                 </div>
                 <div className="col-sm-6">
-                  <span style={{ color: 'var(--muted)' }}>Accommodation & Meals:</span>
+                  <span style={{ color: 'var(--muted)' }}>Hostel &amp; Meals:</span>
                   <div style={{ fontWeight: 700, color: 'var(--navy-900)' }}>
-                    {accommodationNeeded ? 'Hostel Requested' : 'Self-Arranged'} • {mealPreference === 'veg' ? 'Vegetarian' : 'Non-Veg'}
+                    {!formConfig.hostel.available ? 'Hostel Unavailable' : accommodationNeeded ? 'Hostel Requested' : 'Self-Arranged'} • {mealNeeded ? `Yes (${mealPreference})` : 'No Meal Needed'}
                   </div>
                 </div>
+                {Object.entries(customFields).filter(([, v]) => String(v).trim()).map(([fid, val]) => {
+                  const cf = fieldMap.get(fid);
+                  return (
+                    <div key={fid} className="col-sm-6">
+                      <span style={{ color: 'var(--muted)' }}>{cf?.label || fid}:</span>
+                      <div style={{ fontWeight: 700, color: 'var(--navy-900)' }}>{val}</div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -886,7 +1246,7 @@ function DelegateRegisterWizard() {
                   onChange={e => setConsentPrivacy(e.target.checked)}
                   style={{ accentColor: 'var(--blue-600)', marginTop: '0.2rem' }}
                 />
-                <span>I consent to the processing of my profile details for conference registration, attendance certification, and programme publications at ETIMS 2027.</span>
+                <span>{formConfig.consentPrivacyText}</span>
               </label>
 
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', fontSize: '0.875rem', cursor: 'pointer' }}>
@@ -896,7 +1256,7 @@ function DelegateRegisterWizard() {
                   onChange={e => setConsentUpdates(e.target.checked)}
                   style={{ accentColor: 'var(--blue-600)', marginTop: '0.2rem' }}
                 />
-                <span>Send me conference milestone alerts, submission status updates, and session notifications via email and SMS.</span>
+                <span>{formConfig.consentUpdatesText}</span>
               </label>
 
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', fontSize: '0.875rem', cursor: 'pointer' }}>
@@ -906,7 +1266,7 @@ function DelegateRegisterWizard() {
                   onChange={e => setConsentAccurate(e.target.checked)}
                   style={{ accentColor: 'var(--blue-600)', marginTop: '0.2rem' }}
                 />
-                <span>I confirm that all submitted institutional and academic details are accurate and verifiable.</span>
+                <span>{formConfig.consentAccurateText}</span>
               </label>
             </div>
 
@@ -927,7 +1287,7 @@ function DelegateRegisterWizard() {
                 className="btn-primary"
                 style={{ padding: '0.75rem 2rem' }}
               >
-                <span>Confirm & Save Profile</span>
+                <span>{formConfig.submitButtonText}</span>
                 <CheckCircle2 size={16} />
               </button>
             </div>
@@ -946,7 +1306,7 @@ function DelegateRegisterWizard() {
             </h2>
 
             <p style={{ fontSize: '0.95rem', color: 'var(--muted)', maxWidth: '480px', margin: '0 auto 2rem auto', lineHeight: 1.6 }}>
-              Welcome, <strong>{fullName}</strong>. Your delegate profile has been established. You can now submit research manuscripts or complete your conference fee payment.
+              Welcome, <strong>{fullName}</strong>. Your participant profile has been established. You can now submit research manuscripts or complete your conference fee payment.
             </p>
 
             <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>

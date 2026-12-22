@@ -18,6 +18,8 @@ export interface UnifiedIdCardData {
   extraLines: Array<{ label: string; value: string }>;
   photoUrl?: string;
   qrSourceId?: string; // If set, generates scannable ETIMS QR payload
+  foodIncluded?: boolean; // Defaults to true for participants; false if opted out
+  mealPreference?: string;
 }
 
 async function resolveImageAsJpegDataUrl(src?: string): Promise<string | null> {
@@ -196,6 +198,50 @@ async function drawSingleIdCard(
     doc.setFontSize(5.5);
     doc.setTextColor(71, 85, 105);
     doc.text('SCAN GATE PASS', qrX + 11, qrY + 26, { align: 'center' });
+  }
+
+  // Visual Food / Meal Verification Badge (works independently without QR scanner)
+  if (card.foodIncluded !== undefined) {
+    const mealBarY = boxY + 36;
+    const hasMeal = card.foodIncluded !== false;
+    if (hasMeal) {
+      doc.setFillColor(236, 253, 245);
+      doc.setDrawColor(16, 185, 129);
+    } else {
+      doc.setFillColor(254, 242, 242);
+      doc.setDrawColor(239, 68, 68);
+    }
+    doc.setLineWidth(0.35);
+    doc.roundedRect(x + 5, mealBarY, w - 10, 8.5, 1.8, 1.8, 'FD');
+
+    // Simple Plate + Utensils Vector Icon
+    const ix = x + 9.5;
+    const iy = mealBarY + 4.2;
+    if (hasMeal) {
+      doc.setFillColor(16, 185, 129);
+      doc.setDrawColor(5, 150, 105);
+    } else {
+      doc.setFillColor(239, 68, 68);
+      doc.setDrawColor(220, 38, 38);
+    }
+    doc.circle(ix, iy, 2.3, 'FD');
+    doc.setFillColor(255, 255, 255);
+    doc.circle(ix, iy, 1.1, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.2);
+    if (hasMeal) {
+      doc.setTextColor(6, 95, 70);
+      const prefText = card.mealPreference && card.mealPreference !== 'no_meal' ? ` • ${card.mealPreference}` : '';
+      doc.text(`FOOD PASS: YES${prefText}`.slice(0, 40), x + 14.5, mealBarY + 5.4);
+      doc.setTextColor(5, 150, 105);
+      doc.text('ALLOW', x + w - 8, mealBarY + 5.4, { align: 'right' });
+    } else {
+      doc.setTextColor(153, 27, 27);
+      doc.text('FOOD PASS: NO (OPTED OUT)', x + 14.5, mealBarY + 5.4);
+      doc.setTextColor(220, 38, 38);
+      doc.text('NO MEAL', x + w - 8, mealBarY + 5.4, { align: 'right' });
+    }
   }
 
   // Footer strip

@@ -225,4 +225,54 @@ export const CheckinService = {
       return this.getStats();
     }
   },
+
+  async fetchMealConfigRemote(): Promise<{ mealQrEnabled: boolean; mealSlots: string[]; summary: any[]; recentLogs: any[] }> {
+    let mealQrEnabled = false;
+    let mealSlots = ['Day 1 Lunch', 'Day 1 High Tea', 'Day 2 Lunch', 'Day 2 High Tea'];
+    try {
+      const pub = await api.get<{ success: boolean; settings: Record<string, any> }>('/settings/public');
+      const cfg = pub?.settings?.registration_form_config;
+      if (cfg?.meal) {
+        mealQrEnabled = cfg.meal.mealQrEnabled === true;
+        if (Array.isArray(cfg.meal.mealSlots) && cfg.meal.mealSlots.length > 0) {
+          mealSlots = cfg.meal.mealSlots;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    try {
+      const statsRes = await api.get<{ success: boolean; summary: any[]; recentLogs: any[] }>('/checkin/meal-stats');
+      return {
+        mealQrEnabled,
+        mealSlots,
+        summary: statsRes?.summary || [],
+        recentLogs: statsRes?.recentLogs || [],
+      };
+    } catch {
+      return { mealQrEnabled, mealSlots, summary: [], recentLogs: [] };
+    }
+  },
+
+  async processMealScanRemote(rawPayload: string, mealSlot: string): Promise<{
+    status: 'GREEN' | 'AMBER' | 'RED';
+    message: string;
+    participant?: any;
+  }> {
+    try {
+      const res = await api.post<{
+        success: boolean;
+        status: string;
+        message: string;
+        participant?: any;
+      }>('/checkin/meal-scan', { rawPayload: rawPayload.trim(), mealSlot });
+      const status = res.status === 'SERVED' ? 'GREEN' : res.status === 'DUPLICATE' ? 'AMBER' : 'RED';
+      return { status, message: res.message, participant: res.participant };
+    } catch (err: any) {
+      return {
+        status: 'RED',
+        message: err?.message || 'Meal QR verification failed.',
+      };
+    }
+  },
 };

@@ -370,6 +370,55 @@ function DelegateStatusTimelineContent() {
 
         </div>
 
+        {/* Hostel Accommodation Status Card (if requested or updated by admin) */}
+        {(profile?.accommodationNeeded || profile?.accommodationStatus) && (
+          <div className="card-academic mt-4" style={{ padding: '1.75rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.65rem' }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--navy-900)', margin: 0 }}>
+                Hostel Accommodation Status
+              </h3>
+              <span
+                className={
+                  profile?.accommodationStatus === 'APPROVED'
+                    ? 'badge-pill badge-green'
+                    : profile?.accommodationStatus === 'NOT_ALLOTTED'
+                    ? 'badge-pill'
+                    : 'badge-pill badge-amber'
+                }
+                style={{
+                  margin: 0,
+                  fontSize: '0.72rem',
+                  backgroundColor: profile?.accommodationStatus === 'NOT_ALLOTTED' ? '#FEF2F2' : undefined,
+                  color: profile?.accommodationStatus === 'NOT_ALLOTTED' ? '#B91C1C' : undefined,
+                }}
+              >
+                {profile?.accommodationStatus === 'APPROVED'
+                  ? 'ALLOTTED'
+                  : profile?.accommodationStatus === 'NOT_ALLOTTED'
+                  ? 'NOT ALLOTTED'
+                  : 'PENDING ADMIN ALLOTMENT'}
+              </span>
+            </div>
+
+            {profile?.accommodationStatus === 'APPROVED' && profile?.accommodationAllotment ? (
+              <div style={{ backgroundColor: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '10px', padding: '1rem', fontSize: '0.875rem', color: '#166534', lineHeight: 1.65 }}>
+                <div><strong>Hostel / Ward Name:</strong> {profile.accommodationAllotment.hostelBlock}</div>
+                <div><strong>Room Number:</strong> {profile.accommodationAllotment.roomNumber}</div>
+                <div><strong>Allotted Dates:</strong> {profile.accommodationAllotment.fromDate} to {profile.accommodationAllotment.toDate}</div>
+                {profile.accommodationAllotment.note && <div><strong>Note:</strong> {profile.accommodationAllotment.note}</div>}
+              </div>
+            ) : profile?.accommodationStatus === 'NOT_ALLOTTED' ? (
+              <div style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '10px', padding: '1rem', fontSize: '0.875rem', color: '#991B1B' }}>
+                {profile?.accommodationNote || 'You have not been allotted hostel accommodation for this event. Please arrange your own stay.'}
+              </div>
+            ) : (
+              <div style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
+                Your hostel accommodation request is under review by the Admin Accommodation Committee. Room &amp; ward allotment details will be emailed and displayed here once approved.
+              </div>
+            )}
+          </div>
+        )}
+
       </div>
     </div>
   );

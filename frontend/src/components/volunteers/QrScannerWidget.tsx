@@ -3,9 +3,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { api } from '@/services/apiClient';
+import { CmsService } from '@/services/cms.service';
+import { DEFAULT_REGISTRATION_FORM_CONFIG, mergeRegistrationFormConfig } from '@/data/registrationFormData';
 import {
   Camera, Upload, Search, X, RefreshCw, Flashlight,
-  CheckCircle2, AlertTriangle, XCircle
+  CheckCircle2, AlertTriangle, XCircle, UtensilsCrossed, QrCode
 } from 'lucide-react';
 
 interface ScanResult {
@@ -29,6 +31,25 @@ export function QrScannerWidget({
   const [manualCode, setManualCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
+  const [scanMode, setScanMode] = useState<'gate' | 'meal'>('gate');
+  const [mealQrEnabled, setMealQrEnabled] = useState(false);
+  const [mealSlots, setMealSlots] = useState<string[]>(DEFAULT_REGISTRATION_FORM_CONFIG.meal.mealSlots);
+  const [mealSlot, setMealSlot] = useState<string>(DEFAULT_REGISTRATION_FORM_CONFIG.meal.mealSlots[0] || 'Day 1 Lunch');
+
+  useEffect(() => {
+    CmsService.fetchPublicSettings()
+      .then(({ settings }) => {
+        if (settings?.registration_form_config) {
+          const cfg = mergeRegistrationFormConfig(settings.registration_form_config);
+          setMealQrEnabled(cfg.meal.mealQrEnabled);
+          if (cfg.meal.mealSlots.length > 0) {
+            setMealSlots(cfg.meal.mealSlots);
+            setMealSlot(cfg.meal.mealSlots[0]);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -72,29 +93,49 @@ export function QrScannerWidget({
     setSubmitting(true);
     setScanResult(null);
     try {
-      const resp = await api.post<{ success: boolean; status: string; message: string; delegate?: any }>(
-        '/checkin/scan',
-        { rawPayload: val }
-      );
-      if (resp.success) {
+      if (scanMode === 'meal') {
+        const resp = await api.post<{ success: boolean; status: string; message: string; participant?: any }>(
+          '/checkin/meal-scan',
+          { rawPayload: val, mealSlot }
+        );
         const isDup = resp.status === 'DUPLICATE';
+        const isOk = resp.success && resp.status === 'SERVED';
         setScanResult({
-          kind: isDup ? 'duplicate' : 'valid',
-          title: isDup ? 'ALREADY CHECKED IN' : 'VALID & CHECKED IN',
+          kind: isOk ? 'valid' : isDup ? 'duplicate' : 'error',
+          title: isOk ? `MEAL SERVED (${mealSlot})` : isDup ? 'MEAL ALREADY CLAIMED' : 'MEAL QR INVALID / DISABLED',
           message: resp.message,
-          participantName: resp.delegate?.name || 'Registered Participant',
-          registrationId: resp.delegate?.registrationId || val,
-          category: resp.delegate?.category || 'Participant',
-          institution: resp.delegate?.institution || 'NSIT Bihta',
-          checkedInAt: resp.delegate?.checkedInAt,
+          participantName: resp.participant?.name || 'Registered Participant',
+          registrationId: resp.participant?.delegateId || val,
+          category: resp.participant?.mealPreference || 'Meal Pass',
+          institution: mealSlot,
+          checkedInAt: resp.participant?.servedAt,
         });
         onCheckedIn?.();
       } else {
-        setScanResult({
-          kind: 'error',
-          title: 'INVALID / NOT PAID',
-          message: resp.message || 'Pass verification failed or payment is not verified.',
-        });
+        const resp = await api.post<{ success: boolean; status: string; message: string; delegate?: any }>(
+          '/checkin/scan',
+          { rawPayload: val }
+        );
+        if (resp.success) {
+          const isDup = resp.status === 'DUPLICATE';
+          setScanResult({
+            kind: isDup ? 'duplicate' : 'valid',
+            title: isDup ? 'ALREADY CHECKED IN' : 'VALID & CHECKED IN',
+            message: resp.message,
+            participantName: resp.delegate?.name || 'Registered Participant',
+            registrationId: resp.delegate?.registrationId || val,
+            category: resp.delegate?.category || 'Participant',
+            institution: resp.delegate?.institution || 'NSIT Bihta',
+            checkedInAt: resp.delegate?.checkedInAt,
+          });
+          onCheckedIn?.();
+        } else {
+          setScanResult({
+            kind: 'error',
+            title: 'INVALID / NOT PAID',
+            message: resp.message || 'Pass verification failed or payment is not verified.',
+          });
+        }
       }
     } catch (err: any) {
       setScanResult({
@@ -247,6 +288,41 @@ export function QrScannerWidget({
 
   return (
     <div>
+      {mealQrEnabled && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center', marginBottom: '0.9rem', padding: '0.7rem 0.9rem', borderRadius: '10px', backgroundColor: 'var(--surface-alt)', border: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', gap: '0.4rem' }}>
+            <button
+              type="button"
+              onClick={() => { setScanMode('gate'); setScanResult(null); }}
+              className={scanMode === 'gate' ? 'btn-primary' : 'btn-secondary'}
+              style={{ fontSize: '0.78rem', padding: '0.35rem 0.8rem' }}
+            >
+              <QrCode size={14} /> Gate Entry Pass
+            </button>
+            <button
+              type="button"
+              onClick={() => { setScanMode('meal'); setScanResult(null); }}
+              className={scanMode === 'meal' ? 'btn-primary' : 'btn-secondary'}
+              style={{ fontSize: '0.78rem', padding: '0.35rem 0.8rem', backgroundColor: scanMode === 'meal' ? '#0F766E' : undefined, borderColor: scanMode === 'meal' ? '#0F766E' : undefined }}
+            >
+              <UtensilsCrossed size={14} /> Meal QR Mode
+            </button>
+          </div>
+          {scanMode === 'meal' && (
+            <select
+              value={mealSlot}
+              onChange={(e) => setMealSlot(e.target.value)}
+              className="form-control-custom"
+              style={{ width: 'auto', minWidth: '175px', padding: '0.35rem 0.65rem', fontSize: '0.8rem' }}
+            >
+              {mealSlots.map((slot) => (
+                <option key={slot} value={slot}>{slot}</option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+
       {/* Manual Code Form + Action Buttons */}
       <form
         onSubmit={(e) => {

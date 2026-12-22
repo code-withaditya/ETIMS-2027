@@ -6,11 +6,50 @@
 - **Active Modules:**
   - Participant Portal (`/participant`, `/participant/fees`, `/participant/payment-status`, `/participant/submit-paper`, `/participant/status`, `/participant/certificates`)
   - Public Conference Pages (`/`, `/tracks`, `/topics/[code]`, `/committees`, `/important-dates`, `/venue`, `/verify-certificate`, `/privacy-policy`, `/terms`, `/refund-policy`, `/support`)
-  - Staff & Super Admin CMS (`/admin`, `/admin/registrations`, `/admin/submissions`, `/admin/notice`, `/admin/announcements`, `/admin/email`, `/admin/volunteers`, `/admin/certificates`, `/admin/dates-fees`)
+  - Staff & Super Admin CMS (`/admin`, `/admin/registrations`, `/admin/accommodation`, `/admin/registration-form`, `/admin/id-cards`, `/admin/committees`, `/admin/submissions`, `/admin/notice`, `/admin/announcements`, `/admin/email`, `/admin/volunteers`, `/admin/certificates`, `/admin/dates-fees`)
 
 ---
 
 ## Session Log
+
+### 2026-12-22 — Food Pass ID Card Badge (Default YES) & Admin Hostel Accommodation Allotment Module
+- **Problem Identified:**
+  1. Relying strictly on a Meal QR scanner can cause operational friction at food counters; ID cards and passes needed a built-in visual Food Icon (`YES` / `NO`) badge, with Food preference defaulting to **Yes**.
+  2. There was no Admin module listing participants who requested Hostel Accommodation so Admin could either approve & allot a specific Hostel / Ward, Room Number, and From–To stay dates (with automatic email) or send a clear "Not Allotted" message.
+- **Fix Implemented:**
+  1. Updated `backend/src/controllers/delegates.controller.ts` so `mealNeeded` defaults to `true` (Yes) and `mealPreference` defaults to `Vegetarian`; added Food Icon & `FOOD PASS: YES / NO` visual badges to `frontend/src/utils/idCardPdf.ts`, `frontend/src/app/admin/id-cards/page.tsx`, `frontend/src/utils/passPdf.ts`, and `frontend/src/app/participant/page.tsx`.
+  2. Added `GET /api/delegates/accommodation` and `POST /api/delegates/:id/accommodation` in `backend/src/controllers/delegates.controller.ts` + `backend/src/routes/delegates.routes.ts`, plus `'accommodation_approved'` & `'accommodation_not_allotted'` templates in `backend/src/services/mail.service.ts`.
+  3. Created `frontend/src/app/admin/accommodation/page.tsx` and linked it in `AdminSidebar.tsx`, `AdminTabs.tsx`, `roles.ts`, and `admin/staff/page.tsx`, plus displayed allotment / not-allotted status on `/participant`, `/participant/status`, and `/participant/profile`.
+- **Files Modified / Created:**
+  - `backend/src/controllers/delegates.controller.ts`, `backend/src/routes/delegates.routes.ts`, `backend/src/services/mail.service.ts`
+  - `frontend/src/types/index.ts`, `frontend/src/utils/idCardPdf.ts`, `frontend/src/utils/passPdf.ts`
+  - `frontend/src/app/admin/id-cards/page.tsx`, `frontend/src/app/admin/accommodation/page.tsx`, `frontend/src/app/admin/staff/page.tsx`
+  - `frontend/src/components/admin/AdminSidebar.tsx`, `frontend/src/components/admin/AdminTabs.tsx`, `frontend/src/config/roles.ts`
+  - `frontend/src/app/participant/page.tsx`, `frontend/src/app/participant/status/page.tsx`, `frontend/src/app/participant/profile/page.tsx`, `PROGRESS.md`, `PROCESS.md`
+- **Verification & Test Steps:**
+  1. `cd backend; npm run build` (`npx tsc`) exited with code `0`.
+  2. `cd frontend; npm run build` (`next build`, `85/85` static pages) exited with code `0`.
+  3. Isolated `test_etims` schema E2E test (`scratch/test_food_and_accommodation.js`) passed (`ALL_ACCOMMODATION_AND_FOOD_TESTS_PASSED`: default `mealNeeded: true`, RBAC `403`, approved Hostel/Ward + Room + From–To dates emailed & logged `SENT`, `NOT_ALLOTTED` message emailed & logged `SENT`), then dropped `test_etims`.
+
+### 2026-12-22 — Admin-Editable Registration Form, Hostel Availability, Meal Yes/No Preference & Optional Meal QR System
+- **Problem Identified:**
+  1. Registration categories, sentences, headings, dropdown options, and field required/optional rules were hardcoded in `frontend/src/app/participant/register/page.tsx` with no Admin editor or way to add custom fields.
+  2. Hostel accommodation lacked an Admin Available / Not Available toggle and concise explanation notice; Meal Preference lacked a Yes / No prompt to prevent food wastage, Admin-editable food menu options, and an optional Admin-controlled Meal QR pass & scanner.
+- **Fix Implemented:**
+  1. Created `frontend/src/data/registrationFormData.ts` (`RegistrationFormConfig`, `DEFAULT_REGISTRATION_FORM_CONFIG`, `mergeRegistrationFormConfig`) and built `/admin/registration-form` (`frontend/src/app/admin/registration-form/page.tsx`) wired into `AdminSidebar.tsx`, `AdminTabs.tsx`, `roles.ts`, and `admin/staff/page.tsx`, saving to `site_settings` (`registration_form_config`).
+  2. Wired `frontend/src/app/participant/register/page.tsx` and `frontend/src/app/participant/profile/page.tsx` to load `registration_form_config`, honor per-field `visible` & `required` flags, support Admin-added `customFields`, render dynamic category cards & sentences, enforce Hostel `available` state + short notes, and collect Meal Yes/No (`mealNeeded`) + Food Menu choice (`mealPreference`).
+  3. Added `meal_logs` table (bumped `schema_version` to `4`) in `backend/src/db/databasePg.ts`, `mealNeeded`/`customFields` mapping in `backend/src/controllers/delegates.controller.ts`, and `scanMealQr` / `getMealStats` in `backend/src/controllers/checkin.controller.ts` + `backend/src/routes/checkin.routes.ts`.
+  4. Rendered conditional Meal QR Pass on `frontend/src/app/participant/page.tsx`, and added Meal QR Mode + slot selector to `frontend/src/components/volunteers/QrScannerWidget.tsx`, `frontend/src/services/checkin.service.ts`, and `frontend/src/app/admin/scan/page.tsx`.
+- **Files Modified / Created:**
+  - `backend/src/db/databasePg.ts`, `backend/src/controllers/checkin.controller.ts`, `backend/src/routes/checkin.routes.ts`, `backend/src/controllers/delegates.controller.ts`
+  - `frontend/src/types/index.ts`, `frontend/src/data/registrationFormData.ts`, `frontend/src/config/roles.ts`
+  - `frontend/src/components/admin/AdminSidebar.tsx`, `frontend/src/components/admin/AdminTabs.tsx`, `frontend/src/app/admin/staff/page.tsx`, `frontend/src/app/admin/registration-form/page.tsx`
+  - `frontend/src/app/participant/register/page.tsx`, `frontend/src/app/participant/profile/page.tsx`, `frontend/src/app/participant/page.tsx`
+  - `frontend/src/components/volunteers/QrScannerWidget.tsx`, `frontend/src/services/checkin.service.ts`, `frontend/src/app/admin/scan/page.tsx`, `PROGRESS.md`, `PROCESS.md`
+- **Verification & Test Steps:**
+  1. `cd backend; npm run build` (`npx tsc`) exited with code `0`.
+  2. `cd frontend; npm run build` (`next build`, `84/84` static pages) exited with code `0`.
+  3. Isolated `test_etims` schema E2E test (`scratch/test_reg_meal.js`) passed (`ALL_E2E_TESTS_PASSED`: config save/public fetch, `mealNeeded` + `customFields` persistence, `403 DISABLED` when Meal QR off, `400 OPTED_OUT` when opted out, `200 SERVED` + `200 DUPLICATE` guard, and `mealStatsCount: 1`), then dropped `test_etims`.
 
 ### 2026-12-22 — Admin ID Card Generator (Participants, Volunteers, Faculty), Committees/Advisory CMS & Optional Participant Photo
 - **Problem Identified:**

@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { pool as db } from '../db/databasePg';
 import { AuthRequest } from '../middleware/auth.middleware';
+import { sendMail } from '../services/mail.service';
 
 function mapProfileRow(row: any) {
   if (!row) return null;
@@ -26,8 +27,22 @@ function mapProfileRow(row: any) {
     state: row.state || parsed.state || '',
     country: row.country || parsed.country || 'India',
     feeCategoryCode: row.fee_category_code || parsed.feeCategoryCode || 'UG_STUDENT',
-    mealPreference: row.dietary_preference || parsed.mealPreference || 'veg',
+    mealPreference:
+      parsed.mealPreference && String(parsed.mealPreference).toLowerCase() !== 'no_meal'
+        ? parsed.mealPreference
+        : row.dietary_preference && String(row.dietary_preference).toLowerCase() !== 'no_meal'
+        ? row.dietary_preference
+        : 'Vegetarian',
     photoUrl: parsed.photoUrl || '',
+    mealNeeded:
+      parsed.mealNeeded === false || String(parsed.mealPreference || row.dietary_preference || '').toLowerCase() === 'no_meal'
+        ? false
+        : true,
+    accommodationNeeded: Boolean(parsed.accommodationNeeded),
+    accommodationStatus: parsed.accommodationStatus || (parsed.accommodationNeeded ? 'PENDING' : undefined),
+    accommodationAllotment: parsed.accommodationAllotment || undefined,
+    accommodationNote: parsed.accommodationNote || undefined,
+    customFields: parsed.customFields || {},
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -99,7 +114,18 @@ export class DelegatesController {
       const resolvedIdCard =
         idCardNumber || body.studentDetails?.rollNumber || body.teacherDetails?.employeeId || null;
       const resolvedYear = yearOfStudy || body.studentDetails?.yearSemester || null;
-      const resolvedDiet = dietaryPreference || mealPreference || 'veg';
+      const resolvedDiet = dietaryPreference || mealPreference || 'Vegetarian';
+
+      // Preserve existing admin accommodation allotment fields if user re-saves profile
+      const existingRes = await db.query('SELECT profile_json FROM delegate_profiles WHERE delegate_id = $1', [delegateId]);
+      let existingJson: Record<string, any> = {};
+      if (existingRes.rows[0]?.profile_json) {
+        try {
+          existingJson = JSON.parse(existingRes.rows[0].profile_json);
+        } catch {
+          existingJson = {};
+        }
+      }
 
       const fullProfilePayload = {
         ...body,
@@ -112,8 +138,12 @@ export class DelegatesController {
         city: city || '',
         state: state || '',
         country: country || 'India',
+        mealNeeded: body.mealNeeded === false ? false : true,
         mealPreference: resolvedDiet,
         feeCategoryCode: feeCategoryCode || body.feeCategoryCode || 'UG_STUDENT',
+        accommodationStatus: body.accommodationNeeded ? (existingJson.accommodationStatus || 'PENDING') : undefined,
+        accommodationAllotment: existingJson.accommodationAllotment || undefined,
+        accommodationNote: existingJson.accommodationNote || undefined,
         updatedAt: now,
       };
 
@@ -355,6 +385,206 @@ export class DelegatesController {
     } catch (error: any) {
       console.error('[Get Delegate Details Error]', error);
       res.status(500).json({ success: false, message: 'Failed to fetch delegate details.' });
+    }
+  }
+
+  /**
+   * List participants with accommodation requests / allotment status (Staff Admin only)
+   */
+  static async listAccommodationRequests(_req: AuthRequest, res: Response) {
+    try {
+      const result = await db.query(`
+        SELECT u.id, u.email, u.mobile, u.name, u.created_at,
+               COALESCE(dp.delegate_type, 'student') as delegate_type,
+               COALESCE(dp.institution, 'NSIT Bihta') as institution,
+               dp.full_name, dp.city, dp.state, dp.gender, dp.participant_code, dp.dietary_preference, dp.profile_json,
+               r.id as registration_id, r.payment_status, r.amount_paid
+        FROM users u
+        LEFT JOIN delegate_profiles dp ON u.id = dp.delegate_id
+        LEFT JOIN registrations_visible r ON u.id = r.delegate_id AND r.payment_status NOT IN ('REJECTED','CANCELLED','DUPLICATE')
+        WHERE UPPER(u.role) = 'DELEGATE'
+          AND (u.is_hidden = false OR u.is_hidden IS NULL)
+        ORDER BY u.created_at DESC
+      `);
+
+      const participants = result.rows.map((row: any) => {
+        const mapped = mapProfileRow({
+          ...row,
+          delegate_id: row.id,
+          full_name: row.full_name || row.name,
+        });
+        return {
+          ...mapped,
+          id: row.id,
+          registrationId: row.registration_id || null,
+          paymentStatus: row.payment_status || 'UNPAID',
+          amountPaid: row.amount_paid ? Number(row.amount_paid) : 0,
+        };
+      });
+
+      res.json({
+        success: true,
+        participants,
+      });
+    } catch (error: any) {
+      console.error('[List Accommodation Requests Error]', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch accommodation requests.' });
+    }
+  }
+
+  /**
+   * Approve & allot room/ward or mark Not Allotted, then email participant
+   */
+  static async decideAccommodation(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { status, hostelBlock, roomNumber, fromDate, toDate, note } = req.body || {};
+
+      if (!id) {
+        return res.status(400).json({ success: false, message: 'Participant ID is required.' });
+      }
+      if (!['APPROVED', 'NOT_ALLOTTED'].includes(String(status || '').toUpperCase())) {
+        return res.status(400).json({ success: false, message: 'Status must be APPROVED or NOT_ALLOTTED.' });
+      }
+
+      const normStatus = String(status).toUpperCase() as 'APPROVED' | 'NOT_ALLOTTED';
+      if (normStatus === 'APPROVED' && (!String(hostelBlock || '').trim() || !String(roomNumber || '').trim())) {
+        return res.status(400).json({ success: false, message: 'Hostel / Ward Name and Room Number are required to approve.' });
+      }
+
+      const userRes = await db.query(
+        'SELECT id, email, mobile, name FROM users WHERE id = $1',
+        [id]
+      );
+      const user = userRes.rows[0];
+      if (!user) {
+        return res.status(404).json({ success: false, message: 'Participant not found.' });
+      }
+
+      const profileRes = await db.query('SELECT * FROM delegate_profiles WHERE delegate_id = $1', [id]);
+      const existingRow = profileRes.rows[0];
+      let parsed: Record<string, any> = {};
+      if (existingRow?.profile_json) {
+        try {
+          parsed = JSON.parse(existingRow.profile_json);
+        } catch {
+          parsed = {};
+        }
+      }
+
+      const now = new Date().toISOString();
+      const adminName = req.user?.name || req.user?.email || 'Admin Desk';
+      const participantName = existingRow?.full_name || parsed.fullName || user.name || 'Participant';
+      const participantEmail = existingRow?.email || parsed.email || user.email;
+
+      const updatedPayload: Record<string, any> = {
+        ...parsed,
+        delegateId: id,
+        fullName: participantName,
+        email: participantEmail,
+        mobile: existingRow?.mobile || parsed.mobile || user.mobile || '',
+        delegateType: existingRow?.delegate_type || parsed.delegateType || 'student',
+        institution: existingRow?.institution || parsed.institution || 'NSIT Bihta',
+        accommodationNeeded: parsed.accommodationNeeded ?? true,
+        accommodationStatus: normStatus,
+        updatedAt: now,
+      };
+
+      if (normStatus === 'APPROVED') {
+        updatedPayload.accommodationAllotment = {
+          hostelBlock: String(hostelBlock).trim(),
+          roomNumber: String(roomNumber).trim(),
+          fromDate: String(fromDate || parsed.arrivalDate || '2027-07-22').trim(),
+          toDate: String(toDate || parsed.departureDate || '2027-07-24').trim(),
+          note: note ? String(note).trim() : '',
+          approvedBy: adminName,
+          approvedAt: now,
+        };
+        updatedPayload.accommodationNote = note ? String(note).trim() : '';
+      } else {
+        updatedPayload.accommodationAllotment = undefined;
+        updatedPayload.accommodationNote =
+          (note && String(note).trim()) ||
+          'You have not been allotted hostel accommodation for this event.';
+      }
+
+      if (existingRow) {
+        await db.query(
+          `UPDATE delegate_profiles SET profile_json = $1, updated_at = $2 WHERE delegate_id = $3`,
+          [JSON.stringify(updatedPayload), now, id]
+        );
+      } else {
+        await db.query(
+          `INSERT INTO delegate_profiles (
+            delegate_id, full_name, email, mobile, delegate_type, institution,
+            dietary_preference, fee_category_code, profile_json, is_complete, created_at, updated_at
+          ) VALUES ($1, $2, $3, $4, $5, $6, 'Vegetarian', 'UG_STUDENT', $7, 0, $8, $9)`,
+          [
+            id,
+            participantName,
+            participantEmail,
+            user.mobile || '',
+            updatedPayload.delegateType,
+            updatedPayload.institution,
+            JSON.stringify(updatedPayload),
+            now,
+            now,
+          ]
+        );
+      }
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          `audit_${Date.now()}`,
+          now,
+          req.user?.userId || 'admin',
+          adminName,
+          req.user?.role || 'SUPER_ADMIN',
+          normStatus === 'APPROVED' ? 'ACCOMMODATION_APPROVED' : 'ACCOMMODATION_NOT_ALLOTTED',
+          normStatus === 'APPROVED'
+            ? `Allotted ${updatedPayload.accommodationAllotment.hostelBlock} / Room ${updatedPayload.accommodationAllotment.roomNumber} (${updatedPayload.accommodationAllotment.fromDate} to ${updatedPayload.accommodationAllotment.toDate}) to ${participantName}`
+            : `Marked hostel accommodation NOT_ALLOTTED for ${participantName}: ${updatedPayload.accommodationNote}`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      let mailResult: { success: boolean; error?: string } = { success: false, error: 'No participant email on record.' };
+      if (participantEmail) {
+        try {
+          const sent = await sendMail(
+            normStatus === 'APPROVED' ? 'accommodation_approved' : 'accommodation_not_allotted',
+            {
+              to: participantEmail,
+              name: participantName,
+              delegateId: id,
+              hostelBlock: updatedPayload.accommodationAllotment?.hostelBlock,
+              roomNumber: updatedPayload.accommodationAllotment?.roomNumber,
+              fromDate: updatedPayload.accommodationAllotment?.fromDate,
+              toDate: updatedPayload.accommodationAllotment?.toDate,
+              note: updatedPayload.accommodationNote,
+            }
+          );
+          mailResult = { success: sent.success, error: sent.error };
+        } catch (mailErr: any) {
+          mailResult = { success: false, error: mailErr?.message || 'Mail dispatch error' };
+        }
+      }
+
+      const refreshed = await db.query('SELECT * FROM delegate_profiles WHERE delegate_id = $1', [id]);
+      res.json({
+        success: true,
+        message:
+          normStatus === 'APPROVED'
+            ? 'Accommodation allotted and notification triggered.'
+            : 'Marked as Not Allotted and notification triggered.',
+        profile: mapProfileRow(refreshed.rows[0]),
+        mailResult,
+      });
+    } catch (error: any) {
+      console.error('[Decide Accommodation Error]', error);
+      res.status(500).json({ success: false, message: error.message || 'Failed to save accommodation decision.' });
     }
   }
 }

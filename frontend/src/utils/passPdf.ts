@@ -15,6 +15,8 @@ export interface PassPdfInput {
   paidAt?: string;
   amountInr?: number;
   passTheme?: 'navy' | 'crest' | 'minimal';
+  foodIncluded?: boolean;
+  mealPreference?: string;
 }
 
 /**
@@ -88,6 +90,28 @@ export async function generateAndDownloadPassPdf(input: PassPdfInput): Promise<v
   doc.setFontSize(8);
   doc.text(`PASS: ${input.registrationId}`, 51, 116, { align: 'center' });
 
+  // Visual Food Icon Badge below QR box
+  const hasFood = input.foodIncluded !== false;
+  doc.setFillColor(hasFood ? 236 : 254, hasFood ? 253 : 242, hasFood ? 245 : 242);
+  doc.setDrawColor(hasFood ? 16 : 239, hasFood ? 185 : 68, hasFood ? 129 : 68);
+  doc.setLineWidth(0.4);
+  doc.roundedRect(24, 120, 54, 13, 2, 2, 'FD');
+  doc.setFillColor(hasFood ? 16 : 239, hasFood ? 185 : 68, hasFood ? 129 : 68);
+  doc.circle(31, 126.5, 3, 'F');
+  doc.setFillColor(255, 255, 255);
+  doc.circle(31, 126.5, 1.3, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(hasFood ? 6 : 153, hasFood ? 95 : 27, hasFood ? 70 : 27);
+  doc.text(hasFood ? 'FOOD PASS: YES' : 'FOOD PASS: NO', 36, 125.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.5);
+  doc.text(
+    hasFood ? String(input.mealPreference && input.mealPreference !== 'no_meal' ? input.mealPreference : 'Vegetarian').slice(0, 22) : 'Opted Out',
+    36,
+    130
+  );
+
   // Participant Details (right column)
   const colX = 86;
   const maxW = pageWidth - colX - 22;
@@ -111,6 +135,12 @@ export async function generateAndDownloadPassPdf(input: PassPdfInput): Promise<v
     ['INSTITUTION / AFFILIATION', input.institution || 'NSIT Bihta'],
     ['RECEIPT NUMBER', input.receiptNumber || 'VERIFIED'],
     ['FEE STATUS', `VERIFIED${input.amountInr ? ` (INR ${input.amountInr.toLocaleString('en-IN')})` : ''}`],
+    [
+      'CONFERENCE FOOD',
+      input.foodIncluded === false
+        ? 'NO (OPTED OUT)'
+        : `YES (${input.mealPreference && input.mealPreference !== 'no_meal' ? input.mealPreference : 'Vegetarian'})`,
+    ],
     ['REGISTERED EMAIL', input.email || 'N/A'],
   ];
 

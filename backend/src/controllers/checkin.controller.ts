@@ -277,4 +277,185 @@ export class CheckinController {
       res.status(500).json({ success: false, message: error.message || 'Failed to load check-in stats.' });
     }
   }
+
+  /**
+   * Scan & Verify Participant Meal QR (Controlled by registration_form_config.meal.mealQrEnabled)
+   */
+  static async scanMealQr(req: AuthRequest, res: Response) {
+    try {
+      const { rawPayload, mealSlot } = req.body || {};
+      const slot = String(mealSlot || 'Day 1 Lunch').trim();
+      const scannerName = req.user?.name || 'Hospitality Team';
+      const scannerId = req.user?.userId || 'staff_meal';
+
+      // Check admin toggle for Meal QR System (disabled by default until Admin turns it ON)
+      const cfgRes = await db.query(
+        "SELECT value_json FROM site_settings WHERE key = 'registration_form_config'"
+      );
+      let mealQrEnabled = false;
+      if (cfgRes.rows[0]?.value_json) {
+        try {
+          const cfg = JSON.parse(cfgRes.rows[0].value_json);
+          mealQrEnabled = cfg?.meal?.mealQrEnabled === true;
+        } catch {
+          mealQrEnabled = false;
+        }
+      }
+      if (!mealQrEnabled) {
+        return res.status(403).json({
+          success: false,
+          status: 'DISABLED',
+          message: 'Meal QR system is currently turned OFF by the Conference Admin.',
+        });
+      }
+
+      if (!rawPayload) {
+        return res.status(400).json({ success: false, status: 'INVALID', message: 'No Meal QR payload received.' });
+      }
+
+      const raw = String(rawPayload).trim();
+      let lookupKey = raw;
+      if (raw.startsWith('ETIMS27|MEAL|')) {
+        const parts = raw.split('|');
+        lookupKey = parts[2] || raw;
+      }
+
+      const pRes = await db.query(
+        `SELECT u.id as delegate_id, u.name, u.email,
+                dp.full_name, dp.institution, dp.dietary_preference, dp.participant_code, dp.profile_json,
+                r.id as registration_id, r.payment_status
+         FROM users u
+         LEFT JOIN delegate_profiles dp ON dp.delegate_id = u.id
+         LEFT JOIN registrations_visible r ON r.delegate_id = u.id
+         WHERE LOWER(u.id) = LOWER($1)
+            OR LOWER(dp.participant_code) = LOWER($1)
+            OR LOWER(r.id) = LOWER($1)
+            OR LOWER(u.email) = LOWER($1)
+         LIMIT 1`,
+        [lookupKey]
+      );
+
+      const person = pRes.rows[0];
+      if (!person) {
+        return res.status(404).json({
+          success: false,
+          status: 'INVALID',
+          message: `Participant "${lookupKey.slice(0, 32)}" not found.`,
+        });
+      }
+
+      let profileJson: Record<string, any> = {};
+      if (person.profile_json) {
+        try {
+          profileJson = JSON.parse(person.profile_json);
+        } catch {
+          profileJson = {};
+        }
+      }
+
+      const participantName = person.full_name || person.name || 'Participant';
+      const mealNeeded = profileJson.mealNeeded !== false;
+      const mealPref = profileJson.mealPreference || person.dietary_preference || 'Vegetarian';
+
+      if (!mealNeeded || ['none', 'no_meal', 'opt_out'].includes(String(mealPref).toLowerCase())) {
+        return res.status(400).json({
+          success: false,
+          status: 'OPTED_OUT',
+          message: `${participantName} opted OUT of conference meals during registration (no food allocated).`,
+        });
+      }
+
+      // Check duplicate claim for this mealSlot
+      const dupRes = await db.query(
+        `SELECT scanned_at, scanned_by FROM meal_logs
+         WHERE delegate_id = $1 AND LOWER(meal_slot) = LOWER($2) AND status = 'SERVED'
+         LIMIT 1`,
+        [person.delegate_id, slot]
+      );
+
+      const now = new Date().toISOString();
+      if (dupRes.rows.length > 0) {
+        return res.json({
+          success: true,
+          status: 'DUPLICATE',
+          message: `${participantName} has already claimed ${slot} at ${new Date(dupRes.rows[0].scanned_at).toLocaleTimeString('en-IN')}.`,
+          participant: {
+            delegateId: person.delegate_id,
+            participantCode: person.participant_code || person.registration_id || person.delegate_id,
+            name: participantName,
+            institution: person.institution || 'NSIT Bihta',
+            mealPreference: mealPref,
+            mealSlot: slot,
+            paymentStatus: person.payment_status || 'REGISTERED',
+            servedAt: dupRes.rows[0].scanned_at,
+          },
+        });
+      }
+
+      const logId = `meal_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      await db.query(
+        `INSERT INTO meal_logs (id, delegate_id, participant_name, meal_slot, meal_preference, scanned_by, scanned_at, status, raw_payload)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'SERVED', $8)`,
+        [logId, person.delegate_id, participantName, slot, mealPref, scannerName, now, raw]
+      );
+
+      await db.query(
+        `INSERT INTO audit_logs (id, timestamp, user_id, user_name, role, action, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, 'MEAL_QR_SERVED', $6, $7)`,
+        [
+          `audit_${Date.now()}`,
+          now,
+          scannerId,
+          scannerName,
+          req.user?.role || 'VOLUNTEER',
+          `Served ${slot} (${mealPref}) to ${participantName} (${person.participant_code || person.delegate_id}).`,
+          req.ip || '127.0.0.1',
+        ]
+      );
+
+      res.json({
+        success: true,
+        status: 'SERVED',
+        message: `${slot} confirmed for ${participantName} (${mealPref}).`,
+        participant: {
+          delegateId: person.delegate_id,
+          participantCode: person.participant_code || person.registration_id || person.delegate_id,
+          name: participantName,
+          institution: person.institution || 'NSIT Bihta',
+          mealPreference: mealPref,
+          mealSlot: slot,
+          paymentStatus: person.payment_status || 'REGISTERED',
+          servedAt: now,
+        },
+      });
+    } catch (error: any) {
+      console.error('[CheckinController.scanMealQr Error]:', error);
+      res.status(500).json({ success: false, status: 'INVALID', message: error.message || 'Meal scan error.' });
+    }
+  }
+
+  /**
+   * Get Meal QR pickup stats and recent logs
+   */
+  static async getMealStats(_req: AuthRequest, res: Response) {
+    try {
+      const [countsRes, logsRes] = await Promise.all([
+        db.query(`
+          SELECT meal_slot, meal_preference, COUNT(*)::int as served_count
+          FROM meal_logs
+          WHERE status = 'SERVED'
+          GROUP BY meal_slot, meal_preference
+          ORDER BY meal_slot ASC
+        `),
+        db.query(`SELECT * FROM meal_logs ORDER BY scanned_at DESC LIMIT 30`),
+      ]);
+      res.json({
+        success: true,
+        summary: countsRes.rows,
+        recentLogs: logsRes.rows,
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to load meal stats.' });
+    }
+  }
 }

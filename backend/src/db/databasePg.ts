@@ -39,8 +39,8 @@ export async function initDatabase(): Promise<void> {
       // Check cached schema version in site_settings to avoid full migration on every serverless cold start
       const verRes = await client.query("SELECT value_json FROM site_settings WHERE key = 'schema_version'").catch(() => ({ rows: [] }));
       const currentVer = verRes.rows[0]?.value_json ? JSON.parse(verRes.rows[0].value_json)?.version : 0;
-      if (currentVer >= 3) {
-        console.log('[DB] Schema version 3 is up to date. Skipping full table initialization.');
+      if (currentVer >= 4) {
+        console.log('[DB] Schema version 4 is up to date. Skipping full table initialization.');
         return;
       }
 
@@ -178,6 +178,18 @@ export async function initDatabase(): Promise<void> {
             CREATE TABLE IF NOT EXISTS checkin_logs (
               id TEXT PRIMARY KEY,
               registration_id TEXT NOT NULL REFERENCES registrations(id) ON DELETE CASCADE,
+              scanned_by TEXT NOT NULL,
+              scanned_at TEXT NOT NULL,
+              status TEXT NOT NULL,
+              raw_payload TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS meal_logs (
+              id TEXT PRIMARY KEY,
+              delegate_id TEXT NOT NULL,
+              participant_name TEXT NOT NULL,
+              meal_slot TEXT NOT NULL,
+              meal_preference TEXT NOT NULL,
               scanned_by TEXT NOT NULL,
               scanned_at TEXT NOT NULL,
               status TEXT NOT NULL,
@@ -609,7 +621,7 @@ export async function initDatabase(): Promise<void> {
       await client.query(
         `INSERT INTO site_settings (key, value_json, updated_at) VALUES ('schema_version', $1, $2)
          ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = EXCLUDED.updated_at`,
-        [JSON.stringify({ version: 3 }), new Date().toISOString()]
+        [JSON.stringify({ version: 4 }), new Date().toISOString()]
       );
     } catch (err) {
       await client.query('ROLLBACK');
